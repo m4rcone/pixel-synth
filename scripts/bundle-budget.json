@@ -1,0 +1,11 @@
+{
+  "gzipKB": {
+    "/": 50,
+    "/algorithms": 92,
+    "/algorithms/[slug]": 93,
+    "/editor": 137,
+    "/palettes": 92,
+    "/palettes/[slug]": 94,
+    "worker": 25
+  }
+}

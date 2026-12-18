@@ -672,16 +672,66 @@ test("the save dialog blocks sizes browsers can't draw", async ({ page }) => {
   await expect(dialog).toContainText("×8 is too large for browsers to draw.");
 });
 
+/**
+ * A render worker that can't encode PNGs, as without CompressionStream: the
+ * save dialog falls back to the canvas.
+ */
+async function withoutWorkerPng(page: Page) {
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      ...args: Parameters<Worker["postMessage"]>
+    ) {
+      const message = args[0] as { type?: string; id?: number };
+      if (message?.type === "export-png") {
+        const data = {
+          type: "error",
+          id: message.id,
+          message: "No CompressionStream",
+          error: { kind: "unsupported" },
+        };
+        setTimeout(() =>
+          this.onmessage?.call(this, new MessageEvent("message", { data })),
+        );
+        return;
+      }
+      return post.apply(this, args);
+    } as Worker["postMessage"];
+  });
+}
+
+test("where the worker can't encode a PNG, the canvas saves it", async ({
+  page,
+}) => {
+  await withoutWorkerPng(page);
+  await page.goto("/editor?sample=1");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  await page.getByRole("button", { name: "Save" }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await dialog.getByRole("button", { name: /^1x,/ }).click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save PNG" }).click();
+  const png = readFileSync(await (await download).path());
+  expect([...png.subarray(1, 4)]).toEqual([80, 78, 71]);
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1800, 1200]);
+});
+
 test("a failed export says so and keeps the dialog open", async ({ page }) => {
   // What browsers do past their canvas limits: no blob, no error. The
-  // indexed PNG path is blocked too, so both ways of saving fail.
+  // worker can't encode the PNG either, so both ways of saving fail.
+  await withoutWorkerPng(page);
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.toBlob = function (callback) {
       callback(null);
     };
-    window.CompressionStream = undefined as never;
   });
   await page.goto("/editor?sample=1");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
   await page.getByRole("button", { name: "Save" }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await dialog.getByRole("button", { name: "Save PNG" }).click();
@@ -1102,12 +1152,44 @@ test("discarding the image frees the worker's copy of it", async ({ page }) => {
     .click();
   await expect
     .poll(async () =>
-      (await workerLog()).filter(({ type }) => type === "source"),
+      (await workerLog()).filter(({ type }) =>
+        ["source", "drop"].includes(type),
+      ),
     )
     .toEqual([
       { type: "source", frames: 1 },
+      { type: "drop" },
       { type: "source", frames: 0 },
     ]);
+});
+
+test("dragging a slider previews the image, and letting go renders it", async ({
+  page,
+}) => {
+  const workerLog = await watchWorker(page);
+  await page.goto("/editor?sample=1");
+  const live = page.locator('[aria-live="polite"]');
+  await expect(live).toContainText("Rendered image is ready");
+  const sent = async () => (await workerLog()).map(({ type }) => type);
+  const start = (await sent()).length;
+  const since = async () => (await sent()).slice(start);
+
+  const contrast = page.getByRole("slider", { name: "Contrast" });
+  await contrast.scrollIntoViewIfNeeded();
+  const box = (await contrast.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 12; step++) {
+    await page.mouse.move(box.x + box.width / 2 + step * 6, y);
+  }
+  // Quick previews while the thumb moves; the full render waits.
+  await expect.poll(since).toContain("preview");
+  expect(await since()).not.toContain("render");
+
+  await page.mouse.up();
+  await expect.poll(since).toContain("render");
+  await expect(live).toContainText("Rendered image is ready");
 });
 
 test("saving waits for the render of the latest settings", async ({ page }) => {

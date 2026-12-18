@@ -1,7 +1,7 @@
 import { crc32, inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { createPixels, type Pixels } from "../pixels";
-import { bitDepthFor, encodeIndexedPng, indexColors } from "../png";
+import { bitDepthFor, encodeIndexedPng, encodePng, indexColors } from "../png";
 
 type Chunk = { type: string; data: Buffer; crcOk: boolean };
 
@@ -128,5 +128,80 @@ describe("indexed PNG export", () => {
     const src = image(257, 1, colors);
     expect(indexColors(src)).toBeNull();
     expect(await encodeIndexedPng(src)).toBeNull();
+  });
+});
+
+/** Decodes an 8-bit RGB or RGBA, non-interlaced, filter-0 PNG to RGBA. */
+async function decodeTruecolor(blob: Blob) {
+  const list = chunks(Buffer.from(await blob.arrayBuffer()));
+  expect(list.every((c) => c.crcOk)).toBe(true);
+  const header = list.find((c) => c.type === "IHDR")!.data;
+  const width = header.readUInt32BE(0);
+  const height = header.readUInt32BE(4);
+  expect(header[8]).toBe(8);
+  const color = header[9];
+  const channels = color === 6 ? 4 : 3;
+  const raw = inflateSync(
+    Buffer.concat(list.filter((c) => c.type === "IDAT").map((c) => c.data)),
+  );
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const row = raw.subarray(
+      y * (width * channels + 1),
+      (y + 1) * (width * channels + 1),
+    );
+    expect(row[0]).toBe(0);
+    for (let x = 0; x < width; x++) {
+      const pixel = row.subarray(1 + x * channels, 1 + (x + 1) * channels);
+      rgba.set(
+        [...pixel, ...(channels === 3 ? [255] : [])],
+        (y * width + x) * 4,
+      );
+    }
+  }
+  return { width, height, color, rgba };
+}
+
+describe("PNG export of any image", () => {
+  it("stays indexed up to 256 colors", async () => {
+    const src = image(3, 2, [
+      [255, 0, 0, 255],
+      [0, 0, 255, 255],
+    ]);
+    const { width, height, rgba } = await decode(await encodePng(src, 2));
+    expect([width, height]).toEqual([6, 4]);
+    expect([...rgba.subarray(0, 8)]).toEqual([255, 0, 0, 255, 255, 0, 0, 255]);
+  });
+
+  it("goes truecolor past 256 colors: RGB when opaque, else RGBA", async () => {
+    const colors = Array.from({ length: 300 }, (_, i) => [
+      i % 256,
+      i >> 8,
+      7,
+      255,
+    ]);
+    const opaque = image(300, 2, colors);
+    const rgb = await decodeTruecolor(await encodePng(opaque));
+    expect(rgb.color).toBe(2);
+    expect(rgb.rgba).toEqual(new Uint8Array(opaque.data));
+
+    const translucent = image(
+      300,
+      2,
+      colors.map(([r, g, b], i) => [r, g, b, i % 3 ? 255 : 128]),
+    );
+    const rgba = await decodeTruecolor(await encodePng(translucent, 2));
+    expect(rgba.color).toBe(6);
+    expect([rgba.width, rgba.height]).toEqual([600, 4]);
+    // Every pixel became a 2 × 2 block.
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 600; x++) {
+        const out = (y * 600 + x) * 4;
+        const src = ((y >> 1) * 300 + (x >> 1)) * 4;
+        expect([...rgba.rgba.subarray(out, out + 4)]).toEqual([
+          ...translucent.data.subarray(src, src + 4),
+        ]);
+      }
+    }
   });
 });

@@ -1,0 +1,129 @@
+import { readFileSync } from "node:fs";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+// The editor's main path, run in every engine the config lists: Chromium,
+// desktop Safari's WebKit and an iPhone. The other specs cover the details
+// in Chromium.
+
+const live = (page: Page) => page.locator('[aria-live="polite"]');
+
+/**
+ * Clicks a control of the panel. On a phone the canvas sticks to the top
+ * and the actions to the bottom: the control is scrolled just below the
+ * canvas first.
+ */
+async function clickControl(control: Locator) {
+  await control.evaluate((element: HTMLElement) => {
+    const workspace = document.querySelector<HTMLElement>(
+      '[aria-label="Image editor workspace"]',
+    );
+    const sticky =
+      !!workspace && getComputedStyle(workspace).position === "sticky";
+    element.style.scrollMarginTop = `${(sticky ? workspace.offsetHeight : 0) + 24}px`;
+    element.scrollIntoView({ block: "start" });
+  });
+  await control.click();
+}
+
+test("the landing page opens the editor with the sample", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.goto("/editor?sample=1");
+  await expect(live(page)).toContainText("Rendered image is ready");
+  await expect(
+    page.getByRole("application", { name: "Processed image canvas" }),
+  ).toBeVisible();
+});
+
+test("a still image renders, takes a palette and saves a PNG", async ({
+  page,
+}) => {
+  await page.goto("/editor?sample=1");
+  await expect(live(page)).toContainText("Rendered image is ready");
+
+  await clickControl(
+    page.getByRole("button", { name: "Palette", exact: true }),
+  );
+  await clickControl(page.getByRole("combobox", { name: "Palette" }));
+  await page.getByRole("option", { name: "Game Boy", exact: true }).click();
+  await expect(page.getByText("4 colors")).toBeVisible();
+  await expect(live(page)).toContainText("Rendered image is ready");
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await dialog.getByRole("button", { name: /^1x,/ }).click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save PNG" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe(
+    "synthwave-sunset-floyd-steinberg-gameboy.png",
+  );
+  // A 4-color indexed PNG, 1800 × 1200.
+  const png = readFileSync(await file.path());
+  expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+  expect(png.readUInt32BE(16)).toBe(1800);
+  expect(png.readUInt32BE(20)).toBe(1200);
+  expect(png[25]).toBe(3);
+});
+
+test("an animated GIF renders every frame and saves a GIF", async ({
+  page,
+}) => {
+  await page.goto("/editor?sample=animated");
+  await expect(live(page)).toContainText("Animation ready.", {
+    timeout: 30_000,
+  });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save animation" });
+  await dialog.getByRole("button", { name: "Animated GIF" }).click();
+  await dialog.getByRole("button", { name: /^1x,/ }).click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save GIF" }).click();
+  const gif = readFileSync(await (await download).path());
+  expect(gif.toString("ascii", 0, 6)).toBe("GIF89a");
+  // The size the animation was processed at.
+  expect([gif.readUInt16LE(6), gif.readUInt16LE(8)]).toEqual([360, 240]);
+});
+
+test("a large photo taken sideways opens upright, scaled down", async ({
+  page,
+}) => {
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  // A 3000 × 2400 JPEG tagged to be turned 90° clockwise (EXIF orientation
+  // 6): 2400 × 3000 upright, 1600 × 2000 once scaled down.
+  const bytes = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 3000;
+    canvas.height = 2400;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#f00";
+    ctx.fillRect(0, 0, 1500, 2400);
+    ctx.fillStyle = "#00f";
+    ctx.fillRect(1500, 0, 1500, 2400);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.9),
+    );
+    const jpeg = new Uint8Array(await blob!.arrayBuffer());
+    // APP1: "Exif", a big-endian TIFF header and one IFD entry, Orientation.
+    const exif = [
+      0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0x4d, 0x4d,
+      0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, 0x00, 0x01, 0x01, 0x12, 0x00, 0x03,
+      0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    ];
+    return [...jpeg.subarray(0, 2), ...exif, ...jpeg.subarray(2)];
+  });
+  await page.getByLabel(/drop an image/i).setInputFiles({
+    name: "sideways.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from(bytes),
+  });
+  await expect(live(page)).toContainText("Rendered image is ready");
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Save image" })
+      .getByRole("button", { name: "1x, 1600 by 2000 pixels" }),
+  ).toBeVisible();
+});

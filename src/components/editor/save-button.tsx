@@ -29,7 +29,7 @@ import {
   type ExportFactor,
 } from "@/lib/editor/export";
 import { TooManyColorsError } from "@/lib/editor/gif/errors";
-import type { Pixels } from "@/lib/editor/pixels";
+import { ExportUnsupportedError } from "@/lib/editor/render-client";
 import { processedSize } from "@/lib/editor/settings";
 import { siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -56,7 +56,7 @@ function canCopyImages() {
 export function SaveButton() {
   const state = useEditorState();
   const { result, settings, source } = state;
-  const { encodeGif, markSaved } = useEditorActions();
+  const { exportPng, exportGif, markSaved } = useEditorActions();
   const { frame } = useCanvasContext();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -98,17 +98,19 @@ export function SaveButton() {
       ? gifExportFits(width, height, frameCount, k)
       : exportFits(width, height, k);
 
-  /** A PNG of the shown frame at the chosen size, or null past the limits. */
-  async function stillPng(bitmap: ImageBitmap) {
-    // Indexed PNG first (dithered output has few colors); the canvas PNG
-    // covers images with more than 256 colors and browsers without
-    // CompressionStream.
-    return (
-      (await indexedPng(bitmap, factor).catch((error: unknown) => {
-        console.warn("Indexed PNG failed, saving from the canvas", error);
-        return null;
-      })) ?? (await canvasPng(bitmap, factor))
-    );
+  /**
+   * A PNG of the shown frame at the chosen size, made by the render worker
+   * from the rendered pixels (indexed when they have at most 256 colors).
+   * Without CompressionStream, the browser's own PNG of the bitmap: null
+   * past its canvas limits.
+   */
+  async function framePng(bitmap: ImageBitmap) {
+    try {
+      return await exportPng(settings, animation ? frame : 0, factor);
+    } catch (error) {
+      if (!(error instanceof ExportUnsupportedError)) throw error;
+      return canvasPng(bitmap, factor);
+    }
   }
 
   function fail() {
@@ -142,17 +144,15 @@ export function SaveButton() {
     try {
       if (saveGif) {
         setProgress(0);
-        const bytes = await encodeGif(
-          readPixels(gifFrames),
-          factor,
-          (done, total) => setProgress(done / total),
+        const bytes = await exportGif(settings, factor, (done, total) =>
+          setProgress(done / total),
         );
         download(new Blob([bytes], { type: "image/gif" }), fileName("gif"));
         markSaved(saved);
         return track("export", { format: kind, scale: factor });
       }
       if (!still || !stillReady) return;
-      const blob = await stillPng(still);
+      const blob = await framePng(still);
       if (!blob) {
         track("export_failed", { format: kind, reason: "canvas" });
         return fail();
@@ -184,7 +184,7 @@ export function SaveButton() {
     setError(null);
     setSaving(true);
     // Built within the click, the blob still to come.
-    const png = stillPng(still).then((blob) => {
+    const png = framePng(still).then((blob) => {
       if (!blob) throw new Error("Canvas unavailable");
       return blob;
     });
@@ -363,40 +363,11 @@ export function SaveButton() {
   );
 }
 
-/** RGBA pixels of rendered frames, read back through one canvas. */
-function readPixels(bitmaps: ImageBitmap[]): Pixels[] {
-  const { width, height } = bitmaps[0];
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("Canvas unavailable");
-  return bitmaps.map((bitmap) => {
-    ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(bitmap, 0, 0);
-    return { data: ctx.getImageData(0, 0, width, height).data, width, height };
-  });
-}
-
-/** The rendered image as an indexed PNG, or null past 256 colors. */
-async function indexedPng(result: ImageBitmap, factor: number) {
-  const { width, height } = result;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return null;
-  ctx.drawImage(result, 0, 0);
-  const { data } = ctx.getImageData(0, 0, width, height);
-  // Loaded on demand: only needed when saving.
-  const { encodeIndexedPng } = await import("@/lib/editor/png");
-  return encodeIndexedPng({ data, width, height }, factor);
-}
-
 /**
  * The browser's own RGBA PNG, enlarged on a canvas without smoothing so each
- * pixel becomes a crisp block. Null past the browser's canvas limits, where
- * browsers fail silently (a null context or blob).
+ * pixel becomes a crisp block: where the worker can't encode one. Null past
+ * the browser's canvas limits, where browsers fail silently (a null context
+ * or blob).
  */
 function canvasPng(result: ImageBitmap, factor: number): Promise<Blob | null> {
   const canvas = document.createElement("canvas");

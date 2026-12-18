@@ -14,7 +14,7 @@ import {
   ditherToPalette,
   extractPalette,
 } from "../palette-dither";
-import { renderPixels } from "../pipeline";
+import { createStageCache, renderPixels } from "../pipeline";
 import {
   createPixels,
   hexToRgb,
@@ -30,6 +30,9 @@ import {
   DEFAULT_SETTINGS,
   dotsAreInk,
   orderedTones,
+  PREVIEW_SIDE,
+  previewSettings,
+  processedSize,
   SCREEN_SHAPES,
   type EditorSettings,
 } from "../settings";
@@ -1253,5 +1256,148 @@ describe("no dithering", () => {
   it("mono 'none' is a plain threshold at mid-gray", () => {
     const g = new Float32Array([0, 127, 128, 255]);
     expect([...dither(g, 4, 1, "none")]).toEqual([0, 0, 255, 255]);
+  });
+});
+
+describe("stage cache", () => {
+  /** A photo-like test image: a gradient with a translucent band. */
+  function photo() {
+    const pixels = gradient(96, 64);
+    for (let p = 0; p < 96 * 64; p++) {
+      pixels.data[p * 4 + 1] = (p * 37) % 256;
+      if (p % 96 < 12) pixels.data[p * 4 + 3] = 90;
+    }
+    return pixels;
+  }
+
+  // Runs that only change the dither, then the filters, then the scale, and
+  // back: every stage is hit and missed.
+  const runs: EditorSettings[] = [
+    { ...DEFAULT_SETTINGS, scale: 0.5 },
+    { ...DEFAULT_SETTINGS, scale: 0.5, algorithm: "atkinson" },
+    {
+      ...DEFAULT_SETTINGS,
+      scale: 0.5,
+      algorithm: "atkinson",
+      filters: { ...DEFAULT_FILTERS, contrast: 1.4, blur: 1 },
+    },
+    {
+      ...DEFAULT_SETTINGS,
+      scale: 0.5,
+      algorithm: "bayer-4-4",
+      color: { ...DEFAULT_SETTINGS.color, mode: "palette", palette: "pico8" },
+      filters: { ...DEFAULT_FILTERS, contrast: 1.4, blur: 1 },
+    },
+    {
+      ...DEFAULT_SETTINGS,
+      algorithm: "halftone",
+      color: { ...DEFAULT_SETTINGS.color, mode: "cmyk" },
+    },
+    { ...DEFAULT_SETTINGS, algorithm: "none" },
+    { ...DEFAULT_SETTINGS, scale: 0.5 },
+  ];
+
+  it("renders exactly what a render without it does", () => {
+    const source = photo();
+    const before = new Uint8ClampedArray(source.data);
+    const stages = createStageCache(64 * 2 ** 20);
+    for (const settings of [...runs, ...runs]) {
+      const cached = renderPixels(source, settings, { dither: true, stages });
+      const fresh = renderPixels(source, settings, { dither: true });
+      expect(cached.pixels.data).toEqual(fresh.pixels.data);
+      expect(cached.palette).toEqual(fresh.palette);
+    }
+    // Undithered results belong to the caller.
+    const plain = renderPixels(source, DEFAULT_SETTINGS, {
+      dither: false,
+      stages,
+    });
+    plain.pixels.data.fill(0);
+    expect(
+      renderPixels(source, DEFAULT_SETTINGS, { dither: false, stages }).pixels
+        .data,
+    ).toEqual(before);
+    expect(source.data).toEqual(before);
+  });
+
+  it("computes a stage once, and drops the least recently used past its budget", () => {
+    const a = createPixels(10, 10);
+    const b = createPixels(10, 10);
+    // Room for two 400-byte images.
+    const stages = createStageCache(800);
+    let computed = 0;
+    const image = () => {
+      computed++;
+      return createPixels(10, 10);
+    };
+    const first = stages.get(a, "resize", image);
+    expect(stages.get(a, "resize", image)).toBe(first);
+    // Same key, another source: its own entry.
+    stages.get(b, "resize", image);
+    expect(computed).toBe(2);
+    // A third entry pushes out the oldest one used (b's, after a's hit).
+    stages.get(a, "resize", image);
+    stages.get(a, "filters", image);
+    expect(computed).toBe(3);
+    stages.get(b, "resize", image);
+    expect(computed).toBe(4);
+    // Larger than the whole budget: computed, never kept.
+    const huge = () => {
+      computed++;
+      return createPixels(20, 20);
+    };
+    stages.get(a, "huge", huge);
+    stages.get(a, "huge", huge);
+    expect(computed).toBe(6);
+    stages.clear();
+    stages.get(a, "resize", image);
+    expect(computed).toBe(7);
+  });
+});
+
+describe("preview settings", () => {
+  const size = { width: 2000, height: 1000 };
+
+  it("renders at most PREVIEW_SIDE on the longest side", () => {
+    for (const scale of [1, 0.6, 0.33]) {
+      const preview = previewSettings({ ...DEFAULT_SETTINGS, scale }, size);
+      const { width, height } = processedSize(size, preview.scale);
+      expect(Math.max(width, height)).toBeLessThanOrEqual(PREVIEW_SIDE);
+      expect(Math.max(width, height)).toBeGreaterThan(PREVIEW_SIDE - 2);
+    }
+  });
+
+  it("scales the sizes counted in pixels with it", () => {
+    const settings: EditorSettings = {
+      ...DEFAULT_SETTINGS,
+      screen: { ...DEFAULT_SETTINGS.screen, size: 12 },
+      filters: { ...DEFAULT_FILTERS, blur: 4 },
+    };
+    const preview = previewSettings(settings, size);
+    const k = PREVIEW_SIDE / 2000;
+    expect(preview.screen.size).toBeCloseTo(12 * k);
+    expect(preview.filters.blur).toBeCloseTo(4 * k);
+    // A screen never shrinks below 2 pixels.
+    expect(
+      previewSettings(
+        { ...settings, screen: { ...settings.screen, size: 3 } },
+        size,
+      ).screen.size,
+    ).toBe(2);
+    // Everything else is the same look.
+    expect({ ...preview, scale: 0, screen: 0, filters: 0 }).toEqual({
+      ...settings,
+      scale: 0,
+      screen: 0,
+      filters: 0,
+    });
+  });
+
+  it("leaves results that small already alone", () => {
+    const settings = { ...DEFAULT_SETTINGS, scale: 0.25 };
+    expect(previewSettings(settings, size)).toBe(settings);
+    expect(previewSettings(DEFAULT_SETTINGS, { width: 640, height: 480 })).toBe(
+      DEFAULT_SETTINGS,
+    );
   });
 });

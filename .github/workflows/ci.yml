@@ -25,8 +25,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:unit
       - run: npm run build
-      - run: npm run perf:bundles
-      - run: npx playwright install --with-deps chromium
+      - run: npm run perf:bundles -- --check
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

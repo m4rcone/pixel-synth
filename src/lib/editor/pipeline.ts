@@ -38,7 +38,62 @@ export type RenderOptions = {
    * so every frame of an animation shares the same colors.
    */
   palette?: string[];
+  /**
+   * Keeps the stages before the dither (downscale, then filters) for the
+   * next render of the same frame: a change to the dither alone skips them.
+   */
+  stages?: StageCache;
 };
+
+/** Intermediate images of the pipeline, kept between renders. */
+export type StageCache = {
+  /**
+   * The image of stage `key` for `source` (compared by identity), computed
+   * on a miss. Shared between renders: never write into it.
+   */
+  get(source: Pixels, key: string, compute: () => Pixels): Pixels;
+  clear(): void;
+};
+
+/**
+ * A stage cache holding at most `budget` bytes of images, the least
+ * recently used dropped first.
+ */
+export function createStageCache(budget: number): StageCache {
+  const entries = new Map<string, Pixels>();
+  const ids = new WeakMap<Pixels, number>();
+  let nextId = 1;
+  let bytes = 0;
+  return {
+    get(source, key, compute) {
+      let id = ids.get(source);
+      if (id === undefined) ids.set(source, (id = nextId++));
+      const name = `${id} ${key}`;
+      const hit = entries.get(name);
+      if (hit) {
+        // Most recently used last.
+        entries.delete(name);
+        entries.set(name, hit);
+        return hit;
+      }
+      const image = compute();
+      const size = image.data.byteLength;
+      if (size > budget) return image;
+      entries.set(name, image);
+      bytes += size;
+      for (const [oldest, old] of entries) {
+        if (bytes <= budget) break;
+        entries.delete(oldest);
+        bytes -= old.data.byteLength;
+      }
+      return image;
+    },
+    clear() {
+      entries.clear();
+      bytes = 0;
+    },
+  };
+}
 
 /**
  * The full image pipeline, as a pure function:
@@ -50,11 +105,14 @@ export type RenderOptions = {
 export function renderPixels(
   source: Pixels,
   settings: EditorSettings,
-  { dither: shouldDither, palette: fixedPalette }: RenderOptions,
+  { dither: shouldDither, palette: fixedPalette, stages }: RenderOptions,
 ): RenderResult {
-  let pixels = prepare(source, settings, shouldDither);
+  let pixels = prepare(source, settings, shouldDither, stages);
 
-  if (!shouldDither) return { pixels, palette: null };
+  if (!shouldDither) {
+    // The caller owns the result: not the cached stage.
+    return { pixels: stages ? clonePixels(pixels) : pixels, palette: null };
+  }
 
   if (settings.color.mode === "cmyk") {
     return { pixels: ditherCmyk(pixels, settings), palette: null };
@@ -95,23 +153,44 @@ export function renderPixels(
 
 /**
  * Downscale, filters and (when dithering) binary alpha: what the dither step
- * sees.
+ * sees. With `stages`, each stage is cached and the result may be shared:
+ * never write into it.
  */
-function prepare(source: Pixels, settings: EditorSettings, dither: boolean) {
+function prepare(
+  source: Pixels,
+  settings: EditorSettings,
+  dither: boolean,
+  stages?: StageCache,
+): Pixels {
   const size = processedSize(source, settings.scale);
-  const pixels =
-    dither && settings.scale < 1
-      ? resizeArea(source, size.width, size.height)
-      : clonePixels(source);
-  if (hasActiveFilters(settings.filters)) {
-    applyFilters(pixels, settings.filters);
-  }
-  if (dither) {
-    // Partial alpha becomes a blue-noise stipple; "None" draws no pattern,
-    // so it cuts alpha at half.
-    binaryAlpha(pixels, settings.algorithm === "none" ? null : blueNoiseMatrix);
-  }
-  return pixels;
+  const downscale = dither && settings.scale < 1;
+  const filters = hasActiveFilters(settings.filters) ? settings.filters : null;
+  // Partial alpha becomes a blue-noise stipple; "None" draws no pattern, so
+  // it cuts alpha at half.
+  const alpha = !dither
+    ? "keep"
+    : settings.algorithm === "none"
+      ? "cut"
+      : "stipple";
+  const resized = () => resizeArea(source, size.width, size.height);
+  const compute = () => {
+    const base = !downscale
+      ? source
+      : stages
+        ? stages.get(source, `resize ${size.width}x${size.height}`, resized)
+        : resized();
+    // Filters and alpha write in place: never into the source or a stage
+    // someone else may share.
+    const pixels = base === source || stages ? clonePixels(base) : base;
+    if (filters) applyFilters(pixels, filters);
+    if (alpha !== "keep") {
+      binaryAlpha(pixels, alpha === "cut" ? null : blueNoiseMatrix);
+    }
+    return pixels;
+  };
+  if (!stages) return compute();
+  const key = JSON.stringify([size.width, size.height, downscale, filters]);
+  return stages.get(source, `${key} ${alpha}`, compute);
 }
 
 /** Frames "From image" extracts an animation's palette from, at most. */
@@ -126,6 +205,7 @@ const PALETTE_SAMPLE_FRAMES = 16;
 export function resolveAnimationPalette(
   frames: Pixels[],
   settings: EditorSettings,
+  stages?: StageCache,
 ): string[] | undefined {
   if (settings.color.mode !== "palette") return undefined;
   // Presets and custom palettes don't depend on the pixels.
@@ -134,7 +214,12 @@ export function resolveAnimationPalette(
   }
   const count = Math.min(PALETTE_SAMPLE_FRAMES, frames.length);
   const sampled = Array.from({ length: count }, (_, i) =>
-    prepare(frames[Math.floor((i * frames.length) / count)], settings, true),
+    prepare(
+      frames[Math.floor((i * frames.length) / count)],
+      settings,
+      true,
+      stages,
+    ),
   );
   const { width, height } = sampled[0];
   const montage = createPixels(width, height * count);

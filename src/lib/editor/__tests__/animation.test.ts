@@ -3,6 +3,7 @@ import {
   animationSize,
   decodeAnimation,
   encodeAnimation,
+  encodeAnimationFrames,
   MAX_ANIMATION_FRAMES,
   MAX_ANIMATION_PIXELS,
   MAX_GIF_SCREEN_PIXELS,
@@ -133,6 +134,33 @@ describe("animationSize", () => {
 });
 
 describe("encodeAnimation", () => {
+  it("asks for frames one at a time, in order, and writes the same GIF", () => {
+    const settings = paletteSettings({ palette: "pico8" });
+    const rendered = renderAnimation(frames(5, 20, 10), settings, {
+      dither: true,
+    }).frames;
+    const delays = [100, 200, 50, 70, 90];
+    const asked: number[] = [];
+    const progress: number[] = [];
+    const bytes = encodeAnimationFrames(
+      rendered.length,
+      (index) => {
+        asked.push(index);
+        return rendered[index];
+      },
+      delays,
+      0,
+      2,
+      (done, total) => {
+        expect(total).toBe(5);
+        progress.push(done);
+      },
+    );
+    expect(asked).toEqual([0, 1, 2, 3, 4]);
+    expect(progress).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(bytes).toEqual(encodeAnimation(rendered, delays, 0, 2));
+  });
+
   it("round trips rendered frames, enlarged, with timing and loop", () => {
     const settings = paletteSettings({ palette: "pico8" });
     const rendered = renderAnimation(frames(4, 20, 10), settings, {

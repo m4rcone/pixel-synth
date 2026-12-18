@@ -5,7 +5,9 @@ import {
   editorReducer as reducer,
   initialEditorState as initial,
   isFrameCurrent,
-} from "../editor-context";
+  shownResult,
+  type EditorState,
+} from "../editor-reducer";
 
 const bitmap = () =>
   ({ width: 4, height: 4, close() {} }) as unknown as ImageBitmap;
@@ -327,5 +329,103 @@ describe("undo and redo", () => {
     expect(state.history.past).toHaveLength(0);
     expect(state.committed).toBe(state.settings);
     expect(reducer(state, { type: "undo" })).toBe(state);
+  });
+});
+
+describe("previews while a control is dragged", () => {
+  /** `state` with a render of `settings` (its own, by default) done. */
+  const rendered = (state: EditorState, settings = state.settings) =>
+    reducer(reducer(state, { type: "renderStart" }), {
+      type: "renderDone",
+      result: bitmap(),
+      index: 0,
+      palette: null,
+      settings,
+    });
+  const drag = (state: EditorState, diffusion: number) =>
+    reducer(state, { type: "update", update: { diffusion }, render: false });
+  /** A preview of `settings` (the current ones, by default) arrived. */
+  const previewed = (state: EditorState, settings = state.settings) =>
+    reducer(state, { type: "previewDone", preview: bitmap(), settings });
+
+  it("asks for one per drag step, on a still image only", () => {
+    expect(drag(initial, 0.5).previewRequest).toBe(0);
+    let state = drag(drag(rendered(loaded(still)), 0.5), 0.4);
+    expect(state.previewRequest).toBe(2);
+    // A commit renders instead.
+    state = reducer(state, {
+      type: "update",
+      update: { diffusion: 0.3 },
+      render: true,
+    });
+    expect(state.previewRequest).toBe(2);
+    // Animations render every frame: no previews.
+    expect(drag(rendered(loaded(animated)), 0.5).previewRequest).toBe(0);
+    expect(previewed(loaded(animated)).preview).toBeNull();
+    expect(previewed(initial).preview).toBeNull();
+  });
+
+  it("shows the preview until a render of the current settings arrives", () => {
+    let state = rendered(loaded(still));
+    const result = state.result;
+    const first = state.settings;
+    state = previewed(drag(state, 0.5));
+    const preview = state.preview;
+    expect(shownResult(state, 0)).toBe(preview);
+    // Dragged back where it started: the result shows those settings.
+    expect(shownResult(drag(state, first.diffusion), 0)).toBe(result);
+
+    // Released: a render of earlier settings leaves the newer preview.
+    state = reducer(state, { type: "render" });
+    state = rendered(state, first);
+    expect(shownResult(state, 0)).toBe(preview);
+    state = rendered(state);
+    expect(state.preview).toBeNull();
+    expect(shownResult(state, 0)).toBe(state.result);
+  });
+
+  it("never stands in for a result that shows its settings already", () => {
+    let state = rendered(loaded(still));
+    // Dragged to 0.5 and released: its preview arrives after the render.
+    state = drag(state, 0.5);
+    const dragged = state.settings;
+    state = rendered(reducer(state, { type: "render" }));
+    state = previewed(state, dragged);
+    // The next change renders; the result, at full size, stays on screen.
+    state = reducer(state, {
+      type: "update",
+      update: { diffusion: 0.2 },
+      render: true,
+    });
+    expect(state.preview).not.toBeNull();
+    expect(shownResult(state, 0)).toBe(state.result);
+
+    // A render that catches up with a preview frees it.
+    state = previewed(drag(state, 0.1));
+    const latest = state.settings;
+    state = drag(state, 0.05);
+    state = rendered(state, latest);
+    expect(state.preview).toBeNull();
+  });
+
+  it("drops the preview when the settings jump or the image goes", () => {
+    let base = drag(rendered(loaded(still)), 0.5);
+    base = reducer(base, { type: "render" });
+    base = rendered(base);
+    base = previewed(drag(base, 0.2));
+    expect(base.preview).not.toBeNull();
+    for (const action of [
+      { type: "undo" },
+      { type: "reset" },
+      { type: "renderFailed", error: "Failed" },
+      { type: "discard" },
+      { type: "load", source: still, next: null, own: true },
+    ] as const) {
+      const after = reducer(base, action);
+      expect(after.preview, action.type).toBeNull();
+      expect(after.previewSettings, action.type).toBeNull();
+      // Request counts only grow, so an effect never sees an old value.
+      expect(after.previewRequest).toBe(base.previewRequest);
+    }
   });
 });

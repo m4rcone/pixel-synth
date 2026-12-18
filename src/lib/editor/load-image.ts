@@ -59,6 +59,91 @@ export function loadErrorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
+type Size = { width: number; height: number };
+
+/**
+ * Pixels past which a failed decode is most likely this device running out
+ * of memory, not a damaged file.
+ */
+export const LARGE_IMAGE_PIXELS = 40_000_000;
+
+/** Longest side suggested for an image too large to open. */
+const SUGGESTED_SIDE = 4000;
+
+/**
+ * The size an image of `size` is decoded at: the longest side at most
+ * {@link MAX_IMAGE_SIZE}, the proportions kept. Null when it fits already.
+ */
+export function decodeSize(size: Size, max = MAX_IMAGE_SIZE): Size | null {
+  const scale = max / Math.max(size.width, size.height);
+  if (scale >= 1) return null;
+  return {
+    width: Math.max(1, Math.round(size.width * scale)),
+    height: Math.max(1, Math.round(size.height * scale)),
+  };
+}
+
+const count = (n: number) => n.toLocaleString("en-US");
+
+/** What to say when this device can't hold an image of `size`. */
+export function tooLargeMessage(name: string, size: Size) {
+  return `“${name}” is too large to open on this device (${count(size.width)} × ${count(size.height)} pixels). Reduce it to ${count(SUGGESTED_SIDE)} pixels on its longest side and try again.`;
+}
+
+/**
+ * The image's size as shown (EXIF orientation applied), read by an image
+ * element, which decodes no pixels until it's drawn. Null where it can't be
+ * read that way.
+ */
+async function shownSize(file: File): Promise<Size | null> {
+  if (typeof Image === "undefined") return null;
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Unreadable image"));
+      image.src = url;
+    });
+    const { naturalWidth: width, naturalHeight: height } = image;
+    return width && height ? { width, height } : null;
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * Whether `bitmap` has the proportions of an image shown at `size`, give or
+ * take the rounding of a resize.
+ */
+export function sameShape(bitmap: Size, size: Size) {
+  const height = (bitmap.width * size.height) / size.width;
+  return Math.abs(bitmap.height - height) <= 1;
+}
+
+/**
+ * Decodes `file`, EXIF orientation applied: where the browser can, straight
+ * at the working size, so a 48 MP photo never takes ~200 MB at full size.
+ * Only the long side is asked for, so the browser keeps the proportions
+ * whatever order it turns and resizes the image in. A full-size decode
+ * otherwise, which the canvas scales down.
+ */
+async function decode(file: File, shown: Size | null) {
+  const target = shown && decodeSize(shown);
+  if (!shown || !target) return createImageBitmap(file);
+  const bitmap = await createImageBitmap(
+    file,
+    shown.width >= shown.height
+      ? { resizeWidth: target.width, resizeQuality: "high" }
+      : { resizeHeight: target.height, resizeQuality: "high" },
+  );
+  if (sameShape(bitmap, shown)) return bitmap;
+  bitmap.close();
+  return createImageBitmap(file);
+}
+
 async function isGifFile(file: File) {
   if (file.type === "image/gif") return true;
   const magic = new Uint8Array(await file.slice(0, 4).arrayBuffer());
@@ -95,12 +180,20 @@ export async function loadImageFile(
     if (animated) return animated;
   }
 
+  const shown = await shownSize(file);
+  // A failure with this much to hold is the device's memory, most likely.
+  const large =
+    !!shown && shown.width * shown.height > LARGE_IMAGE_PIXELS
+      ? tooLargeMessage(file.name, shown)
+      : null;
+
   let decoded: ImageBitmap;
   try {
-    decoded = await createImageBitmap(file);
+    decoded = await decode(file, shown);
   } catch {
     throw new ImageLoadError(
-      `Your browser can’t read “${file.name}”. Convert it to PNG or JPEG and try again.`,
+      large ??
+        `Your browser can’t read “${file.name}”. Convert it to PNG or JPEG and try again.`,
     );
   }
 
@@ -117,13 +210,22 @@ export async function loadImageFile(
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) {
     decoded.close();
-    throw new ImageLoadError("Couldn’t prepare the image.");
+    throw new ImageLoadError(large ?? "Couldn’t prepare the image.");
   }
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(decoded, 0, 0, width, height);
   decoded.close();
 
-  const { data } = ctx.getImageData(0, 0, width, height);
+  let data: Uint8ClampedArray<ArrayBuffer>;
+  try {
+    data = ctx.getImageData(0, 0, width, height).data;
+  } catch (error) {
+    // Out of memory while reading the pixels.
+    if (error instanceof RangeError) {
+      throw new ImageLoadError(large ?? "Couldn’t prepare the image.");
+    }
+    throw error;
+  }
   const bitmap = await createImageBitmap(canvas);
 
   return { bitmap, pixels: { data, width, height }, name: file.name };

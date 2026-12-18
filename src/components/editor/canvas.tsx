@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { useCanvasContext, type Point } from "@/contexts/canvas-context";
-import { frameResult, useEditorState } from "@/contexts/editor-context";
+import { shownResult, useEditorState } from "@/contexts/editor-context";
 import {
   frameLabel,
   useAnimationControls,
@@ -131,7 +131,8 @@ export function Canvas({ onStatusChange }: CanvasProps) {
   } = useAnimationControls();
   // The shown frame, before and after.
   const original = animation ? animation.bitmaps[frameIndex] : source?.bitmap;
-  const processed = frameResult(state, frameIndex);
+  // While a control is dragged, a quick preview stands in for it.
+  const processed = shownResult(state, frameIndex);
   // Space held shows the original whatever the comparison.
   const splitting = compare === "split" && !peeking && !!result && !!source;
   const showsResult =

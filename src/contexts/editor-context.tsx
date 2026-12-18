@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -15,373 +16,34 @@ import { useCanvasContext } from "@/contexts/canvas-context";
 import { openLatest } from "@/contexts/open-latest";
 import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import {
-  EMPTY_HISTORY,
-  pushHistory,
-  redoHistory,
-  sameValue,
-  undoHistory,
-  type History,
-} from "@/lib/editor/history";
+  editorReducer,
+  initialEditorState,
+  RENDER_FAILED,
+  type EditorState,
+  type NextLoadSettings,
+  type SavedWork,
+  type SettingsUpdate,
+} from "@/contexts/editor-reducer";
+import { sameValue } from "@/lib/editor/history";
 import { loadImageFile, type SourceImage } from "@/lib/editor/load-image";
-import { HEX_COLOR, type Pixels } from "@/lib/editor/pixels";
+import { HEX_COLOR } from "@/lib/editor/pixels";
 import { RenderCancelledError, RenderClient } from "@/lib/editor/render-client";
 import { DEFAULT_SETTINGS, type EditorSettings } from "@/lib/editor/settings";
 import { track } from "@/lib/track";
 
-/**
- * - `empty`: no image loaded.
- * - `ready`: image loaded and rendered on arrival; every committed setting
- *   change re-renders.
- */
-export type EditorStatus = "empty" | "ready";
-
-type EditorState = {
-  status: EditorStatus;
-  source: SourceImage | null;
-  /**
-   * Rendered image at native resolution (smaller than the source when
-   * scaled). For an animation, the frame `resultIndex`.
-   */
-  result: ImageBitmap | null;
-  /** Frame of an animation that `result` shows. */
-  resultIndex: number;
-  /**
-   * Every rendered frame of a dithered animation, filled in as the frames
-   * arrive (a frame keeps its previous render until then, or is null).
-   */
-  resultFrames: (ImageBitmap | null)[] | null;
-  /** Colors the last palette render used (resolves "From image"). */
-  resultPalette: string[] | null;
-  /**
-   * Settings `result` was rendered with, and each of `resultFrames`. Older
-   * than `settings` while a newer render runs or after one failed (see
-   * {@link isFrameCurrent}).
-   */
-  resultSettings: EditorSettings | null;
-  frameSettings: (EditorSettings | null)[] | null;
-  settings: EditorSettings;
-  /**
-   * Settings as of the last commit: what undo steps back from. `settings`
-   * runs ahead of it while a control is dragged.
-   */
-  committed: EditorSettings;
-  /** Committed settings to undo and redo, for the image loaded. */
-  history: History<EditorSettings>;
-  isRendering: boolean;
-  /** Frames rendered so far while a whole animation renders. */
-  renderProgress: { done: number; total: number } | null;
-  /** The last render failed; cleared when another starts. */
-  renderFailed: boolean;
-  error: string | null;
-  /** Incremented to ask the provider to render with the current settings. */
-  renderRequest: number;
-  /** An image is being read to load it (upload, paste or sample). */
-  opening: boolean;
-  /** Settings as the image loaded or was last saved with. */
-  savedSettings: EditorSettings | null;
-  /** The user's own image (not a sample), not saved since it loaded. */
-  ownUnsaved: boolean;
-  /**
-   * Work a reload would lose: the user's own image, or settings that differ
-   * from `savedSettings`. Derived from them by the reducer.
-   */
-  unsaved: boolean;
-};
-
-type SettingsUpdate =
-  | Partial<EditorSettings>
-  | ((settings: EditorSettings) => Partial<EditorSettings>);
-
-/**
- * Settings to apply together with the next image loaded, sized for it (the
- * pixel art preset of a `?preset=` link). `name` is reported to analytics.
- */
-export type NextLoadSettings = {
-  name: string;
-  settings: (
-    settings: EditorSettings,
-    size: { width: number; height: number },
-  ) => Partial<EditorSettings>;
-};
-
-type Action =
-  | {
-      type: "load";
-      source: SourceImage;
-      next: NextLoadSettings | null;
-      /** The user's own image (not a sample): unsaved work from the start. */
-      own: boolean;
-    }
-  | { type: "opening"; opening: boolean }
-  | { type: "discard" }
-  | { type: "reset" }
-  | { type: "update"; update: SettingsUpdate; render: boolean }
-  | { type: "render" }
-  | { type: "undo"; expect?: EditorSettings }
-  | { type: "redo" }
-  | { type: "renderStart" }
-  | {
-      type: "renderDone";
-      result: ImageBitmap;
-      index: number;
-      palette: string[] | null;
-      settings: EditorSettings;
-    }
-  | {
-      type: "framesRendered";
-      frames: [index: number, bitmap: ImageBitmap][];
-      /** The frame shown when the render started; it becomes `result`. */
-      shown: number;
-      palette: string[] | null;
-      progress: { done: number; total: number } | null;
-      settings: EditorSettings;
-    }
-  | { type: "renderFailed"; error: string }
-  | { type: "setError"; error: string | null }
-  | { type: "saved"; saved: SavedWork };
-
-/** What a save wrote: the image and the settings it was rendered with. */
-export type SavedWork = { source: SourceImage; settings: EditorSettings };
-
-const initialState: EditorState = {
-  status: "empty",
-  source: null,
-  result: null,
-  resultIndex: 0,
-  resultFrames: null,
-  resultPalette: null,
-  resultSettings: null,
-  frameSettings: null,
-  settings: DEFAULT_SETTINGS,
-  committed: DEFAULT_SETTINGS,
-  history: EMPTY_HISTORY,
-  isRendering: false,
-  renderProgress: null,
-  renderFailed: false,
-  error: null,
-  renderRequest: 0,
-  opening: false,
-  savedSettings: null,
-  ownUnsaved: false,
-  unsaved: false,
-};
-
-/** The user's own palette survives resets; it's saved like a document. */
-function keepCustomPalette(
-  next: EditorSettings,
-  current: EditorSettings,
-): EditorSettings {
-  return { ...next, color: { ...next.color, custom: current.color.custom } };
-}
-
-/** What Reset makes of `settings`: the defaults, the custom palette kept. */
-export function resetSettings(settings: EditorSettings): EditorSettings {
-  return keepCustomPalette(DEFAULT_SETTINGS, settings);
-}
-
-/** The error a failed render shows (its alert offers to render again). */
-export const RENDER_FAILED =
-  "Rendering failed. Try a smaller image or another setting.";
+export {
+  currentFrames,
+  frameResult,
+  isFrameCurrent,
+  RENDER_FAILED,
+  resetSettings,
+  shownResult,
+  type EditorStatus,
+  type NextLoadSettings,
+  type SavedWork,
+} from "@/contexts/editor-reducer";
 
 const CUSTOM_PALETTE_KEY = "pixelsynth:custom-palette";
-
-/**
- * Commits `settings`: with an image, the committed settings they replace
- * become a step to undo (none when nothing changed, so one drag that ends
- * where it started, or a retry, adds no step). Without an image, they are
- * the starting point and nothing is recorded.
- */
-function commitSettings(
-  state: EditorState,
-  settings: EditorSettings,
-): Pick<EditorState, "settings" | "committed" | "history"> {
-  const changed = !sameValue(settings, state.committed);
-  return {
-    settings,
-    committed: settings,
-    history:
-      state.status === "ready" && changed
-        ? pushHistory(state.history, state.committed)
-        : state.history,
-  };
-}
-
-/** Settings back or forward one step, rendered. */
-function stepHistory(
-  state: EditorState,
-  step: { history: History<EditorSettings>; value: EditorSettings } | null,
-): EditorState {
-  if (!step || state.status !== "ready") return state;
-  return {
-    ...state,
-    settings: step.value,
-    committed: step.value,
-    history: step.history,
-    error: null,
-    renderRequest: state.renderRequest + 1,
-  };
-}
-
-function reducer(state: EditorState, action: Action): EditorState {
-  const next = transition(state, action);
-  if (
-    next === state ||
-    (next.settings === state.settings &&
-      next.savedSettings === state.savedSettings &&
-      next.ownUnsaved === state.ownUnsaved)
-  ) {
-    return next;
-  }
-  // By value: a slider dragged back where it started changes nothing.
-  const unsaved =
-    next.ownUnsaved ||
-    (next.savedSettings !== null &&
-      !sameValue(next.settings, next.savedSettings));
-  return unsaved === next.unsaved ? next : { ...next, unsaved };
-}
-
-function transition(state: EditorState, action: Action): EditorState {
-  switch (action.type) {
-    case "load": {
-      const { width, height } = action.source.pixels;
-      // Applied here, so the image's first render already uses them.
-      const settings = action.next
-        ? {
-            ...state.settings,
-            ...action.next.settings(state.settings, { width, height }),
-          }
-        : state.settings;
-      return {
-        ...initialState,
-        // Settings and their history carry over to a replacing image; a
-        // preset applied with it is a step to undo.
-        ...commitSettings(state, settings),
-        status: "ready",
-        source: action.source,
-        savedSettings: settings,
-        ownUnsaved: action.own,
-        unsaved: action.own,
-        renderRequest: state.renderRequest + 1,
-      };
-    }
-    case "opening":
-      return { ...state, opening: action.opening };
-    case "discard": {
-      const settings = keepCustomPalette(DEFAULT_SETTINGS, state.settings);
-      return {
-        ...initialState,
-        settings,
-        committed: settings,
-        renderRequest: state.renderRequest,
-      };
-    }
-    case "reset":
-      return {
-        ...state,
-        ...commitSettings(state, resetSettings(state.settings)),
-        error: null,
-        renderRequest: state.source
-          ? state.renderRequest + 1
-          : state.renderRequest,
-      };
-    case "update": {
-      const partial =
-        typeof action.update === "function"
-          ? action.update(state.settings)
-          : action.update;
-      const settings = { ...state.settings, ...partial };
-      // A drag step only moves `settings`; before an image, every change
-      // is the new starting point.
-      if (!action.render) {
-        return {
-          ...state,
-          settings,
-          committed: state.status === "ready" ? state.committed : settings,
-        };
-      }
-      return {
-        ...state,
-        ...commitSettings(state, settings),
-        renderRequest: state.renderRequest + 1,
-      };
-    }
-    case "render":
-      return {
-        ...state,
-        ...commitSettings(state, state.settings),
-        renderRequest: state.renderRequest + 1,
-      };
-    case "undo":
-      // An Undo offered for one change (a reset) does nothing once the
-      // settings have moved on.
-      if (action.expect && !sameValue(state.committed, action.expect)) {
-        return state;
-      }
-      return stepHistory(state, undoHistory(state.history, state.committed));
-    case "redo":
-      return stepHistory(state, redoHistory(state.history, state.committed));
-    case "renderStart":
-      return { ...state, isRendering: true, renderFailed: false, error: null };
-    case "renderDone":
-      return {
-        ...state,
-        isRendering: false,
-        result: action.result,
-        resultIndex: action.index,
-        resultPalette: action.palette,
-        resultSettings: action.settings,
-      };
-    case "framesRendered": {
-      const count = state.source?.animation?.frames.length ?? 0;
-      const frames =
-        state.resultFrames?.slice() ??
-        Array<ImageBitmap | null>(count).fill(null);
-      const frameSettings =
-        state.frameSettings?.slice() ??
-        Array<EditorSettings | null>(count).fill(null);
-      let { result, resultIndex, resultSettings } = state;
-      for (const [index, bitmap] of action.frames) {
-        frames[index] = bitmap;
-        frameSettings[index] = action.settings;
-        if (index === action.shown) {
-          result = bitmap;
-          resultIndex = index;
-          resultSettings = action.settings;
-        }
-      }
-      return {
-        ...state,
-        result,
-        resultIndex,
-        resultFrames: frames,
-        resultPalette: action.palette,
-        resultSettings,
-        frameSettings,
-        isRendering: action.progress !== null,
-        renderProgress: action.progress,
-      };
-    }
-    case "renderFailed":
-      return {
-        ...state,
-        isRendering: false,
-        renderProgress: null,
-        renderFailed: true,
-        error: action.error,
-      };
-    case "setError":
-      return { ...state, error: action.error };
-    case "saved":
-      // A save that finishes after the image changed saved something else;
-      // edits made while it ran stay unsaved (they differ from its settings).
-      if (action.saved.source !== state.source) return state;
-      return {
-        ...state,
-        savedSettings: action.saved.settings,
-        ownUnsaved: false,
-      };
-  }
-}
 
 type EditorActions = {
   /**
@@ -417,59 +79,36 @@ type EditorActions = {
    * changed since still count as unsaved.
    */
   markSaved: (saved: SavedWork) => void;
-  /** Encodes rendered animation frames as a GIF in the render worker. */
-  encodeGif: (
-    frames: Pixels[],
+  /**
+   * A frame rendered with `settings` as a PNG, enlarged `factor` times,
+   * made in the render worker from the rendered pixels. Throws an
+   * ExportUnsupportedError where the browser can't encode it there.
+   */
+  exportPng: (
+    settings: EditorSettings,
+    frame: number,
+    factor: number,
+  ) => Promise<Blob>;
+  /**
+   * The animation rendered with `settings` as a GIF, enlarged `factor`
+   * times, made in the render worker. Throws a TooManyColorsError past 256
+   * colors.
+   */
+  exportGif: (
+    settings: EditorSettings,
     factor: number,
     onProgress?: (done: number, total: number) => void,
   ) => Promise<Uint8Array<ArrayBuffer>>;
 };
 
-/**
- * The processed image for a frame: the still result or an animation's
- * frame. Null when that frame has no render (yet).
- */
-export function frameResult(
-  { source, result, resultFrames }: EditorState,
-  frame: number,
-): ImageBitmap | null {
-  if (!source?.animation) return result;
-  return resultFrames?.[frame] ?? null;
-}
-
-/**
- * Whether the processed image for a frame shows the current settings, not
- * an earlier render left on screen while a newer one runs (or failed).
- * Compared by value: settings changed and changed back (a slider dragged
- * back where it started, which commits nothing) still match the render.
- */
-export function isFrameCurrent(
-  { source, settings, resultSettings, frameSettings }: EditorState,
-  frame: number,
-): boolean {
-  const rendered = source?.animation ? frameSettings?.[frame] : resultSettings;
-  return !!rendered && sameValue(rendered, settings);
-}
-
-/** Every frame of an animation, once all of them show the current settings. */
-export function currentFrames({
-  resultFrames,
-  frameSettings,
-  settings,
-}: EditorState): ImageBitmap[] | null {
-  if (
-    !resultFrames ||
-    !frameSettings?.every((s) => !!s && sameValue(s, settings))
-  ) {
-    return null;
-  }
-  return resultFrames as ImageBitmap[];
-}
-
 function closeImage({ bitmap, animation }: SourceImage) {
   bitmap.close();
   animation?.bitmaps.forEach((frame) => frame.close());
 }
+
+/** The frames the render worker gets for an image. */
+const framesOf = (image: SourceImage) =>
+  image.animation?.frames ?? [image.pixels];
 
 const EditorStateContext = createContext<EditorState | undefined>(undefined);
 const EditorActionsContext = createContext<EditorActions | undefined>(
@@ -477,8 +116,9 @@ const EditorActionsContext = createContext<EditorActions | undefined>(
 );
 
 export function EditorProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, initialState);
+  const [state, dispatch] = useReducer(editorReducer, initialEditorState);
   const latestRender = useRef(0);
+  const latestPreview = useRef(0);
   const latestOpen = useRef(0);
   const renderer = useRef<RenderClient | null>(null);
   const nextLoad = useRef<NextLoadSettings | null>(null);
@@ -505,6 +145,11 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     () => (renderer.current ??= new RenderClient()),
     [],
   );
+  /** Closes an image for good, here and in the render worker. */
+  const closeSource = useCallback((image: SourceImage) => {
+    closeImage(image);
+    renderer.current?.dropSource(framesOf(image));
+  }, []);
   useEffect(
     () => () => {
       // An image still being read must not start a new worker after this.
@@ -519,9 +164,11 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   );
 
   const actions = useMemo<EditorActions>(() => {
-    // Invalidate in-flight renders so they cannot publish over a new state.
+    // Invalidate in-flight renders and previews so they cannot publish over
+    // a new state.
     const cancelRenders = () => {
       latestRender.current += 1;
+      latestPreview.current += 1;
     };
 
     /** Lets go of a replaced image, unless it is on screen again. */
@@ -530,7 +177,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       if (!held) return;
       replaced.current = null;
       held.dismiss();
-      if (held.image !== sourceRef.current) closeImage(held.image);
+      if (held.image !== sourceRef.current) closeSource(held.image);
     };
 
     const load = (source: SourceImage, own: boolean, offerUndo = true) => {
@@ -575,7 +222,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       openImage: (file, origin) =>
         openLatest(latestOpen, file, {
           read: (resolved) => loadImageFile(resolved, getRenderer()),
-          close: closeImage,
+          close: closeSource,
           load: (image) => load(image, origin === "own"),
           setOpening: (opening) => dispatch({ type: "opening", opening }),
         }),
@@ -600,27 +247,44 @@ export function EditorProvider({ children }: { children: ReactNode }) {
           ? dispatch({ type: "update", update, render: true })
           : dispatch({ type: "render" }),
       // A step requests its own render, which supersedes any running one;
-      // with nothing to step, a running render must still finish.
-      undo: (options) => dispatch({ type: "undo", expect: options?.expect }),
-      redo: () => dispatch({ type: "redo" }),
+      // with nothing to step, a running render must still finish. A preview
+      // of the settings stepped away from must not show.
+      undo: (options) => {
+        latestPreview.current += 1;
+        dispatch({ type: "undo", expect: options?.expect });
+      },
+      redo: () => {
+        latestPreview.current += 1;
+        dispatch({ type: "redo" });
+      },
       setError: (error) => dispatch({ type: "setError", error }),
       markSaved: (saved) => dispatch({ type: "saved", saved }),
-      encodeGif: (frames, factor, onProgress) => {
+      exportPng: (settings, frame, factor) =>
+        getRenderer().exportPng(settings, frame, factor),
+      exportGif: (settings, factor, onProgress) => {
         const animation = sourceRef.current?.animation;
         if (!animation) return Promise.reject(new Error("No animation"));
-        return getRenderer().encodeGif(
-          frames,
-          animation.delays,
-          animation.loop,
-          factor,
-          onProgress,
-        );
+        return getRenderer().exportGif(settings, animation, factor, onProgress);
       },
     };
-  }, [getRenderer, setFrame, setPlaying, resetView, toast]);
+  }, [getRenderer, closeSource, setFrame, setPlaying, resetView, toast]);
 
-  const { renderRequest, source, status, settings, result, resultFrames } =
-    state;
+  const {
+    renderRequest,
+    previewRequest,
+    source,
+    status,
+    settings,
+    result,
+    resultFrames,
+    preview,
+  } = state;
+  // The state as of the last commit, for work that starts later (a preview
+  // on the next animation frame).
+  const stateRef = useRef(state);
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  });
   const sourceRef = useRef(source);
   useEffect(() => {
     sourceRef.current = source;
@@ -663,19 +327,22 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     }
   }, [customPalette]);
 
-  // The worker keeps its own copy of the source pixels (every frame), until
-  // the image is discarded.
+  // The source pixels (every frame) move to the render worker, which keeps
+  // them until the image is closed: discarded, or replaced past Undo.
   useEffect(() => {
     if (!source) {
       renderer.current?.clear();
       return;
     }
-    getRenderer().setSource(source.animation?.frames ?? [source.pixels]);
+    getRenderer().setSource(
+      framesOf(source),
+      source.animation?.bitmaps ?? [source.bitmap],
+    );
     return () => {
       // A replaced image stays open while it can come back.
-      if (replaced.current?.image !== source) closeImage(source);
+      if (replaced.current?.image !== source) closeSource(source);
     };
-  }, [source, getRenderer]);
+  }, [source, getRenderer, closeSource]);
 
   // Free rendered bitmaps' GPU memory once no state refers to them (an
   // animation's `result` is also one of its `resultFrames`).
@@ -683,12 +350,63 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const live = new Set<ImageBitmap>();
     if (result) live.add(result);
+    if (preview) live.add(preview);
     resultFrames?.forEach((bitmap) => bitmap && live.add(bitmap));
     liveBitmaps.current.forEach((bitmap) => {
       if (!live.has(bitmap)) bitmap.close();
     });
     liveBitmaps.current = live;
-  }, [result, resultFrames]);
+  }, [result, resultFrames, preview]);
+
+  // While a control is dragged over a still image, quick previews of the
+  // settings (at most PREVIEW_SIDE pixels, enlarged on screen): one at a
+  // time, at most one per animation frame, always of the latest settings.
+  const previewing = useRef(false);
+  const previewAgain = useRef(false);
+  const requestPreview = useCallback(() => {
+    previewAgain.current = true;
+    if (previewing.current) return;
+    previewing.current = true;
+    // Runs while a newer preview is wanted.
+    const next = () => {
+      if (!previewAgain.current) {
+        previewing.current = false;
+        return;
+      }
+      previewAgain.current = false;
+      requestAnimationFrame(() => {
+        const { source, status, settings, committed } = stateRef.current;
+        // Dragged back where it started: the result shows these settings.
+        if (
+          !source ||
+          source.animation ||
+          status !== "ready" ||
+          sameValue(settings, committed)
+        ) {
+          return next();
+        }
+        const id = latestPreview.current;
+        getRenderer()
+          .preview(settings)
+          .then(({ bitmap }) => {
+            if (id === latestPreview.current) {
+              dispatch({ type: "previewDone", preview: bitmap, settings });
+            } else {
+              bitmap.close();
+            }
+          })
+          .catch((error: unknown) => {
+            // A preview only stands in for a moment; renders report errors.
+            if (!(error instanceof RenderCancelledError)) console.warn(error);
+          })
+          .finally(next);
+      });
+    };
+    next();
+  }, [getRenderer]);
+  useEffect(() => {
+    if (previewRequest) requestPreview();
+  }, [previewRequest, requestPreview]);
 
   // Renders run after the state update that requested them, so they always
   // see the latest settings. Only the most recent render may publish a result.
@@ -704,6 +422,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       if (error instanceof RenderCancelledError) return;
       console.error(error);
       if (isLatest()) {
+        latestPreview.current += 1;
         dispatch({
           type: "renderFailed",
           error: RENDER_FAILED,
@@ -715,10 +434,6 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     if (!animation) {
       client
         .render(settings)
-        .then(async ({ pixels, palette }) => ({
-          bitmap: await toBitmap(pixels),
-          palette,
-        }))
         .then(({ bitmap, palette }) => {
           if (isLatest()) {
             dispatch({
@@ -746,7 +461,6 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let palette: string[] | null = null;
     let progress = { done: 0, total: order.length };
-    let conversions = Promise.resolve();
     const publish = (complete: boolean) => {
       clearTimeout(timer);
       timer = undefined;
@@ -764,24 +478,19 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     };
 
     client
-      .renderFrames(settings, order, (index, result, done, total) => {
-        palette = result.palette;
-        // Chained so frames publish in the order they were rendered.
-        conversions = conversions.then(async () => {
-          batch.push([index, await toBitmap(result.pixels)]);
-          progress = { done, total };
-          if (done === 1) publish(false);
-          else timer ??= setTimeout(() => publish(false), FRAME_BATCH_MS);
-        });
+      .renderFrames(settings, order, (index, frame, done, total) => {
+        // Frames arrive in the order they were rendered.
+        palette = frame.palette;
+        batch.push([index, frame.bitmap]);
+        progress = { done, total };
+        if (done === 1) publish(false);
+        else timer ??= setTimeout(() => publish(false), FRAME_BATCH_MS);
       })
-      .then(() => conversions)
       .then(() => publish(true))
       .catch((error: unknown) => {
-        void conversions.then(() => {
-          clearTimeout(timer);
-          batch.forEach(([, bitmap]) => bitmap.close());
-          batch = [];
-        });
+        clearTimeout(timer);
+        batch.forEach(([, bitmap]) => bitmap.close());
+        batch = [];
         failed(error);
       });
     // Only an explicit render request triggers a render.
@@ -797,15 +506,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The state transitions alone, for tests. */
-export { initialState as initialEditorState, reducer as editorReducer };
-
 /** How often frames of an animation render are published, in ms. */
 const FRAME_BATCH_MS = 150;
-
-function toBitmap({ data, width, height }: Pixels) {
-  return createImageBitmap(new ImageData(data, width, height));
-}
 
 export function useEditorState() {
   const context = useContext(EditorStateContext);

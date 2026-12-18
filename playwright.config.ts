@@ -31,5 +31,16 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
+    // The editor's main path in Safari's engine, on a desktop and a phone.
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"] },
+      testMatch: "smoke.spec.ts",
+    },
+    {
+      name: "iphone",
+      use: { ...devices["iPhone 15"] },
+      testMatch: "smoke.spec.ts",
+    },
   ],
 });

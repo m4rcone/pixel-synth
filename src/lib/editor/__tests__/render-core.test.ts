@@ -1,0 +1,255 @@
+import { describe, expect, it } from "vitest";
+import { encodeAnimation } from "../animation";
+import { renderPixels, resolveAnimationPalette } from "../pipeline";
+import { createPixels, type Pixels } from "../pixels";
+import { encodePng } from "../png";
+import {
+  createRenderCore,
+  type WorkerRequest,
+  type WorkerResponse,
+} from "../render-core";
+import {
+  DEFAULT_SETTINGS,
+  PREVIEW_SIDE,
+  type EditorSettings,
+} from "../settings";
+
+function gradient(width: number, height: number, shift = 0): Pixels {
+  const pixels = createPixels(width, height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      pixels.data[i] = (x * 7 + shift) % 256;
+      pixels.data[i + 1] = (y * 5 + shift) % 256;
+      pixels.data[i + 2] = ((x + y) * 3) % 256;
+      pixels.data[i + 3] = 255;
+    }
+  }
+  return pixels;
+}
+
+const copy = (frames: Pixels[]) =>
+  frames.map(({ data, width, height }) => ({
+    data: new Uint8ClampedArray(data),
+    width,
+    height,
+  }));
+
+/** The engine, in this thread, its responses collected in order. */
+function engine() {
+  const responses: WorkerResponse[] = [];
+  const handle = createRenderCore((response) => responses.push(response), {
+    bitmaps: false,
+  });
+  const settled = (id: number) =>
+    responses.find(
+      (r) =>
+        r.id === id &&
+        ["done", "cancelled", "error", "exported", "encoded"].includes(r.type),
+    );
+  return {
+    responses,
+    send: (message: WorkerRequest) => handle(message),
+    settled,
+    frames: (id: number) =>
+      responses.flatMap((r) =>
+        r.type === "frame" && r.id === id && r.image.kind === "pixels"
+          ? [{ index: r.index, pixels: r.image.pixels }]
+          : [],
+      ),
+  };
+}
+
+const PALETTE: EditorSettings = {
+  ...DEFAULT_SETTINGS,
+  color: { ...DEFAULT_SETTINGS.color, mode: "palette", palette: "gameboy" },
+};
+
+describe("render engine", () => {
+  it("renders what the pipeline renders, frame by frame", async () => {
+    const source = gradient(40, 30);
+    const e = engine();
+    await e.send({ type: "source", source: 1, frames: copy([source]) });
+    await e.send({ type: "render", id: 1, settings: PALETTE, order: [0] });
+    expect(e.settled(1)?.type).toBe("done");
+    const [{ pixels }] = e.frames(1);
+    expect(pixels.data).toEqual(
+      renderPixels(source, PALETTE, { dither: true }).pixels.data,
+    );
+  });
+
+  it("stops an animation render once a newer one arrives", async () => {
+    const frames = [
+      gradient(20, 20),
+      gradient(20, 20, 40),
+      gradient(20, 20, 80),
+    ];
+    const e = engine();
+    await e.send({ type: "source", source: 1, frames: copy(frames) });
+    const first = e.send({
+      type: "render",
+      id: 1,
+      settings: DEFAULT_SETTINGS,
+      order: [0, 1, 2],
+    });
+    const second = e.send({
+      type: "render",
+      id: 2,
+      settings: PALETTE,
+      order: [2, 0, 1],
+    });
+    await Promise.all([first, second]);
+    expect(e.settled(1)?.type).toBe("cancelled");
+    expect(e.frames(1)).toEqual([]);
+    expect(e.settled(2)?.type).toBe("done");
+    expect(e.frames(2).map((f) => f.index)).toEqual([2, 0, 1]);
+  });
+
+  it("previews at most PREVIEW_SIDE pixels, the latest preview only", async () => {
+    const e = engine();
+    await e.send({ type: "source", source: 1, frames: [gradient(1600, 400)] });
+    const older = e.send({ type: "preview", id: 1, settings: PALETTE });
+    const newer = e.send({ type: "preview", id: 2, settings: PALETTE });
+    await Promise.all([older, newer]);
+    expect(e.settled(1)?.type).toBe("cancelled");
+    const [{ pixels }] = e.frames(2);
+    expect(pixels.width).toBe(PREVIEW_SIDE);
+    expect(pixels.height).toBe(PREVIEW_SIDE / 4);
+  });
+
+  it("doesn't let a preview stop a render, or the other way around", async () => {
+    const e = engine();
+    await e.send({ type: "source", source: 1, frames: [gradient(64, 64)] });
+    await Promise.all([
+      e.send({ type: "render", id: 1, settings: PALETTE, order: [0] }),
+      e.send({ type: "preview", id: 2, settings: DEFAULT_SETTINGS }),
+    ]);
+    expect(e.settled(1)?.type).toBe("done");
+    expect(e.settled(2)?.type).toBe("done");
+    // A small image previews at full size: exactly the render.
+    expect(e.frames(2)[0].pixels.data).toEqual(
+      renderPixels(gradient(64, 64), DEFAULT_SETTINGS, { dither: true }).pixels
+        .data,
+    );
+  });
+
+  it("saves a PNG of the frame on screen, rendered or kept", async () => {
+    const source = gradient(30, 20);
+    const expected = await (
+      await encodePng(renderPixels(source, PALETTE, { dither: true }).pixels, 2)
+    ).arrayBuffer();
+    const e = engine();
+    await e.send({ type: "source", source: 1, frames: copy([source]) });
+    // Nothing rendered yet: it renders the frame to save it.
+    await e.send({
+      type: "export-png",
+      id: 1,
+      settings: PALETTE,
+      frame: 0,
+      factor: 2,
+    });
+    await e.send({ type: "render", id: 2, settings: PALETTE, order: [0] });
+    await e.send({
+      type: "export-png",
+      id: 3,
+      settings: PALETTE,
+      frame: 0,
+      factor: 2,
+    });
+    for (const id of [1, 3]) {
+      const response = e.settled(id);
+      expect(response?.type).toBe("exported");
+      if (response?.type !== "exported") return;
+      expect(await response.blob.arrayBuffer()).toEqual(expected);
+    }
+  });
+
+  it("saves the GIF the frames make, with progress", async () => {
+    const frames = [gradient(16, 16), gradient(16, 16, 60)];
+    const palette = resolveAnimationPalette(frames, PALETTE);
+    const expected = encodeAnimation(
+      frames.map(
+        (frame) =>
+          renderPixels(frame, PALETTE, { dither: true, palette }).pixels,
+      ),
+      [100, 200],
+      0,
+      3,
+    );
+    const e = engine();
+    await e.send({ type: "source", source: 1, frames: copy(frames) });
+    await e.send({
+      type: "export-gif",
+      id: 1,
+      settings: PALETTE,
+      delays: [100, 200],
+      loop: 0,
+      factor: 3,
+    });
+    const encoded = e.settled(1);
+    expect(encoded?.type).toBe("encoded");
+    if (encoded?.type !== "encoded") return;
+    expect(encoded.bytes).toEqual(expected);
+    const progress = e.responses.flatMap((r) =>
+      r.type === "progress" ? [r.done / r.total] : [],
+    );
+    expect(progress.at(-1)).toBe(1);
+    expect(progress).toEqual([...progress].sort((a, b) => a - b));
+  });
+
+  it("reports a failure as an error for that request", async () => {
+    const e = engine();
+    await e.send({ type: "render", id: 1, settings: PALETTE, order: [0] });
+    expect(e.settled(1)).toMatchObject({
+      type: "error",
+      message: "No source image",
+      error: { kind: "other" },
+    });
+    await e.send({ type: "source", source: 1, frames: [gradient(4, 4)] });
+    await e.send({
+      type: "export-gif",
+      id: 2,
+      settings: PALETTE,
+      delays: [10],
+      loop: 0,
+      factor: 1,
+    });
+    expect(e.settled(2)).toMatchObject({
+      type: "error",
+      message: "No animation",
+    });
+  });
+
+  it("brings a replaced image back by its id, until it's dropped", async () => {
+    const first = gradient(20, 20);
+    const second = gradient(30, 10, 50);
+    const e = engine();
+    await e.send({ type: "source", source: 1, frames: copy([first]) });
+    await e.send({ type: "source", source: 2, frames: copy([second]) });
+    await e.send({ type: "source", source: 1 });
+    await e.send({ type: "render", id: 1, settings: PALETTE, order: [0] });
+    expect(e.frames(1)[0].pixels.data).toEqual(
+      renderPixels(first, PALETTE, { dither: true }).pixels.data,
+    );
+    await e.send({ type: "drop", source: 2 });
+    await e.send({ type: "source", source: 2 });
+    await e.send({ type: "render", id: 2, settings: PALETTE, order: [0] });
+    expect(e.settled(2)).toMatchObject({
+      type: "error",
+      message: "No source image",
+    });
+    // Dropping the image on screen leaves nothing to render.
+    await e.send({ type: "source", source: 1 });
+    await e.send({ type: "drop", source: 1 });
+    await e.send({ type: "render", id: 3, settings: PALETTE, order: [0] });
+    expect(e.settled(3)).toMatchObject({ type: "error" });
+  });
+
+  it("forgets the old image when a new one arrives", async () => {
+    const e = engine();
+    await e.send({ type: "source", source: 1, frames: [gradient(20, 20)] });
+    await e.send({ type: "source", source: 0, frames: [] });
+    await e.send({ type: "render", id: 1, settings: PALETTE, order: [0] });
+    expect(e.settled(1)).toMatchObject({ type: "error" });
+  });
+});
