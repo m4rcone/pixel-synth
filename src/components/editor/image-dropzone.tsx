@@ -1,71 +1,29 @@
 "use client";
 
-import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
 import { LoaderCircle, Lock } from "lucide-react";
-import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useEditorState } from "@/contexts/editor-context";
 import {
-  loadErrorMessage,
   MAX_IMAGE_SIZE,
   SUPPORTED_FORMATS_SHORT,
   SUPPORTED_IMAGE_TYPES,
 } from "@/lib/editor/load-image";
-import { track } from "@/lib/track";
 import { cn } from "@/lib/utils";
+import { useImageDrop, useOpenOwnImage } from "@/hooks/use-image-drop";
 import { useLoadSample } from "@/hooks/use-load-sample";
 import { buttonVariants } from "@/components/ui/button";
 import { textLink } from "@/components/ui/link-styles";
 
 export function ImageDropzone() {
-  const { openImage, setError } = useEditorActions();
   const { opening } = useEditorState();
-  const dragDepth = useRef(0);
-  const [isDragging, setIsDragging] = useState(false);
+  const { isDragging, handlers } = useImageDrop();
+  const openFile = useOpenOwnImage();
   const { loadSample, loading: loadingSample } = useLoadSample();
-
-  async function openFile(file: File) {
-    try {
-      const image = await openImage(file, "own");
-      if (image) {
-        track("image_loaded", {
-          source: "upload",
-          animated: !!image.animation,
-        });
-      }
-    } catch (error) {
-      setError(loadErrorMessage(error, "Couldn’t open that image."));
-    }
-  }
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (file) void openFile(file);
-  }
-
-  function handleDragEnter(event: DragEvent) {
-    event.preventDefault();
-    dragDepth.current += 1;
-    setIsDragging(true);
-  }
-
-  function handleDragLeave(event: DragEvent) {
-    event.preventDefault();
-    dragDepth.current = Math.max(0, dragDepth.current - 1);
-    if (dragDepth.current === 0) setIsDragging(false);
-  }
-
-  function handleDrop(event: DragEvent) {
-    event.preventDefault();
-    dragDepth.current = 0;
-    setIsDragging(false);
-    const { files, types } = event.dataTransfer;
-    if (files[0]) return void openFile(files[0]);
-    // An image dragged out of another page arrives as a link, not a file.
-    if (types.includes("text/uri-list") || types.includes("text/html")) {
-      setError(
-        "Images dragged from a web page can’t be read here. Save the image to your device, then drop the file.",
-      );
-    }
+    if (file) void openFile(file, "upload");
   }
 
   // Unavailable while a sample loads, but never `disabled`: a focused
@@ -78,10 +36,7 @@ export function ImageDropzone() {
   return (
     // The whole well takes drops, framed like a viewfinder.
     <div
-      onDragEnter={handleDragEnter}
-      onDragOver={(event) => event.preventDefault()}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
+      {...handlers}
       className={cn(
         "relative flex min-h-105 items-center justify-center px-6 pt-12 pb-24 transition-colors md:min-h-125 lg:h-full",
         isDragging && "bg-ink-raised/60",

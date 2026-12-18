@@ -52,11 +52,19 @@ const TIPS = [
   },
   {
     title: "Restore defaults",
-    body: "Double-click a slider, or use the reset button next to its value.",
+    body: "Double-click a slider, or use the reset button next to its value. Reset returns every adjustment to its default; undo brings them back.",
+  },
+  {
+    title: "Shortcuts",
+    body: "⌘Z or Ctrl+Z undoes a change, ⇧⌘Z or Ctrl+Y redoes it. ⌘S or Ctrl+S saves, ⌘O or Ctrl+O opens an image. Hold Space to see the original.",
+  },
+  {
+    title: "Replace the image",
+    body: "Drop or paste another image over the canvas, or use Replace: the settings stay, so one look can go on many images.",
   },
   {
     title: "Canvas",
-    body: "Drag to pan, scroll or pinch to zoom. With the canvas focused: arrow keys pan, + and − zoom, 0 resets the view. In split view, [ and ] move the divider. In an animation, comma and period step a frame, K plays or pauses.",
+    body: "Drag to pan, scroll or pinch to zoom. 1:1 shows one processed pixel per screen pixel, the dither as it really is. With the canvas focused: arrow keys pan, + and − zoom, 0 fits the image, 1, 2, 4 and 8 pick a zoom. In split view, [ and ] move the divider. In an animation, comma and period step a frame, K plays or pauses.",
   },
 ];
 

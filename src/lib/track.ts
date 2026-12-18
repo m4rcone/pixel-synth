@@ -20,6 +20,8 @@ type Events = {
     format: "png" | "gif";
     reason: "canvas" | "colors" | "error";
   };
+  /** The shown frame copied as a PNG, at this enlargement. */
+  image_copied: { scale: number };
   share_link_copied: Record<string, never>;
   preset_applied: { preset: string };
 };

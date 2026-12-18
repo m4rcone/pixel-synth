@@ -1,0 +1,460 @@
+import { expect, test, type FileChooser, type Page } from "@playwright/test";
+
+// 4×4 RGB gradient
+const PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAANklEQVR4nGNgYGCwsbGpqKjYsmULg4iISEBAQE9Pz4kTJxg0NDRSUlIWLFhw584dhJoPHz4AAOIjFoHzOnRsAAAAAElFTkSuQmCC";
+const SPHERE = "tests/fixtures/sphere-250.png";
+
+const live = (page: Page) => page.locator('[aria-live="polite"]');
+
+async function openSample(page: Page) {
+  await page.goto("/editor?sample=1");
+  await expect(live(page)).toContainText("Rendered image is ready");
+}
+
+/** Cmd/Ctrl+O, pressed until the page has hydrated and opens a chooser. */
+async function pressOpen(page: Page) {
+  let chooser: FileChooser | undefined;
+  await expect(async () => {
+    const opened = page.waitForEvent("filechooser", { timeout: 1000 });
+    await page.keyboard.press("ControlOrMeta+o");
+    chooser = await opened;
+  }).toPass();
+  return chooser!;
+}
+
+const diffusion = (page: Page) =>
+  page.getByRole("slider", { name: "Error diffusion" });
+
+/** Pastes a 4×4 PNG named `name` where the focus is. */
+function pasteImage(page: Page, name: string) {
+  return page.evaluate(
+    ([base64, name]) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const data = new DataTransfer();
+      data.items.add(new File([bytes], name, { type: "image/png" }));
+      (document.activeElement ?? window).dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData: data,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    },
+    [PNG_BASE64, name] as const,
+  );
+}
+
+test("settings changes undo and redo, from the keyboard and the panel", async ({
+  page,
+}) => {
+  await openSample(page);
+  const undo = page.getByRole("button", { name: "Undo" });
+  const redo = page.getByRole("button", { name: "Redo" });
+  await expect(undo).toHaveAttribute("aria-disabled", "true");
+
+  await diffusion(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.98");
+  await expect(undo).toHaveAttribute("aria-disabled", "false");
+
+  // Each committed step comes back on its own.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
+  await expect(live(page)).toContainText("Undone.");
+  await undo.click();
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "1");
+  // Still focusable at the start, so focus stays on it.
+  await expect(undo).toHaveAttribute("aria-disabled", "true");
+  await expect(undo).toBeFocused();
+
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
+  await redo.click();
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.98");
+  await expect(redo).toHaveAttribute("aria-disabled", "true");
+  // The undone render is current again: it can be saved.
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Save image" })
+      .getByRole("button", { name: "Save PNG" }),
+  ).toBeEnabled();
+});
+
+test("Reset acts at once and offers Undo", async ({ page }) => {
+  await openSample(page);
+  await diffusion(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
+
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "1");
+  const toast = page.getByRole("status").filter({ hasText: "reset" });
+  await expect(toast).toContainText("Adjustments reset.");
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
+  await expect(toast).toBeHidden();
+
+  // Nothing to reset says so, with nothing to undo.
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "already at their defaults" }),
+  ).toBeVisible();
+});
+
+test("Cmd/Ctrl+S opens the save dialog, and saves from it", async ({
+  page,
+}) => {
+  await openSample(page);
+  await page.keyboard.press("ControlOrMeta+s");
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: /^1x,/ }).click();
+  const download = page.waitForEvent("download");
+  await page.keyboard.press("ControlOrMeta+s");
+  // Named after the image it came from.
+  expect((await download).suggestedFilename()).toBe(
+    "synthwave-sunset-floyd-steinberg.png",
+  );
+});
+
+test("Cmd/Ctrl+O opens an image, and replaces a loaded one", async ({
+  page,
+}) => {
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  await (await pressOpen(page)).setFiles(SPHERE);
+  await expect(live(page)).toContainText("Rendered image is ready");
+  await expect(page.getByLabel("Output size")).toHaveValue("250");
+
+  // Settings stay with the next image.
+  await diffusion(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  await (
+    await pressOpen(page)
+  ).setFiles({
+    name: "gradient.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(PNG_BASE64, "base64"),
+  });
+  await expect(page.getByLabel("Output size")).toHaveValue("4");
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
+});
+
+test("a pasted or dropped image replaces the loaded one, keeping the settings", async ({
+  page,
+}) => {
+  await openSample(page);
+  await diffusion(page).focus();
+  await page.keyboard.press("ArrowLeft");
+
+  await pasteImage(page, "pasted.png");
+  await expect(page.getByLabel("Output size")).toHaveValue("4");
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
+
+  // Dropped over the canvas: it shows where the drop goes first.
+  const canvas = page.getByRole("application");
+  const dataTransfer = await page.evaluateHandle(async () => {
+    const response = await fetch("/samples/synthwave-sunset.png");
+    const data = new DataTransfer();
+    data.items.add(
+      new File([await response.blob()], "dropped.png", { type: "image/png" }),
+    );
+    return data;
+  });
+  await canvas.dispatchEvent("dragenter", { dataTransfer });
+  await expect(
+    page.getByText("Drop to replace the image. The settings stay."),
+  ).toBeVisible();
+  await canvas.dispatchEvent("drop", { dataTransfer });
+  await expect(page.getByLabel("Output size")).toHaveValue("1800");
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
+});
+
+test("a paste into a text field stays there", async ({ page }) => {
+  await openSample(page);
+  const size = page.getByLabel("Output size");
+  await size.focus();
+  await pasteImage(page, "pasted.png");
+  await expect(size).toHaveValue("1800");
+});
+
+test("Space held shows the original", async ({ page }) => {
+  await openSample(page);
+  const canvas = page.getByRole("application");
+  await canvas.focus();
+  await expect(canvas).toHaveAccessibleName("Processed image canvas");
+  await page.keyboard.down(" ");
+  await expect(canvas).toHaveAccessibleName("Original image canvas");
+  await page.keyboard.up(" ");
+  await expect(canvas).toHaveAccessibleName("Processed image canvas");
+});
+
+test("the compare control switches between original, split and result", async ({
+  page,
+}) => {
+  await openSample(page);
+  const compare = page.getByRole("group", { name: "Compare" });
+  const canvas = page.getByRole("application");
+  await compare.getByRole("button", { name: "Original" }).click();
+  await expect(canvas).toHaveAccessibleName("Original image canvas");
+  await compare.getByRole("button", { name: "Split" }).click();
+  await expect(canvas).toHaveAccessibleName(/split comparison canvas/i);
+  await compare.getByRole("button", { name: "Result" }).click();
+  await expect(canvas).toHaveAccessibleName("Processed image canvas");
+});
+
+test("zoom presets count screen pixels per processed pixel", async ({
+  page,
+}) => {
+  await openSample(page);
+  const readout = page.getByRole("button", { name: /^Zoom: / });
+  await expect(readout).toHaveText(/^Zoom: Fit \d/);
+  await readout.click();
+  await page.getByRole("button", { name: "4×" }).click();
+  await expect(readout).toHaveText("Zoom: 4×");
+  await expect(live(page)).toContainText("Zoom 4×.");
+
+  await readout.click();
+  await page.getByRole("button", { name: "1:1" }).click();
+  await expect(readout).toHaveText("Zoom: 1:1");
+  await page.getByRole("button", { name: "Zoom out" }).click();
+  await expect(readout).toHaveText("Zoom: 80%");
+  await readout.click();
+  await page.getByRole("button", { name: "Fit" }).click();
+  await expect(readout).toHaveText(/^Zoom: Fit \d/);
+});
+
+test("the shown frame copies to the clipboard as a PNG", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Clipboard images need Chromium");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openSample(page);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await dialog.getByRole("button", { name: /^1x,/ }).click();
+  await dialog.getByRole("button", { name: "Copy" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Image copied." }),
+  ).toBeVisible();
+  const types = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    return item.types;
+  });
+  expect(types).toContain("image/png");
+});
+
+test("a failed render offers a smaller scale and a retry", async ({ page }) => {
+  // Every render after the first one fails, as the worker reports errors.
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    let renders = 0;
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      ...args: Parameters<Worker["postMessage"]>
+    ) {
+      const message = args[0] as { type?: string; id?: number };
+      if (message?.type === "render" && ++renders > 1) {
+        const data = {
+          type: "error",
+          id: message.id,
+          message: "Out of memory",
+          error: { kind: "other" },
+        };
+        setTimeout(() =>
+          this.onmessage?.call(this, new MessageEvent("message", { data })),
+        );
+        return;
+      }
+      return post.apply(this, args);
+    } as Worker["postMessage"];
+  });
+  await openSample(page);
+  await diffusion(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  const alert = page.getByRole("alert").filter({ hasText: "Rendering failed" });
+  await expect(alert).toBeVisible();
+
+  await alert.getByRole("button", { name: "Try again" }).click();
+  // The alert goes while it renders, so focus waits on the canvas.
+  await expect(page.getByRole("application")).toBeFocused();
+  await expect(alert).toBeVisible();
+  await alert.getByRole("button", { name: "Reduce scale to 50%" }).click();
+  await expect(
+    page.getByRole("slider", { name: "Processing scale" }),
+  ).toHaveAttribute("aria-valuenow", "0.5");
+
+  // An image that then fails to open gets no render actions.
+  await expect(alert).toBeVisible();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.items.add(
+      new File(["<svg xmlns='http://www.w3.org/2000/svg'/>"], "logo.svg", {
+        type: "image/svg+xml",
+      }),
+    );
+    window.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, cancelable: true }),
+    );
+  });
+  const failed = page.getByRole("alert").filter({ hasText: "SVG files" });
+  await expect(failed).toBeVisible();
+  await expect(failed.getByRole("button", { name: "Try again" })).toHaveCount(
+    0,
+  );
+  await expect(
+    failed.getByRole("button", { name: /^Reduce scale/ }),
+  ).toHaveCount(0);
+});
+
+test("Reset's Undo stands for that reset only", async ({ page }) => {
+  await openSample(page);
+  const scale = page.getByRole("slider", { name: "Processing scale" });
+  await diffusion(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  const toast = page.getByRole("status").filter({ hasText: "reset" });
+  await expect(toast).toBeVisible();
+
+  // Another change: the reset is no longer the last step, so its Undo goes.
+  await scale.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(toast).toBeHidden();
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "1");
+
+  // Undoing the reset some other way closes it too.
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(toast).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(scale).toHaveAttribute("aria-valuenow", "0.99");
+  await expect(toast).toBeHidden();
+});
+
+test("a replaced image comes back with Undo", async ({ page }) => {
+  await openSample(page);
+  // Zoomed in: the next image starts fitted again.
+  await page.getByRole("application").focus();
+  await page.keyboard.press("4");
+  await pasteImage(page, "pasted.png");
+  await expect(page.getByLabel("Output size")).toHaveValue("4");
+  await expect(page.getByRole("button", { name: /^Zoom: / })).toHaveText(
+    /^Zoom: Fit/,
+  );
+  const toast = page.getByRole("status").filter({ hasText: "Image replaced" });
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByLabel("Output size")).toHaveValue("1800");
+  await expect(live(page)).toContainText("Rendered image is ready");
+  await expect(toast).toBeHidden();
+});
+
+test("the page says each render again, however quick", async ({ page }) => {
+  await openSample(page);
+  // Count what the live region says, from here on.
+  await page.evaluate(() => {
+    const region = document.querySelector('[aria-live="polite"]')!;
+    const said: string[] = [];
+    (window as unknown as { said: string[] }).said = said;
+    new MutationObserver(() => said.push(region.textContent ?? "")).observe(
+      region,
+      { childList: true, subtree: true, characterData: true },
+    );
+  });
+  const said = () =>
+    page.evaluate(() => (window as unknown as { said: string[] }).said);
+  await diffusion(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(said).toContain("Rendered image is ready.");
+  await page.keyboard.press("ArrowLeft");
+  await expect
+    .poll(async () =>
+      (await said()).filter((text) => text === "Rendered image is ready."),
+    )
+    .toHaveLength(2);
+  // Undone twice in a row is said twice.
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect
+    .poll(async () => (await said()).filter((text) => text === "Undone."))
+    .toHaveLength(2);
+});
+
+test("shortcuts and pastes wait while the Discard dialog is open", async ({
+  page,
+}) => {
+  await openSample(page);
+  await diffusion(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Discard image?" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await pasteImage(page, "pasted.png");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
+  await expect(page.getByLabel("Output size")).toHaveValue("1800");
+});
+
+test("Space still scrolls the page when there is no image to peek at", async ({
+  page,
+}) => {
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  const prevented = await page.evaluate(() => {
+    const event = new KeyboardEvent("keydown", {
+      key: " ",
+      bubbles: true,
+      cancelable: true,
+    });
+    document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(prevented).toBe(false);
+});
+
+test("browser shortcuts pass through the canvas", async ({ page }) => {
+  await openSample(page);
+  await page.evaluate(() => {
+    const seen: boolean[] = [];
+    (window as unknown as { prevented: boolean[] }).prevented = seen;
+    window.addEventListener("keydown", (event) => {
+      if (!["Control", "Meta", "Alt"].includes(event.key)) {
+        seen.push(event.defaultPrevented);
+      }
+    });
+  });
+  await page.getByRole("application").focus();
+  const readout = page.getByRole("button", { name: /^Zoom: / });
+  for (const key of ["Control+1", "Meta+2", "Alt+4", "Control+0"]) {
+    await page.keyboard.press(key);
+  }
+  await expect(readout).toHaveText(/^Zoom: Fit/);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { prevented: boolean[] }).prevented,
+    ),
+  ).toEqual([false, false, false, false]);
+  // The keys alone still zoom.
+  await page.keyboard.press("4");
+  await expect(readout).toHaveText("Zoom: 4×");
+});
+
+test("a toast dismissed from the keyboard gives the focus back", async ({
+  page,
+}) => {
+  await openSample(page);
+  await diffusion(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  const reset = page.getByRole("button", { name: "Reset", exact: true });
+  await reset.click();
+  const toast = page.getByRole("status").filter({ hasText: "reset" });
+  await toast.getByRole("button", { name: "Dismiss" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(toast).toBeHidden();
+  await expect(reset).toBeFocused();
+});

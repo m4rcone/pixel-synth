@@ -239,3 +239,93 @@ it("a loaded image ends the opening state", () => {
       .opening,
   ).toBe(false);
 });
+
+describe("undo and redo", () => {
+  const commit = (
+    state: ReturnType<typeof loaded>,
+    update: { diffusion: number },
+  ) => reducer(state, { type: "update", update, render: true });
+
+  it("steps back and forth through commits, rendering each step", () => {
+    let state = loaded(still, false);
+    const start = state.settings;
+    state = commit(state, { diffusion: 0.5 });
+    state = commit(state, { diffusion: 0.25 });
+    expect(state.history.past).toHaveLength(2);
+
+    const request = state.renderRequest;
+    state = reducer(state, { type: "undo" });
+    expect(state.settings.diffusion).toBe(0.5);
+    expect(state.renderRequest).toBe(request + 1);
+    state = reducer(state, { type: "undo" });
+    expect(state.settings).toEqual(start);
+    // Nothing left to undo: nothing changes, nothing renders.
+    expect(reducer(state, { type: "undo" })).toBe(state);
+
+    state = reducer(state, { type: "redo" });
+    expect(state.settings.diffusion).toBe(0.5);
+    // A new commit drops the steps ahead.
+    state = commit(state, { diffusion: 0.75 });
+    expect(state.history.future).toHaveLength(0);
+    expect(reducer(state, { type: "redo" })).toBe(state);
+  });
+
+  it("records one step per drag, and none for a retry", () => {
+    let state = loaded(still, false);
+    for (const diffusion of [0.9, 0.8, 0.7]) {
+      state = reducer(state, {
+        type: "update",
+        update: { diffusion },
+        render: false,
+      });
+    }
+    state = reducer(state, { type: "render" });
+    expect(state.history.past).toHaveLength(1);
+    state = reducer(state, { type: "render" });
+    expect(state.history.past).toHaveLength(1);
+
+    // Undone mid-drag, it steps back from the committed settings.
+    state = reducer(state, {
+      type: "update",
+      update: { diffusion: 0.1 },
+      render: false,
+    });
+    state = reducer(state, { type: "undo" });
+    expect(state.settings.diffusion).toBe(initial.settings.diffusion);
+  });
+
+  it("undoes a reset and a preset, keeps history for a replaced image and forgets it on discard", () => {
+    let state = loaded(still, false);
+    state = commit(state, { diffusion: 0.5 });
+    state = reducer(state, { type: "reset" });
+    state = reducer(state, { type: "undo" });
+    expect(state.settings.diffusion).toBe(0.5);
+
+    // Another image replaces this one with a preset: one more step.
+    const steps = state.history.past.length;
+    state = reducer(state, {
+      type: "load",
+      source: animated,
+      next: { name: "test", settings: () => ({ scale: 0.25 }) },
+      own: true,
+    });
+    expect(state.settings).toMatchObject({ diffusion: 0.5, scale: 0.25 });
+    expect(state.history.past).toHaveLength(steps + 1);
+    state = reducer(state, { type: "undo" });
+    expect(state.settings.scale).toBe(initial.settings.scale);
+
+    state = reducer(state, { type: "discard" });
+    expect(state.history).toEqual({ past: [], future: [] });
+  });
+
+  it("records nothing before an image", () => {
+    const state = reducer(initial, {
+      type: "update",
+      update: { diffusion: 0.5 },
+      render: true,
+    });
+    expect(state.history.past).toHaveLength(0);
+    expect(state.committed).toBe(state.settings);
+    expect(reducer(state, { type: "undo" })).toBe(state);
+  });
+});

@@ -1,11 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type SegmentedProps<T extends string> = {
   /** Accessible name of the group. */
   label: string;
-  options: readonly { value: T; label: string; disabled?: boolean }[];
+  /** A label can hold an icon; give it text too, if only for screen readers. */
+  options: readonly { value: T; label: ReactNode; disabled?: boolean }[];
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
@@ -39,7 +41,7 @@ export function Segmented<T extends string>({
           disabled={disabled || option.disabled}
           onClick={() => option.value !== value && onChange(option.value)}
           className={cn(
-            "focus-visible:outline-safelight h-8 flex-1 px-3 text-sm font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed",
+            "focus-visible:outline-safelight inline-flex h-8 flex-1 items-center justify-center px-3 text-sm font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed max-sm:px-2",
             option.disabled && !disabled && "opacity-45",
             option.value === value
               ? "bg-paper text-ink"

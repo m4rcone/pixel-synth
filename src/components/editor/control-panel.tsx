@@ -3,6 +3,7 @@ import { ControlPanelActions } from "./control-panel-actions";
 import { DitherControls } from "./dither-controls";
 import { FilterControls } from "./filter-controls";
 import { HelpPopover } from "./help-popover";
+import { HistoryButtons } from "./history-buttons";
 import { ShareSettings } from "./share-settings";
 import { ColorControls } from "./color-controls";
 
@@ -21,7 +22,14 @@ const SECTIONS: {
  * The editor's only control panel. It is rendered once and laid out by CSS:
  * below the canvas on small screens, as a fixed-width column on large ones.
  */
-export function ControlPanel({ className }: { className?: string }) {
+export function ControlPanel({
+  className,
+  onStatusChange,
+}: {
+  className?: string;
+  /** Announces what a control did (undo, redo) through the page. */
+  onStatusChange?: (message: string) => void;
+}) {
   return (
     <section
       aria-labelledby="control-panel-heading"
@@ -35,6 +43,7 @@ export function ControlPanel({ className }: { className?: string }) {
           Control panel
         </h2>
         <div className="flex items-center gap-1">
+          <HistoryButtons onStatusChange={onStatusChange} />
           <ShareSettings />
           <HelpPopover />
         </div>
@@ -63,7 +72,7 @@ export function ControlPanel({ className }: { className?: string }) {
         ))}
       </div>
 
-      <ControlPanelActions />
+      <ControlPanelActions onStatusChange={onStatusChange} />
     </section>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Copy, Download } from "lucide-react";
 import { useCanvasContext } from "@/contexts/canvas-context";
 import {
   currentFrames,
@@ -11,6 +11,8 @@ import {
   useEditorState,
 } from "@/contexts/editor-context";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
+import { exportFileName } from "@/lib/editor/file-name";
 import { track } from "@/lib/track";
 import {
   Popover,
@@ -34,17 +36,37 @@ import { cn } from "@/lib/utils";
 
 type Format = "gif" | "png";
 
+/** Ids the editor's Cmd/Ctrl+S shortcut presses. */
+export const SAVE_TRIGGER_ID = "save-trigger";
+export const SAVE_ACTION_ID = "save-action";
+
+/**
+ * Whether this browser can put a PNG on the clipboard. A pending blob is
+ * handed over (Safari only accepts a clipboard write within the click).
+ */
+function canCopyImages() {
+  return (
+    typeof ClipboardItem !== "undefined" &&
+    typeof navigator.clipboard?.write === "function" &&
+    (typeof ClipboardItem.supports !== "function" ||
+      ClipboardItem.supports("image/png"))
+  );
+}
+
 export function SaveButton() {
   const state = useEditorState();
   const { result, settings, source } = state;
   const { encodeGif, markSaved } = useEditorActions();
   const { frame } = useCanvasContext();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [format, setFormat] = useState<Format>("png");
   const [factor, setFactor] = useState<ExportFactor>(1);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
+  // Known only in the browser, once the dialog has opened.
+  const [copyable, setCopyable] = useState(false);
 
   const animation = source?.animation;
   const frameCount = animation?.frames.length ?? 1;
@@ -76,16 +98,17 @@ export function SaveButton() {
       ? gifExportFits(width, height, frameCount, k)
       : exportFits(width, height, k);
 
-  function fileName(extension: string) {
-    const { mode } = settings.color;
-    const palette =
-      mode === "palette"
-        ? `-${settings.color.palette}`
-        : mode === "cmyk"
-          ? "-cmyk"
-          : "";
-    const size = factor > 1 ? `-${factor}x` : "";
-    return `pixelsynth-${settings.algorithm}${palette}${size}.${extension}`;
+  /** A PNG of the shown frame at the chosen size, or null past the limits. */
+  async function stillPng(bitmap: ImageBitmap) {
+    // Indexed PNG first (dithered output has few colors); the canvas PNG
+    // covers images with more than 256 colors and browsers without
+    // CompressionStream.
+    return (
+      (await indexedPng(bitmap, factor).catch((error: unknown) => {
+        console.warn("Indexed PNG failed, saving from the canvas", error);
+        return null;
+      })) ?? (await canvasPng(bitmap, factor))
+    );
   }
 
   function fail() {
@@ -112,6 +135,8 @@ export function SaveButton() {
     const kind: Format = saveGif ? "gif" : "png";
     // What this save writes, whatever changes while it runs.
     const saved = { source, settings };
+    const fileName = (extension: string) =>
+      exportFileName(source.name, settings, factor, extension);
     setError(null);
     setSaving(true);
     try {
@@ -127,14 +152,7 @@ export function SaveButton() {
         return track("export", { format: kind, scale: factor });
       }
       if (!still || !stillReady) return;
-      // Indexed PNG first (dithered output has few colors); the canvas PNG
-      // covers images with more than 256 colors and browsers without
-      // CompressionStream.
-      const blob =
-        (await indexedPng(still, factor).catch((error: unknown) => {
-          console.warn("Indexed PNG failed, saving from the canvas", error);
-          return null;
-        })) ?? (await canvasPng(still, factor));
+      const blob = await stillPng(still);
       if (!blob) {
         track("export_failed", { format: kind, reason: "canvas" });
         return fail();
@@ -160,6 +178,32 @@ export function SaveButton() {
     }
   }
 
+  /** Copies the shown frame as a PNG, at the chosen size. */
+  function copy() {
+    if (saving || !still || !stillReady) return;
+    setError(null);
+    setSaving(true);
+    // Built within the click, the blob still to come.
+    const png = stillPng(still).then((blob) => {
+      if (!blob) throw new Error("Canvas unavailable");
+      return blob;
+    });
+    navigator.clipboard
+      .write([new ClipboardItem({ "image/png": png })])
+      .then(() => {
+        setOpen(false);
+        toast({ message: "Image copied. Paste it anywhere." });
+        track("image_copied", { scale: factor });
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        setError(
+          "Your browser couldn’t copy the image. Save it instead, or choose a smaller size.",
+        );
+      })
+      .finally(() => setSaving(false));
+  }
+
   const tooLarge = EXPORT_FACTORS.filter((k) => !fits(k));
 
   return (
@@ -167,6 +211,7 @@ export function SaveButton() {
       open={open}
       onOpenChange={(next) => {
         if (next) {
+          setCopyable(canCopyImages());
           setFormat(gifFrames ? "gif" : "png");
           setFactor(
             gifFrames
@@ -183,8 +228,10 @@ export function SaveButton() {
             toolbar is tight; from sm up a label, padded like a default
             size button with an icon (room for the cut corner included). */}
         <Button
+          id={SAVE_TRIGGER_ID}
           disabled={!result}
           size="icon"
+          aria-keyshortcuts="Meta+S Control+S"
           className="sm:w-auto sm:pr-5 sm:pl-3"
         >
           <Download aria-hidden="true" />
@@ -266,7 +313,38 @@ export function SaveButton() {
             {error}
           </p>
         )}
-        <div className="border-line flex items-center justify-between gap-3 border-t pt-4">
+        <div className="border-line flex flex-col gap-3 border-t pt-4">
+          <div className="flex justify-end gap-2">
+            {copyable && !saveGif && (
+              <Button
+                variant="outline"
+                onClick={copy}
+                aria-disabled={saving || !ready}
+                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-45"
+              >
+                <Copy aria-hidden="true" />
+                Copy
+              </Button>
+            )}
+            <Button
+              id={SAVE_ACTION_ID}
+              onClick={save}
+              aria-disabled={saving || !ready}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-45"
+            >
+              {saving
+                ? progress === null
+                  ? "Saving…"
+                  : `Saving… ${Math.round(progress * 100)}%`
+                : !ready
+                  ? renderFailed
+                    ? "Render failed"
+                    : "Rendering…"
+                  : saveGif
+                    ? "Save GIF"
+                    : "Save PNG"}
+            </Button>
+          </div>
           <p className="text-paper-dim text-hint">
             Free to use.{" "}
             <a
@@ -279,23 +357,6 @@ export function SaveButton() {
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           </p>
-          <Button
-            onClick={save}
-            aria-disabled={saving || !ready}
-            className="shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-45"
-          >
-            {saving
-              ? progress === null
-                ? "Saving…"
-                : `Saving… ${Math.round(progress * 100)}%`
-              : !ready
-                ? renderFailed
-                  ? "Render failed"
-                  : "Rendering…"
-                : saveGif
-                  ? "Save GIF"
-                  : "Save PNG"}
-          </Button>
         </div>
       </PopoverContent>
     </Popover>

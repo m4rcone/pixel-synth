@@ -141,11 +141,18 @@ test.describe("accessibility", () => {
     });
     await canvas.focus();
 
-    await page.keyboard.press("=");
-    await expect(page.getByText("Zoom 120%", { exact: true })).toBeVisible();
+    const live = page.locator('[aria-live="polite"]');
+    const readout = page.getByRole("button", { name: /^Zoom: / });
+    await expect(readout).toHaveText(/^Zoom: Fit \d/);
 
+    // Out from the fit, then to the presets, measured in screen pixels.
     await page.keyboard.press("-");
-    await expect(page.getByText("Zoom 100%", { exact: true })).toBeVisible();
+    await expect(live).toContainText(/^Zoom \d+%\.$/);
+    await page.keyboard.press("1");
+    await expect(live).toHaveText("Zoom 1:1.");
+    await expect(readout).toHaveText("Zoom: 1:1");
+    await page.keyboard.press("=");
+    await expect(live).toHaveText("Zoom 125%.");
 
     await page.keyboard.press("ArrowRight");
     await expect(page.locator('[aria-live="polite"]')).toContainText(
@@ -153,23 +160,21 @@ test.describe("accessibility", () => {
     );
 
     await page.keyboard.press("0");
-    await expect(page.locator('[aria-live="polite"]')).toContainText(
-      "Canvas view reset.",
-    );
+    await expect(live).toContainText("Zoom to fit");
+    await expect(readout).toHaveText(/^Zoom: Fit \d/);
   });
 
   test("icon-only canvas buttons have accessible names", async ({ page }) => {
     await page.goto("/editor");
     await uploadTinyImage(page);
 
-    await expect(
-      page.getByRole("button", { name: "Show processed image" }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Zoom out" })).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Reset view" }),
-    ).toBeVisible();
+    for (const name of ["Zoom in", "Zoom out", "Undo", "Redo"]) {
+      await expect(page.getByRole("button", { name })).toBeVisible();
+    }
+    const compare = page.getByRole("group", { name: "Compare" });
+    for (const name of ["Original", "Split", "Result"]) {
+      await expect(compare.getByRole("button", { name })).toBeVisible();
+    }
   });
 
   test("dithered editor with every control enabled has no axe violations", async ({

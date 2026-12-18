@@ -119,7 +119,7 @@ test("every frame renders on arrival, then saves as an animated GIF", async ({
   await dialog.getByRole("button", { name: "Save GIF" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe(
-    "pixelsynth-floyd-steinberg-gameboy-2x.gif",
+    "synthwave-sunset-floyd-steinberg-gameboy-2x.gif",
   );
 
   const gif = decodeGif(new Uint8Array(readFileSync((await file.path())!)));

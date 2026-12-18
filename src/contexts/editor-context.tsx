@@ -10,10 +10,18 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { useToast } from "@/components/ui/toast";
 import { useCanvasContext } from "@/contexts/canvas-context";
 import { openLatest } from "@/contexts/open-latest";
 import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-import { sameValue } from "@/lib/editor/history";
+import {
+  EMPTY_HISTORY,
+  pushHistory,
+  redoHistory,
+  sameValue,
+  undoHistory,
+  type History,
+} from "@/lib/editor/history";
 import { loadImageFile, type SourceImage } from "@/lib/editor/load-image";
 import { HEX_COLOR, type Pixels } from "@/lib/editor/pixels";
 import { RenderCancelledError, RenderClient } from "@/lib/editor/render-client";
@@ -52,6 +60,13 @@ type EditorState = {
   resultSettings: EditorSettings | null;
   frameSettings: (EditorSettings | null)[] | null;
   settings: EditorSettings;
+  /**
+   * Settings as of the last commit: what undo steps back from. `settings`
+   * runs ahead of it while a control is dragged.
+   */
+  committed: EditorSettings;
+  /** Committed settings to undo and redo, for the image loaded. */
+  history: History<EditorSettings>;
   isRendering: boolean;
   /** Frames rendered so far while a whole animation renders. */
   renderProgress: { done: number; total: number } | null;
@@ -102,6 +117,8 @@ type Action =
   | { type: "reset" }
   | { type: "update"; update: SettingsUpdate; render: boolean }
   | { type: "render" }
+  | { type: "undo"; expect?: EditorSettings }
+  | { type: "redo" }
   | { type: "renderStart" }
   | {
       type: "renderDone";
@@ -136,6 +153,8 @@ const initialState: EditorState = {
   resultSettings: null,
   frameSettings: null,
   settings: DEFAULT_SETTINGS,
+  committed: DEFAULT_SETTINGS,
+  history: EMPTY_HISTORY,
   isRendering: false,
   renderProgress: null,
   renderFailed: false,
@@ -155,7 +174,53 @@ function keepCustomPalette(
   return { ...next, color: { ...next.color, custom: current.color.custom } };
 }
 
+/** What Reset makes of `settings`: the defaults, the custom palette kept. */
+export function resetSettings(settings: EditorSettings): EditorSettings {
+  return keepCustomPalette(DEFAULT_SETTINGS, settings);
+}
+
+/** The error a failed render shows (its alert offers to render again). */
+export const RENDER_FAILED =
+  "Rendering failed. Try a smaller image or another setting.";
+
 const CUSTOM_PALETTE_KEY = "pixelsynth:custom-palette";
+
+/**
+ * Commits `settings`: with an image, the committed settings they replace
+ * become a step to undo (none when nothing changed, so one drag that ends
+ * where it started, or a retry, adds no step). Without an image, they are
+ * the starting point and nothing is recorded.
+ */
+function commitSettings(
+  state: EditorState,
+  settings: EditorSettings,
+): Pick<EditorState, "settings" | "committed" | "history"> {
+  const changed = !sameValue(settings, state.committed);
+  return {
+    settings,
+    committed: settings,
+    history:
+      state.status === "ready" && changed
+        ? pushHistory(state.history, state.committed)
+        : state.history,
+  };
+}
+
+/** Settings back or forward one step, rendered. */
+function stepHistory(
+  state: EditorState,
+  step: { history: History<EditorSettings>; value: EditorSettings } | null,
+): EditorState {
+  if (!step || state.status !== "ready") return state;
+  return {
+    ...state,
+    settings: step.value,
+    committed: step.value,
+    history: step.history,
+    error: null,
+    renderRequest: state.renderRequest + 1,
+  };
+}
 
 function reducer(state: EditorState, action: Action): EditorState {
   const next = transition(state, action);
@@ -188,7 +253,9 @@ function transition(state: EditorState, action: Action): EditorState {
         : state.settings;
       return {
         ...initialState,
-        settings,
+        // Settings and their history carry over to a replacing image; a
+        // preset applied with it is a step to undo.
+        ...commitSettings(state, settings),
         status: "ready",
         source: action.source,
         savedSettings: settings,
@@ -199,16 +266,19 @@ function transition(state: EditorState, action: Action): EditorState {
     }
     case "opening":
       return { ...state, opening: action.opening };
-    case "discard":
+    case "discard": {
+      const settings = keepCustomPalette(DEFAULT_SETTINGS, state.settings);
       return {
         ...initialState,
-        settings: keepCustomPalette(DEFAULT_SETTINGS, state.settings),
+        settings,
+        committed: settings,
         renderRequest: state.renderRequest,
       };
+    }
     case "reset":
       return {
         ...state,
-        settings: keepCustomPalette(DEFAULT_SETTINGS, state.settings),
+        ...commitSettings(state, resetSettings(state.settings)),
         error: null,
         renderRequest: state.source
           ? state.renderRequest + 1
@@ -219,16 +289,37 @@ function transition(state: EditorState, action: Action): EditorState {
         typeof action.update === "function"
           ? action.update(state.settings)
           : action.update;
+      const settings = { ...state.settings, ...partial };
+      // A drag step only moves `settings`; before an image, every change
+      // is the new starting point.
+      if (!action.render) {
+        return {
+          ...state,
+          settings,
+          committed: state.status === "ready" ? state.committed : settings,
+        };
+      }
       return {
         ...state,
-        settings: { ...state.settings, ...partial },
-        renderRequest: action.render
-          ? state.renderRequest + 1
-          : state.renderRequest,
+        ...commitSettings(state, settings),
+        renderRequest: state.renderRequest + 1,
       };
     }
     case "render":
-      return { ...state, renderRequest: state.renderRequest + 1 };
+      return {
+        ...state,
+        ...commitSettings(state, state.settings),
+        renderRequest: state.renderRequest + 1,
+      };
+    case "undo":
+      // An Undo offered for one change (a reset) does nothing once the
+      // settings have moved on.
+      if (action.expect && !sameValue(state.committed, action.expect)) {
+        return state;
+      }
+      return stepHistory(state, undoHistory(state.history, state.committed));
+    case "redo":
+      return stepHistory(state, redoHistory(state.history, state.committed));
     case "renderStart":
       return { ...state, isRendering: true, renderFailed: false, error: null };
     case "renderDone":
@@ -312,6 +403,14 @@ type EditorActions = {
   update: (update: SettingsUpdate) => void;
   /** Change settings and render the result. */
   commit: (update?: SettingsUpdate) => void;
+  /**
+   * Steps back to the settings before the last commit; with `expect`, only
+   * while the committed settings are still those (an Undo offered for one
+   * change).
+   */
+  undo: (options?: { expect?: EditorSettings }) => void;
+  /** Steps forward again after an undo. */
+  redo: () => void;
   setError: (error: string | null) => void;
   /**
    * A save finished: the image and settings it wrote are safe. Settings
@@ -383,7 +482,17 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   const latestOpen = useRef(0);
   const renderer = useRef<RenderClient | null>(null);
   const nextLoad = useRef<NextLoadSettings | null>(null);
-  const { frame, setFrame, setPlaying } = useCanvasContext();
+  const { frame, setFrame, setPlaying, resetView } = useCanvasContext();
+  const toast = useToast();
+  // The image a replacement took the place of, kept open while a toast
+  // offers it back: undo covers settings, and a pasted image may have been
+  // the only copy.
+  const replaced = useRef<{
+    image: SourceImage;
+    own: boolean;
+    by: SourceImage;
+    dismiss: () => void;
+  } | null>(null);
   // Read when a render starts, without re-running the render effect.
   const shownFrame = useRef(frame);
   useEffect(() => {
@@ -402,6 +511,9 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       latestOpen.current += 1;
       renderer.current?.dispose();
       renderer.current = null;
+      const held = replaced.current;
+      replaced.current = null;
+      if (held) closeImage(held.image);
     },
     [],
   );
@@ -412,16 +524,51 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       latestRender.current += 1;
     };
 
-    const load = (source: SourceImage, own: boolean) => {
+    /** Lets go of a replaced image, unless it is on screen again. */
+    const release = () => {
+      const held = replaced.current;
+      if (!held) return;
+      replaced.current = null;
+      held.dismiss();
+      if (held.image !== sourceRef.current) closeImage(held.image);
+    };
+
+    const load = (source: SourceImage, own: boolean, offerUndo = true) => {
+      const previous = sourceRef.current;
+      const previousOwn = ownUnsavedRef.current;
+      release();
       cancelRenders();
       shownFrame.current = 0;
       setFrame(0);
+      // A new image starts fitted to the view.
+      resetView();
       // Playback starts paused for people who prefer reduced motion.
       setPlaying(!!source.animation && !prefersReducedMotion());
       const next = nextLoad.current;
       nextLoad.current = null;
       dispatch({ type: "load", source, next, own });
       if (next) track("preset_applied", { preset: next.name });
+      if (!previous || !offerUndo) return;
+
+      const held = { image: previous, own: previousOwn, by: source };
+      replaced.current = {
+        ...held,
+        dismiss: toast({
+          message: "Image replaced. The settings stay.",
+          action: {
+            label: "Undo",
+            onClick: () => {
+              if (replaced.current?.image !== held.image) return;
+              if (sourceRef.current !== held.by) return;
+              replaced.current = null;
+              load(held.image, held.own, false);
+            },
+          },
+          onClose: () => {
+            if (replaced.current?.image === held.image) release();
+          },
+        }),
+      };
     };
 
     return {
@@ -436,6 +583,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         nextLoad.current = next;
       },
       discard: () => {
+        release();
         cancelRenders();
         // An image still being read must not appear after this.
         latestOpen.current += 1;
@@ -451,6 +599,10 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         update
           ? dispatch({ type: "update", update, render: true })
           : dispatch({ type: "render" }),
+      // A step requests its own render, which supersedes any running one;
+      // with nothing to step, a running render must still finish.
+      undo: (options) => dispatch({ type: "undo", expect: options?.expect }),
+      redo: () => dispatch({ type: "redo" }),
       setError: (error) => dispatch({ type: "setError", error }),
       markSaved: (saved) => dispatch({ type: "saved", saved }),
       encodeGif: (frames, factor, onProgress) => {
@@ -465,7 +617,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         );
       },
     };
-  }, [getRenderer, setFrame, setPlaying]);
+  }, [getRenderer, setFrame, setPlaying, resetView, toast]);
 
   const { renderRequest, source, status, settings, result, resultFrames } =
     state;
@@ -473,6 +625,10 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     sourceRef.current = source;
   }, [source]);
+  const ownUnsavedRef = useRef(state.ownUnsaved);
+  useEffect(() => {
+    ownUnsavedRef.current = state.ownUnsaved;
+  }, [state.ownUnsaved]);
 
   // Restore and persist the custom palette (per browser, best effort).
   useEffect(() => {
@@ -515,7 +671,10 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       return;
     }
     getRenderer().setSource(source.animation?.frames ?? [source.pixels]);
-    return () => closeImage(source);
+    return () => {
+      // A replaced image stays open while it can come back.
+      if (replaced.current?.image !== source) closeImage(source);
+    };
   }, [source, getRenderer]);
 
   // Free rendered bitmaps' GPU memory once no state refers to them (an
@@ -547,7 +706,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       if (isLatest()) {
         dispatch({
           type: "renderFailed",
-          error: "Rendering failed. Try a smaller image or another setting.",
+          error: RENDER_FAILED,
         });
       }
     };

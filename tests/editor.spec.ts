@@ -35,7 +35,7 @@ test("renders a dithered image and offers a download", async ({ page }) => {
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
   expect((await download).suggestedFilename()).toBe(
-    "pixelsynth-floyd-steinberg-8x.png",
+    "gradient-floyd-steinberg-8x.png",
   );
 });
 
@@ -138,7 +138,9 @@ test("split view compares original and processed", async ({ page }) => {
   await page.goto("/editor");
   await upload(page);
 
-  const split = page.getByRole("button", { name: "Split before and after" });
+  const split = page
+    .getByRole("group", { name: "Compare" })
+    .getByRole("button", { name: "Split" });
   await split.click();
   await expect(split).toHaveAttribute("aria-pressed", "true");
 
@@ -215,7 +217,7 @@ test("palette mode dithers to a preset and names the export", async ({
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
   expect((await download).suggestedFilename()).toBe(
-    "pixelsynth-floyd-steinberg-gameboy.png",
+    "sphere-250-floyd-steinberg-gameboy.png",
   );
 });
 
@@ -251,7 +253,7 @@ test("CMYK mode screens each ink at its angle and names the export", async ({
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
   expect((await download).suggestedFilename()).toBe(
-    "pixelsynth-halftone-cmyk.png",
+    "sphere-250-halftone-cmyk.png",
   );
 });
 
@@ -757,10 +759,6 @@ test("after a reset, transparency toggles back to the default background", async
   await expect(background).toHaveValue("#1e88e5");
 
   await page.getByRole("button", { name: "Reset", exact: true }).click();
-  await page
-    .getByRole("alertdialog", { name: "Reset adjustments?" })
-    .getByRole("button", { name: "Reset", exact: true })
-    .click();
   await expect(background).toHaveValue("#000000");
 
   await transparent.click();
