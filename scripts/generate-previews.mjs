@@ -150,7 +150,8 @@ try {
     "/src/lib/editor/settings.ts",
   );
 
-  // The specimen and every algorithm's 1-bit preview of it.
+  // The specimen and every algorithm's preview of it: 1-bit, or with the
+  // palette an algorithm needs to differ (Knoll, Yliluoma).
   rmSync(join(root, "public", "specimens"), { recursive: true, force: true });
   mkdirSync(join(root, "public", "specimens"), { recursive: true });
   const source = makeSpecimen(PREVIEW_SIZE);
@@ -161,11 +162,18 @@ try {
   console.log(`specimen → ${PREVIEW_SOURCE}`);
 
   for (const algorithm of ALGORITHMS) {
-    const { pixels: result } = renderPixels(
-      source,
-      { ...DEFAULT_SETTINGS, algorithm: algorithm.slug },
-      { dither: true },
-    );
+    const settings = { ...DEFAULT_SETTINGS, algorithm: algorithm.slug };
+    if (algorithm.previewPalette) {
+      settings.color = {
+        ...DEFAULT_SETTINGS.color,
+        mode: "palette",
+        palette: algorithm.previewPalette.id,
+        match: "color",
+      };
+    }
+    const { pixels: result } = renderPixels(source, settings, {
+      dither: true,
+    });
     const file = join(root, "public", algorithm.preview.slice(1));
     writeFileSync(file, encodePng(result));
     console.log(`${algorithm.slug.padEnd(32)} → ${algorithm.preview}`);

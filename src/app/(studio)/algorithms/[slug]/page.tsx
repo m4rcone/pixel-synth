@@ -20,11 +20,15 @@ import {
   getCategory,
   PREVIEW_SIZE,
   PREVIEW_SOURCE,
+  previewAlt,
+  previewIn,
+  previewLook,
+  previewPalette,
   type Algorithm,
   type AlgorithmId,
 } from "@/lib/algorithms";
 import { getGuide, guideTitle } from "@/lib/algorithm-guides";
-import { getMethod } from "@/lib/editor/dither";
+import { diffusesError, getMethod } from "@/lib/editor/dither";
 import { faqStructuredData } from "@/lib/faq";
 import {
   absoluteUrl,
@@ -128,7 +132,7 @@ export default async function AlgorithmPage({
             <CompareSlider
               after={{
                 src: algorithm.preview,
-                alt: `A CRT terminal on a checkered table, dithered with ${algorithm.name} in 1-bit`,
+                alt: previewAlt(algorithm),
               }}
               before={{
                 src: PREVIEW_SOURCE,
@@ -233,7 +237,13 @@ export default async function AlgorithmPage({
               {algorithm.shortName} vs other algorithms
             </h2>
             <p className="text-paper-dim mt-2 leading-relaxed">
-              The same terminal in 1-bit, center crop at actual size.
+              The same terminal
+              {guide.compare.every(
+                ({ slug }) => !previewPalette(getAlgorithm(slug)!),
+              )
+                ? " in 1-bit"
+                : ""}
+              , center crop at actual size.
             </p>
           </div>
 
@@ -246,7 +256,7 @@ export default async function AlgorithmPage({
                     <div className="border-line-strong bg-ink-sunken border">
                       <Image
                         src={other.preview}
-                        alt={`Center of the terminal specimen dithered with ${other.name}`}
+                        alt={`Center of the terminal specimen dithered with ${other.name} ${previewIn(other)}`}
                         width={PREVIEW_SIZE}
                         height={PREVIEW_SIZE}
                         unoptimized
@@ -262,6 +272,12 @@ export default async function AlgorithmPage({
                         <Link href={`/algorithms/${slug}`} className={textLink}>
                           {other.shortName}
                         </Link>
+                      )}
+                      {previewPalette(other) && (
+                        <span className="text-paper-dim">
+                          {" "}
+                          · {previewLook(other)}
+                        </span>
                       )}
                     </figcaption>
                   </figure>
@@ -324,9 +340,7 @@ export default async function AlgorithmPage({
                           {methodSummary(slug)}
                         </td>
                         <td className="text-paper-dim px-4 py-3">
-                          {getMethod(slug).kind === "diffusion"
-                            ? "Flickers"
-                            : "Stable"}
+                          {animationLook(slug)}
                         </td>
                         <td className="text-paper-dim px-4 py-3">{look}</td>
                       </tr>
@@ -344,9 +358,9 @@ export default async function AlgorithmPage({
           </h2>
           <p className="text-paper-dim mt-2 leading-relaxed">
             Open the editor with {algorithm.shortName} already selected, drop in
-            a photo or an animated GIF, {tryTip(algorithm.slug)}, pick a palette
-            and export the result. Free, no account, no watermark, and your
-            image never leaves your device.
+            a photo or an animated GIF, {tryTip(algorithm.slug)},{" "}
+            {paletteTip(algorithm.slug)} and export the result. Free, no
+            account, no watermark, and your image never leaves your device.
           </p>
           <Button asChild size="lg" className="mt-6">
             <Link href={`/editor?algorithm=${algorithm.slug}`}>
@@ -401,6 +415,17 @@ export default async function AlgorithmPage({
 /** Comparison table cell: how the algorithm decides, from the engine. */
 function methodSummary(slug: AlgorithmId) {
   const method = getMethod(slug);
+  if (method.kind === "diffusion" && method.variable) {
+    return "Error to 3 neighbors, weights by gray level";
+  }
+  if (method.kind === "curve") return "Error along a Hilbert curve";
+  if (method.kind === "dots") return "Error to later classes, 8×8 matrix";
+  if (method.kind === "ordered" && method.mix === "knoll") {
+    return "Mix of 16 palette colors, 4×4 matrix";
+  }
+  if (method.kind === "ordered" && method.mix === "yliluoma") {
+    return "Two-color mix, 8×8 matrix";
+  }
   if (method.kind === "diffusion") {
     const { taps, divisor } = method.kernel;
     const carried = taps.reduce((sum, [, , weight]) => sum + weight, 0);
@@ -416,14 +441,31 @@ function methodSummary(slug: AlgorithmId) {
   return "Random threshold";
 }
 
+/** Comparison table cell: how the dots behave in animations. */
+function animationLook(slug: AlgorithmId) {
+  const method = getMethod(slug);
+  // Dot diffusion's error stays near where it came from.
+  if (method.kind === "dots") return "Flickers locally";
+  return diffusesError(method) ? "Flickers" : "Stable";
+}
+
 /** The setting worth trying first, by family. */
 function tryTip(slug: AlgorithmId) {
-  const kind = getMethod(slug).kind;
-  if (kind === "diffusion") {
+  const method = getMethod(slug);
+  if (diffusesError(method)) {
     return "adjust how much error travels with the Error diffusion slider";
   }
-  if (kind === "screen") return "set the screen size and angle";
+  if (method.kind === "screen") return "set the screen size and angle";
+  if (method.kind === "random") return "reroll the seed for a new grain";
   return "choose the processing scale for the dot size";
+}
+
+/** Which palette to pick: Knoll's and Yliluoma's mixes need color matching. */
+function paletteTip(slug: AlgorithmId) {
+  const method = getMethod(slug);
+  return method.kind === "ordered" && method.mix
+    ? "pick a palette matched by color, like PICO-8, where its mixes show,"
+    : "pick a palette";
 }
 
 function Meta({

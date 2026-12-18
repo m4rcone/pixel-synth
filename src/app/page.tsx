@@ -16,12 +16,13 @@ import { Button } from "@/components/ui/button";
 import { focusRing, textLink } from "@/components/ui/link-styles";
 import {
   ALGORITHM_CATEGORIES,
+  type AlgorithmCategory,
+  type AlgorithmId,
   ALGORITHMS,
   getAlgorithm,
   getCategory,
   PREVIEW_SIZE,
-  type AlgorithmCategory,
-  type AlgorithmId,
+  previewAlt,
 } from "@/lib/algorithms";
 import { MAX_ANIMATION_FRAMES } from "@/lib/editor/animation-limits";
 import { EXPORT_FACTORS } from "@/lib/editor/export";
@@ -493,7 +494,7 @@ function FamilyCard({ category }: { category: AlgorithmCategory }) {
       <div className="bg-ink-sunken border-line border-b">
         <Image
           src={lead.preview}
-          alt={`A CRT terminal on a checkered table, dithered with ${lead.name}`}
+          alt={previewAlt(lead)}
           width={PREVIEW_SIZE}
           height={PREVIEW_SIZE}
           unoptimized

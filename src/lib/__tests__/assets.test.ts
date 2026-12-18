@@ -2,9 +2,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import extractedColors from "@/data/sample-extracted-palette.json";
-import { ALGORITHMS, PREVIEW_SIZE, PREVIEW_SOURCE } from "@/lib/algorithms";
+import {
+  ALGORITHMS,
+  PREVIEW_SIZE,
+  PREVIEW_SOURCE,
+  type AlgorithmInfo,
+} from "@/lib/algorithms";
 import { readGifInfo } from "@/lib/editor/gif/decode";
-import { PALETTE_PRESETS } from "@/lib/palettes";
+import { getPalettePreset, PALETTE_PRESETS } from "@/lib/palettes";
 import {
   ANIMATED_DITHER,
   ANIMATED_SAMPLE,
@@ -72,6 +77,17 @@ describe("generated assets", () => {
       width: PREVIEW_SIZE,
       height: PREVIEW_SIZE,
     });
+  });
+
+  it("draws palette previews with palettes that exist", () => {
+    for (const algorithm of ALGORITHMS as readonly AlgorithmInfo[]) {
+      const palette = algorithm.previewPalette;
+      if (palette) {
+        expect(getPalettePreset(palette.id)?.name, algorithm.slug).toBe(
+          palette.name,
+        );
+      }
+    }
   });
 
   it.each(ALGORITHMS.map((a) => [a.slug, a.preview]))(

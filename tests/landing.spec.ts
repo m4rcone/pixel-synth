@@ -99,7 +99,7 @@ test("the hero steps through algorithms and palettes", async ({ page }) => {
 
   // Opens on Floyd–Steinberg in 1-bit: the editor's defaults, no palette.
   await expect(hero.getByRole("group", { name: "Algorithm" })).toContainText(
-    "Floyd–Steinberg01/17",
+    "Floyd–Steinberg01/22",
   );
   await expect(link).toHaveAttribute(
     "href",

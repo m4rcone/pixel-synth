@@ -1,6 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getCategoryName, type AlgorithmInfo } from "@/lib/algorithms";
+import {
+  getCategoryName,
+  previewAlt,
+  type AlgorithmInfo,
+} from "@/lib/algorithms";
 
 export function AlgorithmCard({
   algorithm,
@@ -38,7 +42,7 @@ export function AlgorithmCard({
       <div className="border-line bg-ink-sunken border-b">
         <Image
           src={algorithm.preview}
-          alt={`A CRT terminal on a checkered table, dithered with ${algorithm.name}`}
+          alt={previewAlt(algorithm)}
           width={400}
           height={400}
           sizes="(max-width: 640px) 100vw, 280px"

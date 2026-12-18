@@ -1,6 +1,13 @@
 import type { AlgorithmId } from "@/lib/algorithms";
+import { RIEMERSMA_QUEUE, RIEMERSMA_WEIGHTS } from "@/lib/editor/diffuse";
 import { getMethod } from "@/lib/editor/dither";
-import type { ErrorKernel, ThresholdMatrix } from "@/lib/editor/matrices";
+import {
+  DOT_CLASSES,
+  hilbertOrder,
+  OSTROMOUKHOV,
+  type ErrorKernel,
+  type ThresholdMatrix,
+} from "@/lib/editor/matrices";
 import { screenThreshold } from "@/lib/editor/screen";
 import { DEFAULT_SETTINGS, SCREEN_LIMITS } from "@/lib/editor/settings";
 
@@ -11,13 +18,18 @@ const MAX_MATRIX = 8;
 export function AlgorithmMethod({ algorithm }: { algorithm: AlgorithmId }) {
   const method = getMethod(algorithm);
 
+  if (method.kind === "diffusion" && method.variable) {
+    return <VariableDiagram />;
+  }
   if (method.kind === "diffusion") {
     return (
       <KernelDiagram kernel={method.kernel} serpentine={method.serpentine} />
     );
   }
+  if (method.kind === "curve") return <CurveDiagram />;
+  if (method.kind === "dots") return <DotsDiagram />;
   if (method.kind === "ordered") {
-    return <MatrixDiagram matrix={method.matrix()} />;
+    return <MatrixDiagram matrix={method.matrix()} mix={method.mix} />;
   }
   if (method.kind === "screen") {
     return <ScreenDiagram lines={method.lines} />;
@@ -26,8 +38,142 @@ export function AlgorithmMethod({ algorithm }: { algorithm: AlgorithmId }) {
     <p className="text-paper-dim max-w-prose leading-relaxed">
       Every pixel is compared with its own random threshold between 0 and 255.
       PixelSynth seeds the generator, so the grain stays put while you adjust
-      other settings.
+      other settings; Reroll in the editor draws a new grain.
     </p>
+  );
+}
+
+/** Gray levels whose Ostromoukhov weights are listed. */
+const VARIABLE_LEVELS = [0, 16, 32, 64, 96, 127];
+
+/** Ostromoukhov's three taps and their weights at a few gray levels. */
+function VariableDiagram() {
+  const percent = (part: number, sum: number) =>
+    `${Math.round((part / sum) * 100)}%`;
+
+  return (
+    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-8">
+      <table className="border-line shrink-0 border-collapse border text-sm">
+        <caption className="sr-only">
+          Share of the error each neighbor receives, by gray level
+        </caption>
+        <thead>
+          <tr className="border-line border-b">
+            {["Gray", "Next →", "Below behind ↙", "Below ↓"].map((col) => (
+              <th
+                key={col}
+                scope="col"
+                className="text-caps text-paper-dim px-3 py-2 text-left font-normal"
+              >
+                {col}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {VARIABLE_LEVELS.map((level) => {
+            const [right, downLeft, down, sum] = OSTROMOUKHOV[level];
+            return (
+              <tr key={level} className="border-line border-b">
+                <th
+                  scope="row"
+                  className="text-readout text-paper px-3 py-2 text-left font-normal"
+                >
+                  {level}
+                </th>
+                {[right, downLeft, down].map((part, k) => (
+                  <td key={k} className="text-readout text-paper px-3 py-2">
+                    {percent(part, sum)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <ul className="text-paper-dim flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
+        <li>
+          The error of the current pixel goes to 3 neighbors: the next pixel in
+          the row, the one below and behind, and the one below. All of it is
+          carried forward.
+        </li>
+        <li>
+          Their shares change with the gray level: {OSTROMOUKHOV.length} entries
+          from black to mid-gray, mirrored for the lighter half (gray level 200
+          uses the weights of 55).
+        </li>
+        <li>
+          Rows are scanned in alternating directions (serpentine); Scan order in
+          the editor can switch to raster, every row left to right.
+        </li>
+      </ul>
+    </div>
+  );
+}
+
+/** Side of the Hilbert curve drawn as an example. */
+const CURVE_SIDE = 8;
+
+/** The visiting order of an 8×8 Hilbert curve, and the error queue. */
+function CurveDiagram() {
+  const order = hilbertOrder(CURVE_SIDE, CURVE_SIDE);
+  const ranks = new Uint16Array(CURVE_SIDE * CURVE_SIDE);
+  order.forEach((p, step) => (ranks[p] = step));
+
+  return (
+    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-8">
+      <MatrixTable
+        matrix={{ size: CURVE_SIDE, ranks }}
+        shown={CURVE_SIDE}
+        caption={`Visiting order of a Hilbert curve over ${CURVE_SIDE}×${CURVE_SIDE} pixels`}
+      />
+      <ul className="text-paper-dim flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
+        <li>
+          Pixels are visited along a Hilbert curve, numbered here over an{" "}
+          {CURVE_SIDE}×{CURVE_SIDE} square: each step goes to a neighbor, and
+          every small square is finished before the next.
+        </li>
+        <li>
+          The errors of the last {RIEMERSMA_QUEUE} pixels are kept, weighted{" "}
+          {Array.from(RIEMERSMA_WEIGHTS).join(", ")} from oldest to newest, and
+          their sum over {RIEMERSMA_WEIGHTS[RIEMERSMA_QUEUE - 1]} is added to
+          each pixel before it is rounded.
+        </li>
+        <li>
+          With no rows, the error spreads in every direction, so there are no
+          row streaks.
+        </li>
+      </ul>
+    </div>
+  );
+}
+
+/** Knuth's class matrix and how dot diffusion uses it. */
+function DotsDiagram() {
+  return (
+    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-8">
+      <MatrixTable
+        matrix={DOT_CLASSES}
+        shown={DOT_CLASSES.size}
+        caption="Knuth’s class matrix: the order pixels are settled in"
+      />
+      <ul className="text-paper-dim flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
+        <li>
+          The {DOT_CLASSES.size}×{DOT_CLASSES.size} class matrix is tiled across
+          the image, and pixels are settled class by class, 0 first, in every
+          tile at once.
+        </li>
+        <li>
+          Each pixel’s error goes to its neighbors of a higher class: 2 parts to
+          each one beside, above or below it, 1 part to each corner. A pixel
+          with no such neighbor drops its error.
+        </li>
+        <li>
+          Error never travels far, so the texture is even, without worms, and a
+          change only affects the pixels around it.
+        </li>
+      </ul>
+    </div>
   );
 }
 
@@ -119,7 +265,13 @@ function KernelDiagram({
   );
 }
 
-function MatrixDiagram({ matrix }: { matrix: ThresholdMatrix }) {
+function MatrixDiagram({
+  matrix,
+  mix,
+}: {
+  matrix: ThresholdMatrix;
+  mix?: "knoll" | "yliluoma";
+}) {
   const shown = Math.min(matrix.size, MAX_MATRIX);
   const levels = matrix.size * matrix.size;
 
@@ -148,6 +300,21 @@ function MatrixDiagram({ matrix }: { matrix: ThresholdMatrix }) {
           <li>
             Showing the top-left {shown}×{shown} corner of the full{" "}
             {matrix.size}×{matrix.size} matrix.
+          </li>
+        )}
+        {mix === "knoll" && (
+          <li>
+            With a palette matched by color, each color gets a mix of {levels}{" "}
+            palette colors that averages to it, sorted dark to light; the rank
+            at each pixel picks one of them.
+          </li>
+        )}
+        {mix === "yliluoma" && (
+          <li>
+            With a palette matched by color, each color gets the two palette
+            colors and the share of the second (out of {levels}) that mix
+            closest to it; a pixel shows the second color when its rank is below
+            the share.
           </li>
         )}
       </ul>
@@ -263,6 +430,52 @@ const offset = (axis: string, d: number) =>
 export function pseudocode(algorithm: AlgorithmId): string {
   const method = getMethod(algorithm);
 
+  if (method.kind === "diffusion" && method.variable) {
+    return [
+      "W = 128 rows of weights (r, dl, d), black to mid-gray",
+      "for each row y, top to bottom:",
+      "  # odd rows go right to left, mirroring dx",
+      "  for each x in the row:",
+      "    old = pixel[x][y]",
+      "    level = original[x][y]  # 0…255",
+      "    (r, dl, d) = W[min(level, 255 - level)]",
+      "    new = nearest_color(old)",
+      "    pixel[x][y] = new",
+      "    error = (old - new) / (r + dl + d)",
+      "    pixel[x+1][y  ] += error * r",
+      "    pixel[x-1][y+1] += error * dl",
+      "    pixel[x  ][y+1] += error * d",
+    ].join("\n");
+  }
+
+  if (method.kind === "curve") {
+    return [
+      `queue = last ${RIEMERSMA_QUEUE} errors, oldest first, all 0`,
+      `w = ${Array.from(RIEMERSMA_WEIGHTS).join(", ")}`,
+      "for each pixel along a Hilbert curve:",
+      `  old = pixel + sum(queue[i] * w[i]) / ${RIEMERSMA_WEIGHTS[RIEMERSMA_QUEUE - 1]}`,
+      "  new = nearest_color(old)",
+      "  drop the oldest error",
+      "  queue.append(pixel - new)  # the original value",
+      "  pixel = new",
+    ].join("\n");
+  }
+
+  if (method.kind === "dots") {
+    return [
+      `C = ${DOT_CLASSES.size}×${DOT_CLASSES.size} class matrix, tiled`,
+      `for each class k = 0 … ${DOT_CLASSES.size * DOT_CLASSES.size - 1}:`,
+      "  for each pixel (x, y) with C[x][y] = k:",
+      "    old = pixel[x][y]",
+      "    new = nearest_color(old)",
+      "    pixel[x][y] = new",
+      "    later = neighbors with C > k",
+      "    # 2 for sides, 1 for corners",
+      "    for each n in later:",
+      "      pixel[n] += (old - new) * weight[n] / sum(weight[later])",
+    ].join("\n");
+  }
+
   if (method.kind === "diffusion") {
     const { kernel, serpentine } = method;
     return [
@@ -287,6 +500,37 @@ export function pseudocode(algorithm: AlgorithmId): string {
   const decide = "  pixel = gray < t ? black : white";
   const withPalette =
     "# with a palette, t shifts the color before nearest_color";
+
+  if (method.kind === "ordered" && method.mix === "knoll") {
+    return [
+      "M = 4×4 matrix of ranks 0…15",
+      "for each color c in the image:",
+      "  mix = [], error = 0",
+      "  repeat 16 times:",
+      "    pick = nearest_color(c + error)",
+      "    mix.append(pick)",
+      "    error += c - pick",
+      "  sort mix dark to light",
+      "for each pixel (x, y):",
+      "  pixel = mix of its color [M[y mod 4][x mod 4]]",
+      "# in 1-bit, or matched by brightness: Bayer 4×4",
+    ].join("\n");
+  }
+
+  if (method.kind === "ordered" && method.mix === "yliluoma") {
+    return [
+      "M = 8×8 matrix of ranks 0…63",
+      "for each color c in the image:",
+      "  for each pair (a, b) of palette colors, s = 0…64:",
+      "    mixed = a + (b - a) * s / 64",
+      "    score = difference(c, mixed)",
+      "          + 0.1 * (|s/64 - 0.5| + 0.5) * difference(a, b)",
+      "  keep the pair and s with the lowest score",
+      "for each pixel (x, y):",
+      "  pixel = M[y mod 8][x mod 8] < s ? b : a",
+      "# in 1-bit, or matched by brightness: Bayer 8×8",
+    ].join("\n");
+  }
 
   if (method.kind === "ordered") {
     const { size } = method.matrix();

@@ -1,4 +1,9 @@
-import { ALGORITHMS, getAlgorithm, getCategoryName } from "@/lib/algorithms";
+import {
+  ALGORITHMS,
+  getAlgorithm,
+  getCategoryName,
+  previewLook,
+} from "@/lib/algorithms";
 import { OG_SIZE, renderOgImage } from "@/lib/og-image";
 
 export const alt = "A CRT terminal rendered with this dithering algorithm";
@@ -21,6 +26,6 @@ export default async function OpengraphImage({
     // The first sentence of the catalog description.
     subtitle: algorithm.description.split(/(?<=\.) /)[0],
     image: algorithm.preview,
-    caption: `${algorithm.shortName} · 1-bit`,
+    caption: `${algorithm.shortName} · ${previewLook(algorithm)}`,
   });
 }

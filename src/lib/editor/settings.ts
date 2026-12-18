@@ -1,4 +1,4 @@
-import { DEFAULT_ALGORITHM, type AlgorithmId } from "@/lib/algorithms";
+import type { AlgorithmId } from "@/lib/algorithms";
 import { hexToRgb, luma } from "./pixels";
 import {
   DEFAULT_CUSTOM_COLORS,
@@ -110,6 +110,60 @@ export function previewSettings(
 /** A catalog algorithm, or "none": plain nearest-color quantization. */
 export type DitherChoice = AlgorithmId | "none";
 
+/**
+ * The algorithm the editor starts with. Defined here, not in the catalog,
+ * so the render worker doesn't carry the catalog's copy.
+ */
+export const DEFAULT_ALGORITHM: AlgorithmId = "floyd-steinberg";
+
+/**
+ * The order error diffusion visits the pixels in: the algorithm's own
+ * ("auto"), serpentine (every other row right to left, which breaks up the
+ * diagonal "worms") or raster (every row left to right).
+ */
+export const SCAN_ORDERS = ["auto", "serpentine", "raster"] as const;
+
+export type ScanOrder = (typeof SCAN_ORDERS)[number];
+
+/**
+ * The error diffusion algorithms that scan row by row, so the scan order
+ * applies, and the order each one uses on "auto": serpentine, except for
+ * Atkinson's original left-to-right scan. Riemersma and dot diffusion don't
+ * scan rows. The engine's methods (dither.ts) agree; a unit test checks.
+ */
+export const SCAN_DEFAULTS: Partial<
+  Record<DitherChoice, Exclude<ScanOrder, "auto">>
+> = {
+  "floyd-steinberg": "serpentine",
+  "jarvis-judice-and-ninke-jjn": "serpentine",
+  stucki: "serpentine",
+  burkes: "serpentine",
+  sierra: "serpentine",
+  "two-row-sierra": "serpentine",
+  "sierra-lite": "serpentine",
+  atkinson: "raster",
+  ostromoukhov: "serpentine",
+};
+
+/**
+ * The order an algorithm's error diffusion scans in, with the setting
+ * applied; null when it doesn't scan rows.
+ */
+export function effectiveScan(algorithm: DitherChoice, scan: ScanOrder) {
+  const order = SCAN_DEFAULTS[algorithm];
+  if (!order) return null;
+  return scan === "auto" ? order : scan;
+}
+
+/** Seed of the random dither and the noise filter until rerolled. */
+export const DEFAULT_SEED = 0x5eed;
+
+/** Largest seed a reroll picks (and a shared link carries). */
+export const MAX_SEED = 999_999;
+
+/** Range of the 1-bit threshold, shared by the slider and shared links. */
+export const THRESHOLD_LIMITS = { min: 1, max: 255 } as const;
+
 export const COLOR_MODES = ["mono", "palette", "cmyk"] as const;
 
 export type ColorSettings = {
@@ -144,6 +198,22 @@ export type EditorSettings = {
    * (0–1), for error diffusion algorithms only. 1 is the classic algorithm.
    */
   diffusion: number;
+  /**
+   * 1-bit (mono and CMYK inks): the gray (0–255) where a pixel turns from
+   * dark to light. 128 is the classic midpoint; in linear light it is half
+   * the light.
+   */
+  threshold: number;
+  /** Error diffusion's scan order. */
+  scan: ScanOrder;
+  /** Seed of the random dither and the noise filter. */
+  seed: number;
+  /**
+   * Dither in linear light, so the dots keep the image's brightness
+   * (gamma-correct). Off, the classic look: dithering the sRGB values,
+   * which renders midtones lighter.
+   */
+  linear: boolean;
   screen: ScreenSettings;
   filters: Filters;
   colorCount: 1 | 2 | 3;
@@ -188,6 +258,10 @@ export const DEFAULT_SETTINGS: EditorSettings = {
   algorithm: DEFAULT_ALGORITHM,
   scale: 1,
   diffusion: 1,
+  threshold: 128,
+  scan: "auto",
+  seed: DEFAULT_SEED,
+  linear: false,
   screen: {
     size: 8,
     angle: 45,

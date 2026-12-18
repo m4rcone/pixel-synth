@@ -462,6 +462,157 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
     ],
   },
 
+  "dot-diffusion": {
+    description:
+      "Dot diffusion, Knuth’s 1987 halftoning: an 8×8 class matrix decides which neighbors take each pixel’s error. Even texture, local changes. Free online tool.",
+    intro:
+      "Dot diffusion is the halftoning method Donald E. Knuth published in 1987. Like error diffusion, it passes each pixel’s rounding error to its neighbors, but the order comes from an 8×8 class matrix tiled across the image instead of a scan: a pixel only feeds the neighbors settled after it. The error stays close to where it came from, so the texture is even and free of worms, and every tile can be processed at once.",
+    method: [
+      "Knuth’s class matrix numbers the 64 pixels of each 8×8 tile from 0 to 63. Pixels are settled class by class: the class-0 pixel of every tile first, then class 1, and so on. Each one is rounded to the nearest available color, and its error is shared among its neighbors of a higher class, the ones still to come: two parts for each neighbor beside, above or below it, one part for each corner.",
+      "A pixel whose neighbors all come before it has nowhere to send its error and drops it; Knuth called these pixels barons, and arranged the matrix so there are few of them. Because error only flows toward higher classes, it never wanders far, which keeps the texture even and any change local.",
+    ],
+    use: {
+      bestFor: [
+        "even, worm-free textures in 1-bit, print-like looks, and images where only part of the picture changes.",
+      ],
+      worksWith: [
+        "1-bit, ",
+        palette("newsprint", "Newsprint"),
+        " and ",
+        palette("grayscale-4", "Grayscale 4"),
+        ".",
+      ],
+      watchOut: [
+        "a faint 8-pixel period in flat areas, and softer fine detail than ",
+        algo("floyd-steinberg"),
+        "; a little Sharpen before dithering brings it back.",
+      ],
+      animation: [
+        "Calmer than scanline error diffusion: error never travels far, so a change only stirs the dots around it, and still areas away from the motion stay put.",
+      ],
+    },
+    compare: [
+      { slug: "dot-diffusion", look: "Even texture, local error" },
+      { slug: "floyd-steinberg", look: "More detail, worms" },
+      { slug: "bayer-8-8", look: "Regular grid, fully stable" },
+      { slug: "riemersma", look: "No rows either, clumpier grain" },
+    ],
+    faq: [
+      {
+        question: "What is the class matrix?",
+        answer: [
+          "An 8×8 table holding the numbers 0 to 63, tiled across the image. It sets the order pixels are settled in, and so which neighbors receive each pixel’s error: only those with a higher number.",
+        ],
+      },
+      {
+        question: "Dot diffusion or Floyd–Steinberg?",
+        answer: [
+          algo("floyd-steinberg"),
+          " keeps more fine detail. Dot diffusion gives a more even texture without worms, and its changes stay local, so it is steadier in animations where only part of the frame moves.",
+        ],
+      },
+      colorFaq("dot diffusion"),
+    ],
+  },
+
+  riemersma: {
+    description:
+      "Riemersma dithering walks the image along a Hilbert curve and spreads each error over the next 16 pixels. No row streaks, an organic grain. Free online tool.",
+    intro:
+      "Riemersma dithering, published by Thiadmer Riemersma in 1998, doesn’t scan the image row by row. It follows a Hilbert curve, a path that fills the image in ever smaller squares, and corrects each pixel with the errors of the last 16 pixels on that path. Because the path turns in every direction, so does the error, and none of the directional streaks of row-by-row diffusion appear.",
+    method: [
+      "The pixels are visited along a Hilbert curve: a continuous path whose consecutive steps are always neighbors, and that finishes each small square before moving on to the next. PixelSynth lays the curve over the smallest power-of-two square that covers the image and skips the points outside it.",
+      "The algorithm keeps the errors of the last 16 pixels in a queue. Before a pixel is rounded, the queued errors are added to it, each weighted by its age: the newest counts 16 times the oldest, along the ramp 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 8, 9, 11, 13, 16, and the sum is divided by 16. The error stored for the pixel is its original value minus the color it got, so each error is counted for 16 pixels, then forgotten.",
+    ],
+    use: {
+      bestFor: [
+        "organic textures, illustrations and photos where row-by-row diffusion leaves streaks.",
+      ],
+      worksWith: ["1-bit and small palettes like ", ...RETRO_PALETTES, "."],
+      watchOut: [
+        "a slightly clumpy grain that can trace the curve’s square turns in flat areas, and a little less sharpness than ",
+        algo("floyd-steinberg"),
+        ".",
+      ],
+      animation: DIFFUSION_FLICKER,
+    },
+    compare: [
+      { slug: "riemersma", look: "Organic grain, no row direction" },
+      { slug: "floyd-steinberg", look: "Sharper, worms in flat areas" },
+      { slug: "ostromoukhov", look: "Even blue-noise dots" },
+      { slug: "dot-diffusion", look: "Even texture, local error" },
+    ],
+    faq: [
+      {
+        question: "What is a Hilbert curve?",
+        answer: [
+          "A path that visits every pixel of a square once, without jumps: it fills each quarter of the square before moving to the next, and each quarter the same way, down to single pixels. Consecutive pixels on it are always neighbors in the image, which is what lets Riemersma pass error along it.",
+        ],
+      },
+      {
+        question: "Riemersma or Floyd–Steinberg?",
+        answer: [
+          algo("floyd-steinberg"),
+          " keeps a little more detail and a finer texture. Riemersma has no row direction, so it avoids the streaks scanline diffusion can leave in flat areas, at the cost of a slightly clumpier grain.",
+        ],
+      },
+      colorFaq("Riemersma"),
+    ],
+  },
+
+  ostromoukhov: {
+    description:
+      "Ostromoukhov dithering: error diffusion whose weights change with each gray level, for even blue-noise dots without worms. How it works, and a free tool.",
+    intro:
+      "Ostromoukhov dithering is the error diffusion Victor Ostromoukhov presented at SIGGRAPH 2001. It sends each pixel’s error to just three neighbors, like a pared-down Floyd–Steinberg, but the share each one gets changes with the gray level being rendered, from a table tuned so that every tone comes out as evenly spread, blue-noise dots. It keeps the detail of error diffusion without its worms and regular patches.",
+    method: [
+      "Pixels are processed row by row in alternating directions (serpentine). Each one is rounded to the nearest available color, and its error goes to three neighbors: the next pixel in the row, the one below and behind, and the one directly below. All of the error is carried forward.",
+      "What sets it apart is where the weights come from: a table of 128 entries, one per gray level from black to mid-gray (lighter levels mirror the darker ones), looked up with the pixel’s original brightness. Ostromoukhov tuned the table so that the dots spread like blue noise at every level, which removes the worm-like chains and the regular patches fixed weights produce at some gray levels.",
+      "With a palette, PixelSynth looks the weights up by the pixel’s brightness when colors are matched by color, and by where the pixel sits between its two nearest ramp colors when they are matched by brightness.",
+    ],
+    use: {
+      bestFor: [
+        "photos and smooth gradients in 1-bit, skies and skin, wherever Floyd–Steinberg’s worms show.",
+      ],
+      worksWith: [
+        "1-bit, ",
+        palette("grayscale-4", "Grayscale 4"),
+        " and small palettes like ",
+        ...RETRO_PALETTES,
+        ".",
+      ],
+      watchOut: [
+        "the table is tuned for gray levels, so on busy color palettes the gain over ",
+        algo("floyd-steinberg"),
+        " is smaller.",
+      ],
+      animation: DIFFUSION_FLICKER,
+    },
+    compare: [
+      { slug: "ostromoukhov", look: "Even blue-noise dots, no worms" },
+      { slug: "floyd-steinberg", look: "Same detail, worms in flat areas" },
+      { slug: "blue-noise", look: "Fine grain, stable in animation" },
+      { slug: "riemersma", look: "No row direction, clumpier" },
+    ],
+    faq: [
+      {
+        question: "Ostromoukhov or Floyd–Steinberg?",
+        answer: [
+          "Both keep about the same detail, and both carry all of the error forward. Ostromoukhov spreads the dots more evenly at every gray level, so flat areas and gradients look calmer, without the worms and regular patches of ",
+          algo("floyd-steinberg"),
+          ".",
+        ],
+      },
+      {
+        question: "Why only three neighbors?",
+        answer: [
+          "Three neighbors keep the method as fast and as sharp as Floyd–Steinberg. Varying their weights with the gray level does what a larger fixed kernel can’t: it removes the patterns fixed weights fall into at particular levels.",
+        ],
+      },
+      colorFaq("Ostromoukhov"),
+    ],
+  },
+
   "bayer-2-2": {
     description:
       "Bayer 2×2 ordered dithering: the smallest threshold matrix, 5 gray levels and bold pixel patterns. How it works, examples and a free online dithering tool.",
@@ -687,6 +838,112 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
           "Both masks are built with the void-and-cluster method. Blue Noise uses a large 64×64 mask, so no repetition shows; ",
           algo("void-and-cluster"),
           " uses the classic 16×16 array, whose faint period gives a more organic, slightly structured texture.",
+        ],
+      },
+    ],
+  },
+
+  knoll: {
+    description:
+      "Knoll pattern dithering: ordered dithering for color palettes that mixes 16 palette colors to match each pixel. Stable, true colors. How it works, free tool.",
+    intro:
+      "Knoll pattern dithering, devised by Thomas Knoll at Adobe in 1999, is ordered dithering made for color palettes. Instead of nudging each pixel by a threshold and taking the nearest color, which skews hues with uneven palettes, it finds a mix of palette colors whose average matches the pixel and lets a 4×4 Bayer matrix lay that mix out. Colors stay true, and the pattern stays perfectly still in animation.",
+    method: [
+      "For each color in the image, the algorithm builds a mix of 16 palette colors, one at a time: it picks the palette color nearest to the target plus the error so far, then adds the difference between the target and that pick to the error. The 16 picks average out to the target as closely as the palette allows. Sorted from dark to light, they fill the 16 cells of the Bayer 4×4 matrix, and each pixel shows the pick its cell’s rank points to.",
+      "PixelSynth works each mix out once per color and measures color differences in OKLab. In black and white, or with a palette matched by brightness, the mixes are the gray levels Bayer already draws, so Knoll is exactly Bayer 4×4; the preview above uses the PICO-8 palette, matched by color, where the difference shows.",
+    ],
+    use: {
+      bestFor: [
+        "color palettes in animation, sprites and UI art that should keep their colors.",
+      ],
+      worksWith: [
+        "palettes matched by color, like ",
+        ...RETRO_PALETTES,
+        " or ",
+        palette("ega", "EGA"),
+        ".",
+      ],
+      watchOut: [
+        "a mix can bring several colors into one cell, which looks speckled on busy palettes; ",
+        algo("yliluoma"),
+        " limits each mix to two colors.",
+      ],
+      animation: [ORDERED_STABLE],
+    },
+    compare: [
+      { slug: "knoll", look: "True colors, 4×4 grid" },
+      { slug: "bayer-4-4", look: "Same grid, colors drift" },
+      { slug: "yliluoma", look: "Two colors per mix, calmer" },
+      { slug: "floyd-steinberg", look: "Detailed, flickers in animation" },
+    ],
+    faq: [
+      {
+        question: "Why not just use Bayer with a color palette?",
+        answer: [
+          algo("bayer-4-4", "Bayer"),
+          " shifts every pixel by the same amount on all three channels, then takes the nearest color. With an uneven palette that pushes some colors toward the wrong hue. Knoll mixes the palette colors themselves, so each pattern averages to the color you started with.",
+        ],
+      },
+      {
+        question: "Is Knoll different from Bayer 4×4 in black and white?",
+        answer: [
+          "No. With two colors the only possible mix is a gray level, which ",
+          algo("bayer-4-4"),
+          " draws with the same matrix. Knoll makes a difference with a palette matched by color.",
+        ],
+      },
+    ],
+  },
+
+  yliluoma: {
+    description:
+      "Yliluoma ordered dithering picks the two palette colors and the mix that best match each pixel, laid out by an 8×8 Bayer matrix. Clean patterns, free tool.",
+    intro:
+      "Joel Yliluoma’s ordered dithering for arbitrary palettes, published in 2011, answers the same question as Knoll’s: how to draw a color the palette lacks with a fixed pattern. For each color it picks the pair of palette colors and the share of each whose mix looks closest, penalizing pairs that are far apart, then lays the mix out with an 8×8 Bayer matrix. The patterns are calm, two-color and stable in animation.",
+    method: [
+      "For each color in the image, the algorithm tries pairs of palette colors at shares from 0 to 64 sixty-fourths. Each mix is scored by how different it looks from the target, plus a penalty that grows with how different its two colors are, and more so for uneven mixes, where a few stray pixels of a distant color would read as noise. The pair and share with the lowest score win.",
+      "Each pixel then shows the second color when its rank in the 8×8 Bayer matrix is below the share, and the first otherwise, so a share of 16 lights 16 of every 64 pixels. PixelSynth works each mix out once per color, among the six palette colors nearest to it, and measures differences in OKLab, a color space where distances follow how different colors look.",
+      "In black and white, or with a palette matched by brightness, the best pair is always the two levels around the gray, so Yliluoma is exactly Bayer 8×8; the preview above uses the PICO-8 palette, matched by color.",
+    ],
+    use: {
+      bestFor: [
+        "pixel art and illustrations on fixed palettes, color GIFs, and anywhere Bayer’s color drift or Knoll’s speckles show.",
+      ],
+      worksWith: ["palettes matched by color, like ", ...RETRO_PALETTES, "."],
+      watchOut: [
+        "only two colors per mix, so colors far from any pair of palette colors come out flatter than with ",
+        algo("knoll"),
+        " or error diffusion.",
+      ],
+      animation: [ORDERED_STABLE],
+    },
+    compare: [
+      { slug: "yliluoma", look: "Two-color mixes, calm patterns" },
+      { slug: "knoll", look: "Up to 16 colors per mix" },
+      { slug: "bayer-8-8", look: "Same grid, colors drift" },
+      { slug: "floyd-steinberg", look: "Detailed, flickers in animation" },
+    ],
+    faq: [
+      {
+        question: "Yliluoma or Knoll?",
+        answer: [
+          "Both keep colors true with a fixed pattern. ",
+          algo("knoll"),
+          " mixes up to 16 colors per cell and matches colors more closely; Yliluoma mixes just two, with a penalty for distant pairs, so its patterns are cleaner and less speckled. It also uses the larger 8×8 matrix, with 65 steps per mix.",
+        ],
+      },
+      {
+        question: "What does the penalty do?",
+        answer: [
+          "It keeps far-apart colors from mixing: a stray white pixel in a dark red area may average right but reads as noise. The penalty grows with how different the two colors are, most for uneven mixes, so the algorithm prefers colors that sit close together unless the target can’t be reached otherwise.",
+        ],
+      },
+      {
+        question: "Is Yliluoma different from Bayer 8×8 in black and white?",
+        answer: [
+          "No. With two colors the best pair is always black and white, mixed by the gray level, which is what ",
+          algo("bayer-8-8"),
+          " draws. The difference shows with a palette matched by color.",
         ],
       },
     ],

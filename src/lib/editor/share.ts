@@ -9,9 +9,12 @@ import {
   COLOR_MODES,
   DEFAULT_SETTINGS,
   FILTER_LIMITS,
+  MAX_SEED,
   MIN_SCALE,
+  SCAN_ORDERS,
   SCREEN_LIMITS,
   SCREEN_SHAPES,
+  THRESHOLD_LIMITS,
   type EditorSettings,
   type Filters,
   type ToneSlot,
@@ -68,6 +71,12 @@ export function encodeSettings(settings: EditorSettings): string {
     ...(settings.diffusion !== base.diffusion
       ? { diffusion: settings.diffusion }
       : {}),
+    ...(settings.threshold !== base.threshold
+      ? { threshold: settings.threshold }
+      : {}),
+    ...(settings.scan !== base.scan ? { scan: settings.scan } : {}),
+    ...(settings.seed !== base.seed ? { seed: settings.seed } : {}),
+    ...(settings.linear !== base.linear ? { linear: settings.linear } : {}),
     ...(diffObject(settings.screen, base.screen)
       ? { screen: diffObject(settings.screen, base.screen) }
       : {}),
@@ -143,6 +152,16 @@ export function decodeSettings(code: string): SharedSettings | null {
   }
   settings.scale = number(data.scale, MIN_SCALE, 1) ?? base.scale;
   settings.diffusion = number(data.diffusion, 0, 1) ?? base.diffusion;
+  const threshold = number(
+    data.threshold,
+    THRESHOLD_LIMITS.min,
+    THRESHOLD_LIMITS.max,
+  );
+  if (threshold !== undefined) settings.threshold = Math.round(threshold);
+  settings.scan = oneOf(data.scan, SCAN_ORDERS) ?? base.scan;
+  const seed = number(data.seed, 0, MAX_SEED);
+  if (seed !== undefined) settings.seed = Math.round(seed);
+  if (typeof data.linear === "boolean") settings.linear = data.linear;
 
   if (isObject(data.screen)) {
     const { screen } = data;

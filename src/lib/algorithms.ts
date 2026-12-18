@@ -48,13 +48,22 @@ export type AlgorithmInfo = {
    * How involved the method is, not its speed: "low" for a fixed threshold
    * per pixel, "medium" for error diffusion (sequential, with an error
    * buffer) or a rotated screen, "high" when the threshold matrix itself is
-   * built by optimization (void-and-cluster).
+   * built by optimization (void-and-cluster) or each color's mix of palette
+   * colors is searched for (Knoll, Yliluoma).
    */
   complexity: "low" | "medium" | "high";
   year: string | null;
   author: string | null;
-  /** The specimen (PREVIEW_SOURCE) rendered with this algorithm in 1-bit. */
+  /**
+   * The specimen (PREVIEW_SOURCE) rendered with this algorithm: in 1-bit, or
+   * with `previewPalette`.
+   */
   preview: string;
+  /**
+   * A palette (matched by color) for the preview, for algorithms that only
+   * differ from others with one: in 1-bit, Knoll is Bayer 4×4.
+   */
+  previewPalette?: { id: string; name: string };
 };
 
 export const ALGORITHMS = [
@@ -163,6 +172,45 @@ export const ALGORITHMS = [
     preview: "/specimens/atkinson.png",
   },
   {
+    slug: "dot-diffusion",
+    name: "Dot Diffusion",
+    shortName: "Dot Diffusion",
+    category: "error-diffusion",
+    era: "classic",
+    description:
+      "Settles pixels in the order of an 8×8 class matrix and hands each error to the neighbors still to come. An even, worm-free texture whose changes stay local.",
+    complexity: "medium",
+    year: "1987",
+    author: "Donald E. Knuth",
+    preview: "/specimens/dot-diffusion.png",
+  },
+  {
+    slug: "riemersma",
+    name: "Riemersma",
+    shortName: "Riemersma",
+    category: "error-diffusion",
+    era: "modern",
+    description:
+      "Walks the image along a Hilbert curve and corrects each pixel by the error of the last 16. No row streaks: an organic, slightly clumpy grain.",
+    complexity: "medium",
+    year: "1998",
+    author: "Thiadmer Riemersma",
+    preview: "/specimens/riemersma.png",
+  },
+  {
+    slug: "ostromoukhov",
+    name: "Ostromoukhov",
+    shortName: "Ostromoukhov",
+    category: "error-diffusion",
+    era: "modern",
+    description:
+      "Error diffusion with weights that change with the gray level, tuned so every tone comes out as blue noise. Floyd–Steinberg's detail without its worms.",
+    complexity: "medium",
+    year: "2001",
+    author: "Victor Ostromoukhov",
+    preview: "/specimens/ostromoukhov.png",
+  },
+  {
     slug: "bayer-2-2",
     name: "Bayer 2×2",
     shortName: "Bayer 2×2",
@@ -228,6 +276,34 @@ export const ALGORITHMS = [
     preview: "/specimens/blue-noise.png",
   },
   {
+    slug: "knoll",
+    name: "Knoll Pattern Dither",
+    shortName: "Knoll",
+    category: "ordered",
+    era: "modern",
+    description:
+      "For palettes: mixes 16 palette colors that average to each pixel and lets a Bayer matrix pick one. Ordered dithering that keeps colors true; in 1-bit it is Bayer 4×4.",
+    complexity: "high",
+    year: "1999",
+    author: "Thomas Knoll (Adobe)",
+    preview: "/specimens/knoll.png",
+    previewPalette: { id: "pico8", name: "PICO-8" },
+  },
+  {
+    slug: "yliluoma",
+    name: "Yliluoma Ordered Dither",
+    shortName: "Yliluoma",
+    category: "ordered",
+    era: "modern",
+    description:
+      "For palettes: finds the two colors and the mix that best match each pixel, then an 8×8 Bayer matrix lays them out. Clean, low-noise patterns; in 1-bit it is Bayer 8×8.",
+    complexity: "high",
+    year: "2011",
+    author: "Joel Yliluoma",
+    preview: "/specimens/yliluoma.png",
+    previewPalette: { id: "pico8", name: "PICO-8" },
+  },
+  {
     slug: "random-dither",
     name: "Random Dither",
     shortName: "Random",
@@ -283,8 +359,6 @@ export const ALGORITHMS = [
 
 export type AlgorithmId = (typeof ALGORITHMS)[number]["slug"];
 
-export const DEFAULT_ALGORITHM: AlgorithmId = "floyd-steinberg";
-
 /**
  * The specimen every preview is rendered from, and their "before" image: a
  * CRT terminal on a checkered table (scripts/specimen-scene.mjs). 400 px is
@@ -312,6 +386,27 @@ export function getCategory(category: AlgorithmCategory) {
 }
 
 /** Name before the word "dithering": "Random Dither" reads "Random". */
+/** The palette an algorithm's preview is drawn with; null for 1-bit. */
+export function previewPalette(algorithm: AlgorithmInfo) {
+  return algorithm.previewPalette ?? null;
+}
+
+/** How the preview is drawn: "1-bit", or the palette's name. */
+export function previewLook(algorithm: AlgorithmInfo) {
+  return previewPalette(algorithm)?.name ?? "1-bit";
+}
+
+/** "in 1-bit", "to the PICO-8 palette". */
+export function previewIn(algorithm: AlgorithmInfo) {
+  const palette = previewPalette(algorithm);
+  return palette ? `to the ${palette.name} palette` : "in 1-bit";
+}
+
+/** Alt text of an algorithm's preview. */
+export function previewAlt(algorithm: AlgorithmInfo) {
+  return `A CRT terminal on a checkered table, dithered with ${algorithm.name} ${previewIn(algorithm)}`;
+}
+
 export function ditheringName(algorithm: Pick<AlgorithmInfo, "name">) {
   return algorithm.name.replace(/ Dither$/, "");
 }

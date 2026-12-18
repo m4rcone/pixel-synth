@@ -1,3 +1,4 @@
+import { SRGB_TO_LINEAR } from "./color";
 import { dither } from "./dither";
 import { createPixels, hexToRgb, transparentMask, type Pixels } from "./pixels";
 import type { EditorSettings } from "./settings";
@@ -28,16 +29,22 @@ export function inkAngle(screenAngle: number, offset: number) {
  * Naive separation (C = 1 − R…), then gray component replacement: black
  * takes `black` × the gray the three colors share, and they give it up.
  * Dividing by (1 − K) keeps the overprint exact: (1 − C′)(1 − K) = 1 − C.
+ * In linear light, R is the light the paper reflects, so the ink covers
+ * the share of the paper that matches it.
  */
-export function separate(src: Pixels, black: number): Float32Array[] {
+export function separate(
+  src: Pixels,
+  black: number,
+  linear = false,
+): Float32Array[] {
   const count = src.width * src.height;
   const planes = INKS.map(() => new Float32Array(count));
   const [cyan, magenta, yellow, key] = planes;
   const { data } = src;
   for (let p = 0, i = 0; p < count; p++, i += 4) {
-    const c = 1 - data[i] / 255;
-    const m = 1 - data[i + 1] / 255;
-    const y = 1 - data[i + 2] / 255;
+    const c = 1 - (linear ? SRGB_TO_LINEAR[data[i]] : data[i] / 255);
+    const m = 1 - (linear ? SRGB_TO_LINEAR[data[i + 1]] : data[i + 1] / 255);
+    const y = 1 - (linear ? SRGB_TO_LINEAR[data[i + 2]] : data[i + 2] / 255);
     const k = black * Math.min(c, m, y);
     const rest = k < 1 ? 1 / (1 - k) : 0;
     cyan[p] = 255 * (1 - (c - k) * rest);
@@ -74,11 +81,11 @@ export const OVERPRINTS = (() => {
  */
 export function inkMasks(src: Pixels, settings: EditorSettings): Uint8Array {
   const { width, height } = src;
-  const { algorithm, diffusion, screen } = settings;
+  const { algorithm, diffusion, screen, threshold, scan, seed } = settings;
   const masks = new Uint8Array(width * height);
   const transparent = transparentMask(src);
 
-  separate(src, settings.color.black).forEach((plane, n) => {
+  separate(src, settings.color.black, settings.linear).forEach((plane, n) => {
     const bits = dither(
       plane,
       width,
@@ -92,6 +99,7 @@ export function inkMasks(src: Pixels, settings: EditorSettings): Uint8Array {
       },
       n,
       transparent,
+      { threshold, scan, seed },
     );
     const bit = 1 << n;
     for (let p = 0; p < bits.length; p++) {

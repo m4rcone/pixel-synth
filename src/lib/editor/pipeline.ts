@@ -1,5 +1,6 @@
 import { getPalettePreset } from "@/lib/palettes";
 import { ditherCmyk } from "./cmyk";
+import { linearLuminance } from "./color";
 import { blueNoiseMatrix, dither } from "./dither";
 import { applyFilters } from "./filters";
 import { ditherToPalette, extractPalette } from "./palette-dither";
@@ -13,6 +14,7 @@ import {
 } from "./pixels";
 import { resizeArea } from "./resize";
 import {
+  DEFAULT_SEED,
   dotsAreInk,
   hasActiveFilters,
   processedSize,
@@ -128,14 +130,17 @@ export function renderPixels(
         settings.color.match,
         settings.diffusion,
         settings.screen,
+        { scan: settings.scan, seed: settings.seed, linear: settings.linear },
       ),
       palette,
     };
   }
 
+  // Tone bands follow the gray as it looks; the dither, in linear light,
+  // the light itself.
   const gray = luminance(pixels);
   const bits = dither(
-    gray,
+    settings.linear ? linearLuminance(pixels) : gray,
     pixels.width,
     pixels.height,
     settings.algorithm,
@@ -144,6 +149,7 @@ export function renderPixels(
     { ...settings.screen, light: !dotsAreInk(settings) },
     0,
     transparentMask(pixels),
+    { threshold: settings.threshold, scan: settings.scan, seed: settings.seed },
   );
   const out = createPixels(pixels.width, pixels.height);
   toneMap(bits, gray, pixels.data, out.data, pixels.width, settings);
@@ -165,6 +171,14 @@ function prepare(
   const size = processedSize(source, settings.scale);
   const downscale = dither && settings.scale < 1;
   const filters = hasActiveFilters(settings.filters) ? settings.filters : null;
+  // The seed only shows through the noise filter, whose grain before seeds
+  // could be rerolled (seed 1) stays the default's.
+  const seed =
+    filters && filters.noise > 0
+      ? settings.seed === DEFAULT_SEED
+        ? 1
+        : settings.seed
+      : 0;
   // Partial alpha becomes a blue-noise stipple; "None" draws no pattern, so
   // it cuts alpha at half.
   const alpha = !dither
@@ -182,14 +196,20 @@ function prepare(
     // Filters and alpha write in place: never into the source or a stage
     // someone else may share.
     const pixels = base === source || stages ? clonePixels(base) : base;
-    if (filters) applyFilters(pixels, filters);
+    if (filters) applyFilters(pixels, filters, seed);
     if (alpha !== "keep") {
       binaryAlpha(pixels, alpha === "cut" ? null : blueNoiseMatrix);
     }
     return pixels;
   };
   if (!stages) return compute();
-  const key = JSON.stringify([size.width, size.height, downscale, filters]);
+  const key = JSON.stringify([
+    size.width,
+    size.height,
+    downscale,
+    filters,
+    seed,
+  ]);
   return stages.get(source, `${key} ${alpha}`, compute);
 }
 
@@ -251,9 +271,23 @@ export function renderAnimation(
   return { frames: out, palette: palette ?? null };
 }
 
+/**
+ * Palettes extracted from an image, by its pixels (compared by identity) and
+ * color count: a stage from the cache is the same object every render, so
+ * changing only the dither doesn't extract again.
+ */
+const extracted = new WeakMap<Pixels, Map<number, string[]>>();
+
 function resolvePalette(pixels: Pixels, { color }: EditorSettings): string[] {
   if (color.palette === "extracted") {
-    return extractPalette(pixels, color.extractCount);
+    let byCount = extracted.get(pixels);
+    if (!byCount) extracted.set(pixels, (byCount = new Map()));
+    let colors = byCount.get(color.extractCount);
+    if (!colors) {
+      colors = extractPalette(pixels, color.extractCount);
+      byCount.set(color.extractCount, colors);
+    }
+    return colors;
   }
   if (color.palette === "custom") return color.custom;
   return [...getPalettePreset(color.palette)!.colors];

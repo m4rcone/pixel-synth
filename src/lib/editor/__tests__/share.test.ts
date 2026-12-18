@@ -19,6 +19,10 @@ const changed: EditorSettings = {
   algorithm: "atkinson",
   scale: 0.35,
   diffusion: 0.75,
+  threshold: 96,
+  scan: "raster",
+  seed: 4242,
+  linear: true,
   screen: {
     size: 14,
     angle: 22.5,
@@ -132,6 +136,27 @@ describe("settings links", () => {
     expect(settings.color.palette).toBe(DEFAULT_SETTINGS.color.palette);
     expect(settings.color.extractCount).toBe(MAX_PALETTE_COLORS);
     expect(shared.custom).toBeNull();
+  });
+
+  it("clamps the threshold and seed, and checks the scan order", () => {
+    const read = (data: object) =>
+      decodeSettings(encode({ v: 1, ...data }))!.settings;
+    expect(read({ threshold: 0 }).threshold).toBe(1);
+    expect(read({ threshold: 300 }).threshold).toBe(255);
+    expect(read({ threshold: 99.6 }).threshold).toBe(100);
+    expect(read({ threshold: "dark" }).threshold).toBe(128);
+    expect(read({ seed: -5 }).seed).toBe(0);
+    expect(read({ seed: 1e12 }).seed).toBe(999_999);
+    expect(read({ seed: 12.4 }).seed).toBe(12);
+    expect(read({ scan: "spiral" }).scan).toBe("auto");
+    expect(read({ scan: "serpentine" }).scan).toBe("serpentine");
+    expect(read({ linear: "yes" }).linear).toBe(false);
+    expect(read({ linear: true }).linear).toBe(true);
+  });
+
+  it("leaves the new settings out of a default link", () => {
+    const data = JSON.parse(atob(encodeSettings(DEFAULT_SETTINGS)));
+    expect(data).toEqual({ v: 1 });
   });
 
   it("clamps the screen and keeps its cell size whole", () => {

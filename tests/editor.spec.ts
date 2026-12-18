@@ -186,7 +186,7 @@ test("catalog cards open the algorithm page from anywhere on the card", async ({
   await page.goto("/algorithms");
   await page.waitForLoadState("networkidle");
   // Click the card's preview, not its title.
-  const preview = page.getByAltText(/dithered with Stucki$/);
+  const preview = page.getByAltText(/dithered with Stucki in 1-bit$/);
   await preview.scrollIntoViewIfNeeded();
   const box = await preview.boundingBox();
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
@@ -653,6 +653,69 @@ test("halftone screens show their size, angle and shape", async ({ page }) => {
   await page.getByRole("combobox", { name: "Algorithm" }).click();
   await page.getByRole("option", { name: "Bayer 4×4" }).click();
   await expect(size).toHaveCount(0);
+});
+
+test("threshold, scan order, seed and linear light change the image", async ({
+  page,
+}) => {
+  await page.goto("/editor?sample=1");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  const original = await canvasPrint(page);
+
+  // Floyd–Steinberg scans serpentine; raster moves the dots, and going
+  // back restores them.
+  const scan = page.getByRole("group", { name: "Scan order" });
+  await expect(
+    scan.getByRole("button", { name: "Serpentine" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await scan.getByRole("button", { name: "Raster" }).click();
+  await expect
+    .poll(() => canvasPrint(page), { message: "raster changes the image" })
+    .not.toBe(original);
+  await scan.getByRole("button", { name: "Serpentine" }).click();
+  await expect.poll(() => canvasPrint(page)).toBe(original);
+
+  const threshold = page.getByRole("slider", { name: "Threshold" });
+  await expect(threshold).toHaveAttribute("aria-valuetext", "128");
+  await threshold.focus();
+  await page.keyboard.press("PageUp");
+  await expect
+    .poll(() => canvasPrint(page), { message: "the threshold moves the dots" })
+    .not.toBe(original);
+  await page
+    .getByRole("button", { name: "Reset threshold to default" })
+    .click();
+  await expect.poll(() => canvasPrint(page)).toBe(original);
+
+  const linear = page.getByLabel("Linear light");
+  await linear.check();
+  await expect
+    .poll(() => canvasPrint(page), { message: "linear light darkens it" })
+    .not.toBe(original);
+  await linear.uncheck();
+  await expect.poll(() => canvasPrint(page)).toBe(original);
+
+  // Random dither has a seed and no scan order; a new seed, a new grain.
+  await page.getByRole("combobox", { name: "Algorithm" }).click();
+  await page.getByRole("option", { name: "Random", exact: true }).click();
+  await expect(scan).toHaveCount(0);
+  await expect
+    .poll(() => canvasPrint(page), { message: "random dither renders" })
+    .not.toBe(original);
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  const grain = await canvasPrint(page);
+  await page.getByRole("button", { name: "Reroll" }).click();
+  await expect
+    .poll(() => canvasPrint(page), { message: "a new seed, a new grain" })
+    .not.toBe(grain);
+
+  // Palettes pick the nearest color: no threshold.
+  await page.getByRole("button", { name: "Palette", exact: true }).click();
+  await expect(threshold).toHaveCount(0);
 });
 
 test("editing the NES palette keeps all 54 colors", async ({ page }) => {

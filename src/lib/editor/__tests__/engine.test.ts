@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ALGORITHMS, type AlgorithmId } from "@/lib/algorithms";
 import { PALETTE_PRESETS } from "@/lib/palettes";
-import { dither, getMethod, type ScreenOptions } from "../dither";
+import {
+  diffusesError,
+  dither,
+  getMethod,
+  type ScreenOptions,
+} from "../dither";
 import { applyFilters } from "../filters";
 import {
   bayerMatrix,
@@ -136,85 +141,129 @@ describe("dither", () => {
     );
   });
 
-  it.each(
-    ALGORITHMS.map((a) => a.slug).filter(
-      (slug) => getMethod(slug).kind === "diffusion",
-    ),
-  )("%s diffuses exactly like a plain bounds-checked loop", (slug) => {
-    const method = getMethod(slug);
-    if (method.kind !== "diffusion") throw new Error("not diffusion");
-    // The loop skips bounds checks away from the edges; sizes below, at and
-    // past the kernel's reach cover both paths.
-    for (const [width, height] of [
-      [1, 1],
-      [2, 5],
-      [5, 2],
-      [6, 6],
-      [33, 17],
-    ]) {
-      const gray = Float32Array.from(
-        { length: width * height },
-        (_, p) => (p * 97) % 256,
-      );
-      const holes = Uint8Array.from(gray, (_, p) => (p % 7 === 3 ? 1 : 0));
-      for (const transparent of [null, holes]) {
-        for (const diffusion of [1, 0.6]) {
-          expect(
-            dither(
-              gray,
-              width,
-              height,
-              slug,
-              diffusion,
-              undefined,
-              0,
-              transparent,
-            ),
-          ).toEqual(
-            plainDiffusion(gray, width, height, method, diffusion, transparent),
-          );
-        }
-      }
-    }
-  });
-});
-
-describe("palette diffusion", () => {
-  it.each(
-    ALGORITHMS.map((a) => a.slug).filter(
-      (slug) => getMethod(slug).kind === "diffusion",
-    ),
-  )("%s matches a plain bounds-checked loop in both modes", (slug) => {
-    const colors = ["#000000", "#5f574f", "#ff004d", "#29adff", "#fff1e8"];
-    for (const [width, height] of [
-      [1, 1],
-      [2, 5],
-      [5, 2],
-      [6, 6],
-      [33, 17],
-    ]) {
-      const src = createPixels(width, height);
-      for (let p = 0; p < width * height; p++) {
-        src.data.set(
-          [(p * 97) % 256, (p * 57) % 256, (p * 31) % 256, 255],
-          p * 4,
+  it.each(ALGORITHMS.map((a) => a.slug).filter(fixedKernel))(
+    "%s diffuses exactly like a plain bounds-checked loop",
+    (slug) => {
+      const method = getMethod(slug);
+      if (method.kind !== "diffusion") throw new Error("not diffusion");
+      // The loop skips bounds checks away from the edges; sizes below, at and
+      // past the kernel's reach cover both paths.
+      for (const [width, height] of [
+        [1, 1],
+        [2, 5],
+        [5, 2],
+        [6, 6],
+        [33, 17],
+      ]) {
+        const gray = Float32Array.from(
+          { length: width * height },
+          (_, p) => (p * 97) % 256,
         );
-      }
-      const holes = createPixels(width, height);
-      holes.data.set(src.data);
-      for (let p = 3; p < width * height; p += 7) holes.data[p * 4 + 3] = 0;
-      for (const image of [src, holes]) {
-        for (const match of ["color", "brightness"] as const) {
+        const holes = Uint8Array.from(gray, (_, p) => (p % 7 === 3 ? 1 : 0));
+        for (const transparent of [null, holes]) {
           for (const diffusion of [1, 0.6]) {
             expect(
-              ditherToPalette(image, slug, colors, match, diffusion).data,
-            ).toEqual(plainPalette(image, slug, colors, match, diffusion).data);
+              dither(
+                gray,
+                width,
+                height,
+                slug,
+                diffusion,
+                undefined,
+                0,
+                transparent,
+              ),
+            ).toEqual(
+              plainDiffusion(
+                gray,
+                width,
+                height,
+                method,
+                diffusion,
+                transparent,
+              ),
+            );
           }
         }
       }
-    }
-  });
+    },
+  );
 });
+
+describe("palette diffusion", () => {
+  it.each(ALGORITHMS.map((a) => a.slug).filter(fixedKernel))(
+    "%s matches a plain bounds-checked loop in both modes",
+    (slug) => {
+      const colors = ["#000000", "#5f574f", "#ff004d", "#29adff", "#fff1e8"];
+      for (const [width, height] of [
+        [1, 1],
+        [2, 5],
+        [5, 2],
+        [6, 6],
+        [33, 17],
+      ]) {
+        const src = createPixels(width, height);
+        for (let p = 0; p < width * height; p++) {
+          src.data.set(
+            [(p * 97) % 256, (p * 57) % 256, (p * 31) % 256, 255],
+            p * 4,
+          );
+        }
+        const holes = createPixels(width, height);
+        holes.data.set(src.data);
+        for (let p = 3; p < width * height; p += 7) holes.data[p * 4 + 3] = 0;
+        for (const image of [src, holes]) {
+          for (const match of ["color", "brightness"] as const) {
+            for (const diffusion of [1, 0.6]) {
+              expect(
+                ditherToPalette(image, slug, colors, match, diffusion).data,
+              ).toEqual(
+                plainPalette(image, slug, colors, match, diffusion).data,
+              );
+            }
+          }
+        }
+      }
+    },
+  );
+});
+
+/** Error diffusion with a fixed kernel (not Ostromoukhov's variable one). */
+function fixedKernel(slug: AlgorithmId) {
+  const method = getMethod(slug);
+  return method.kind === "diffusion" && !method.variable;
+}
+
+/**
+ * Where a pixel's error goes, written the obvious way: every tap inside the
+ * image, with the share of transparent ones handed to the others (`add`
+ * gets the scaled weight).
+ */
+function spreadPlain(
+  kernel: ErrorKernel,
+  x: number,
+  y: number,
+  dir: number,
+  width: number,
+  height: number,
+  transparent: Uint8Array | null,
+  add: (q: number, weight: number) => void,
+) {
+  const total = kernel.taps.reduce((sum, [, , weight]) => sum + weight, 0);
+  const inside = kernel.taps.filter(([dx, dy]) => {
+    const nx = x + dx * dir;
+    return nx >= 0 && nx < width && y + dy < height;
+  });
+  const at = ([dx, dy]: readonly number[]) => (y + dy) * width + x + dx * dir;
+  const lost = inside
+    .filter((tap) => transparent?.[at(tap)])
+    .reduce((sum, [, , weight]) => sum + weight, 0);
+  if (lost >= total) return;
+  const scale = lost === 0 ? 1 : total / (total - lost);
+  for (const tap of inside) {
+    if (!transparent?.[at(tap)]) add(at(tap), scale * tap[2]);
+  }
+}
 
 /**
  * Palette error diffusion written the obvious way (per tap, bounds-checked),
@@ -239,13 +288,7 @@ function plainPalette(
     y: number,
     dir: number,
     add: (q: number, weight: number) => void,
-  ) => {
-    for (const [dx, dy, weight] of kernel.taps) {
-      const nx = x + dx * dir;
-      const ny = y + dy;
-      if (nx >= 0 && nx < width && ny < height) add(ny * width + nx, weight);
-    }
-  };
+  ) => spreadPlain(kernel, x, y, dir, width, height, transparent, add);
   let ramp = palette;
 
   if (match === "brightness") {
@@ -258,11 +301,9 @@ function plainPalette(
         const x = dir === 1 ? s : width - 1 - s;
         const p = y * width + x;
         if (transparent?.[p]) continue;
-        const index = Math.min(
-          levels - 1,
-          Math.max(0, Math.round(gray[p] / step)),
-        );
-        const unit = ((gray[p] - index * step) / kernel.divisor) * diffusion;
+        const v = Math.min(255, Math.max(0, gray[p]));
+        const index = Math.min(levels - 1, Math.max(0, Math.round(v / step)));
+        const unit = ((v - index * step) / kernel.divisor) * diffusion;
         indices[p] = index;
         spread(x, y, dir, (q, weight) => (gray[q] += unit * weight));
       }
@@ -326,13 +367,16 @@ function plainDiffusion(
       const value = buffer[p] < 128 ? 0 : 255;
       const unit = ((buffer[p] - value) / kernel.divisor) * diffusion;
       out[p] = value;
-      for (const [dx, dy, weight] of kernel.taps) {
-        const nx = x + dx * dir;
-        const ny = y + dy;
-        if (nx >= 0 && nx < width && ny < height) {
-          buffer[ny * width + nx] += unit * weight;
-        }
-      }
+      spreadPlain(
+        kernel,
+        x,
+        y,
+        dir,
+        width,
+        height,
+        transparent,
+        (q, weight) => (buffer[q] += unit * weight),
+      );
     }
   }
   return out;
@@ -602,10 +646,9 @@ describe("diffusion strength", () => {
   it("the catalog's error diffusion family is what the engine diffuses", () => {
     // The editor shows the strength control from the catalog category.
     for (const algorithm of ALGORITHMS) {
-      expect(
-        getMethod(algorithm.slug).kind === "diffusion",
-        algorithm.slug,
-      ).toBe(algorithm.category === "error-diffusion");
+      expect(diffusesError(getMethod(algorithm.slug)), algorithm.slug).toBe(
+        algorithm.category === "error-diffusion",
+      );
     }
   });
 

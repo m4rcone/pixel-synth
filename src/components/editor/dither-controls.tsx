@@ -9,14 +9,19 @@ import {
 } from "@/lib/algorithms";
 import {
   DEFAULT_SETTINGS,
+  effectiveScan,
   MIN_SCALE,
+  SCAN_DEFAULTS,
   SCREEN_LIMITS,
+  THRESHOLD_LIMITS,
   type DitherChoice,
+  type ScanOrder,
   type ScreenSettings,
   type ScreenShape,
 } from "@/lib/editor/settings";
 import { usePixelArtPreset } from "@/hooks/use-pixel-art-preset";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
 import {
@@ -28,9 +33,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SeedField } from "./seed-field";
 import { SliderField } from "./slider-field";
 
 const CATEGORIES = algorithmsByCategory();
+const SCANS: { value: Exclude<ScanOrder, "auto">; label: string }[] = [
+  { value: "serpentine", label: "Serpentine" },
+  { value: "raster", label: "Raster" },
+];
 const SHAPES: { value: ScreenShape; label: string }[] = [
   { value: "round", label: "Round" },
   { value: "square", label: "Square" },
@@ -61,6 +71,9 @@ export function DitherControls() {
   const shimmers = !!source?.animation && errorDiffusion;
   const sourceWidth = source?.pixels.width ?? 0;
   const sourceHeight = source?.pixels.height ?? 0;
+  const scan = effectiveScan(settings.algorithm, settings.scan);
+  // Palettes pick the nearest color; the threshold is 1-bit's (mono, inks).
+  const thresholded = settings.color.mode !== "palette";
 
   return (
     <div className="flex flex-col gap-4">
@@ -132,6 +145,53 @@ export function DitherControls() {
           onChange={(diffusion) => update({ diffusion })}
           onCommit={(diffusion) => apply({ diffusion })}
         />
+      )}
+
+      {scan && (
+        <div className="flex flex-col gap-2">
+          <span className="text-label text-paper-dim">Scan order</span>
+          <Segmented
+            label="Scan order"
+            options={SCANS}
+            value={scan}
+            // The algorithm's own order stays "auto", so it follows the
+            // algorithm when another one is picked.
+            onChange={(order) =>
+              apply({
+                scan:
+                  order === SCAN_DEFAULTS[settings.algorithm] ? "auto" : order,
+              })
+            }
+            disabled={disabled}
+          />
+        </div>
+      )}
+
+      {settings.algorithm === "random-dither" && <SeedField id="dither-seed" />}
+
+      {thresholded && (
+        <div className="flex flex-col gap-1">
+          <SliderField
+            id="dither-threshold"
+            label="Threshold"
+            value={settings.threshold}
+            defaultValue={DEFAULT_SETTINGS.threshold}
+            min={THRESHOLD_LIMITS.min}
+            max={THRESHOLD_LIMITS.max}
+            step={1}
+            disabled={disabled}
+            format={String}
+            onChange={(threshold) => update({ threshold })}
+            onCommit={(threshold) => apply({ threshold })}
+          />
+          {errorDiffusion &&
+            settings.threshold !== DEFAULT_SETTINGS.threshold && (
+              <p className="text-paper-dim text-hint">
+                Error diffusion keeps the tone: the threshold changes the
+                texture.
+              </p>
+            )}
+        </div>
       )}
 
       {category === "screen" && (
@@ -222,6 +282,22 @@ export function DitherControls() {
           )}
         </>
       )}
+
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="dither-linear"
+            checked={settings.linear}
+            onCheckedChange={(checked) => apply({ linear: checked === true })}
+            disabled={disabled}
+            aria-describedby="dither-linear-hint"
+          />
+          <Label htmlFor="dither-linear">Linear light</Label>
+        </div>
+        <p id="dither-linear-hint" className="text-paper-dim text-hint">
+          Dithers the light itself, so midtones keep their brightness.
+        </p>
+      </div>
 
       <SliderField
         id="dither-scale"

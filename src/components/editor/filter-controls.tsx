@@ -7,6 +7,7 @@ import {
   FILTER_LIMITS,
   type Filters,
 } from "@/lib/editor/settings";
+import { SeedField } from "./seed-field";
 import { SliderField } from "./slider-field";
 
 type FilterField = {
@@ -141,7 +142,11 @@ export function FilterControls() {
             <span className="text-paper ml-auto">{changed} changed</span>
           )}
         </summary>
-        <div className="flex flex-col gap-3 pt-2">{MORE_FIELDS.map(field)}</div>
+        <div className="flex flex-col gap-3 pt-2">
+          {MORE_FIELDS.map(field)}
+          {/* The noise is seeded: a new seed, a new grain. */}
+          {settings.filters.noise > 0 && <SeedField id="filter-seed" />}
+        </div>
       </details>
     </div>
   );

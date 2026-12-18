@@ -33,6 +33,11 @@ test.describe("accessibility", () => {
     "/algorithms/floyd-steinberg",
     "/algorithms/blue-noise",
     "/algorithms/random-dither",
+    // Each kind of method diagram: variable weights, curve, classes, mixes.
+    "/algorithms/ostromoukhov",
+    "/algorithms/riemersma",
+    "/algorithms/dot-diffusion",
+    "/algorithms/knoll",
     "/palettes/game-boy",
     "/palettes/nes",
     "/palettes/riso",
@@ -185,6 +190,10 @@ test.describe("accessibility", () => {
     await expect(
       page.getByRole("button", { name: "Reset", exact: true }),
     ).toBeVisible();
+    // The view buttons stay faded until the first render is in.
+    await expect(page.locator('[aria-live="polite"]')).toContainText(
+      "Rendered image is ready",
+    );
     await page.getByText("More filters").click();
 
     await expectNoAccessibilityViolations(page);
@@ -203,6 +212,16 @@ test.describe("accessibility", () => {
     await expect(
       page.getByRole("dialog", { name: "Save image" }),
     ).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+
+  test("seed, threshold and linear light have no axe violations", async ({
+    page,
+  }) => {
+    await page.goto("/editor?algorithm=random-dither");
+    await uploadTinyImage(page);
+    await expect(page.getByRole("button", { name: "Reroll" })).toBeVisible();
+    await page.getByLabel("Linear light").check();
     await expectNoAccessibilityViolations(page);
   });
 
@@ -239,6 +258,10 @@ test.describe("accessibility", () => {
   test("slider values can be reset from the keyboard", async ({ page }) => {
     await page.goto("/editor");
     await uploadTinyImage(page);
+    // The sliders only take keys once the image is in.
+    await expect(
+      page.getByRole("button", { name: "Reset", exact: true }),
+    ).toBeVisible();
 
     const contrast = page.getByRole("slider", { name: "Contrast" });
     await contrast.focus();
