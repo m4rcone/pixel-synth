@@ -87,7 +87,7 @@ export function PaletteImport({
             >
               Import a palette
             </h2>
-            <p id="palette-import-hint" className="text-paper-dim text-hint">
+            <p id="palette-import-hint" className="text-fg-muted text-hint">
               Paste hex codes, or open a palette file. Lospec’s HEX, GPL, PAL
               and Paint.NET TXT downloads all work. The colors replace your
               custom palette.
@@ -108,7 +108,7 @@ export function PaletteImport({
               setText(event.target.value);
               setError(null);
             }}
-            className="border-input bg-ink-sunken text-readout text-paper placeholder:text-paper-dim focus-visible:ring-safelight aria-invalid:border-danger w-full resize-y border px-2 py-1.5 focus-visible:ring-2 focus-visible:outline-none"
+            className="border-input bg-raised text-readout text-fg placeholder:text-fg-muted focus-visible:ring-focus aria-invalid:border-danger w-full resize-y rounded-md border px-2 py-1.5 focus-visible:ring-2 focus-visible:outline-none"
           />
           {error && (
             <p role="alert" className="text-danger text-xs leading-relaxed">

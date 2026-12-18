@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Lock, RotateCcw } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
+import { InfoTip } from "./info-tip";
 
 type SliderFieldProps = {
   id: string;
@@ -23,6 +24,8 @@ type SliderFieldProps = {
   onCommit: (value: number) => void;
   /** Extra line under the slider (e.g. output dimensions). */
   hint?: string;
+  /** What the control does, behind an info button beside the label. */
+  info?: ReactNode;
 };
 
 export function SliderField({
@@ -40,14 +43,18 @@ export function SliderField({
   onChange,
   onCommit,
   hint,
+  info,
 }: SliderFieldProps) {
   const isDefault = value === defaultValue;
   const labelId = `${id}-label`;
 
   const header = (
     <div className="flex h-6 items-center justify-between gap-2">
-      <span id={labelId} className="text-label text-paper-dim">
-        {label}
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span id={labelId} className="text-label text-fg-muted">
+          {label}
+        </span>
+        {info && <InfoTip label={label}>{info}</InfoTip>}
       </span>
       <div className="-mr-1 flex items-center gap-0.5">
         {!disabled && !locked && !isDefault && (
@@ -55,14 +62,14 @@ export function SliderField({
             type="button"
             onClick={() => onCommit(defaultValue)}
             aria-label={`Reset ${label.toLowerCase()} to default`}
-            className="text-paper-dim hover:text-paper-hot hover:bg-accent focus-visible:ring-safelight grid size-6 place-items-center transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+            className="text-fg-muted hover:text-fg-strong hover:bg-hover focus-visible:outline-focus grid size-6 place-items-center rounded-md transition-colors focus-visible:outline-2"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
           </button>
         )}
         <output
           htmlFor={id}
-          className="text-readout text-paper-dim pr-1 text-right"
+          className="text-readout text-fg-muted pr-1 text-right"
         >
           {disabled ? (
             "–"
@@ -115,7 +122,7 @@ export function SliderField({
         </>
       )}
       {hint && (
-        <span className="text-paper-dim text-readout text-center">{hint}</span>
+        <span className="text-fg-muted text-readout text-center">{hint}</span>
       )}
     </div>
   );

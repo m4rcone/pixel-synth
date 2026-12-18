@@ -25,10 +25,10 @@ export function AlgorithmCard({
       aria-labelledby={titleId}
       // The title link is stretched over the whole card; the editor link sits
       // above it (z-10) and stays independently clickable.
-      className="group border-line-strong bg-ink-raised hover:border-paper target:border-safelight relative flex h-full scroll-mt-20 flex-col border transition-colors"
+      className="group border-line-strong bg-raised hover:border-fg target:border-accent relative flex h-full scroll-mt-20 flex-col overflow-hidden rounded-lg border transition-colors"
     >
-      <p className="text-caps text-paper border-line flex items-center justify-between gap-3 truncate border-b px-4 py-3">
-        <span className="text-readout text-paper-dim">
+      <p className="text-section text-fg border-line flex items-center justify-between gap-3 truncate border-b px-4 py-3">
+        <span className="text-readout text-fg-muted">
           {String(frame).padStart(2, "0")}
         </span>
         <span className="truncate">
@@ -39,7 +39,7 @@ export function AlgorithmCard({
 
       {/* Neutral well. Cards are narrower than the 400 px preview, so it is
           scaled down smoothly (nearest-neighbor would add moiré). */}
-      <div className="border-line bg-ink-sunken border-b">
+      <div className="border-line bg-well border-b">
         <Image
           src={algorithm.preview}
           alt={previewAlt(algorithm)}
@@ -57,12 +57,12 @@ export function AlgorithmCard({
           <h3 id={titleId} className="text-heading font-semibold">
             <Link
               href={`/algorithms/${algorithm.slug}`}
-              className="group-hover:text-paper-hot focus-visible:after:ring-safelight transition-colors after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset"
+              className="group-hover:text-fg-strong focus-visible:after:ring-focus transition-colors after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset"
             >
               {algorithm.name}
             </Link>
           </h3>
-          <p className="text-readout text-paper-dim">
+          <p className="text-readout text-fg-muted">
             {[algorithm.author, algorithm.year].filter(Boolean).join(" · ")}
           </p>
         </div>
@@ -70,7 +70,7 @@ export function AlgorithmCard({
         <div className="border-line mt-auto border-t pt-3">
           <Link
             href={`/editor?algorithm=${algorithm.slug}`}
-            className="text-paper hover:text-paper-hot hover:decoration-paper-hot focus-visible:ring-safelight decoration-line-strong relative z-10 text-sm font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="text-fg hover:text-fg-strong hover:decoration-fg-strong focus-visible:ring-focus decoration-line-strong relative z-10 text-sm font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
             Use in the editor
             <span className="sr-only">: {algorithm.name}</span>

@@ -98,7 +98,7 @@ export function HeroInstrument({
           className="ruler-y absolute top-3.5 bottom-0 left-0 w-1.5"
           style={{ "--ticks": size.height / TICK } as CSSProperties}
         />
-        <div className="ring-line-strong ring-offset-ink ring-1 ring-offset-4">
+        <div className="ring-line-strong ring-offset-surface ring-1 ring-offset-4">
           <CompareSlider
             before={{
               src: original.src,
@@ -122,7 +122,7 @@ export function HeroInstrument({
             its (monospaced) width never changes. */}
         <p
           aria-hidden="true"
-          className="text-readout text-paper mt-3 text-center whitespace-pre"
+          className="text-readout text-fg mt-3 text-center whitespace-pre"
         >
           {point
             ? `X ${pad(Math.min(size.width - 1, Math.floor(point.x * size.width)))} · Y ${pad(Math.min(size.height - 1, Math.floor(point.y * size.height)))}`
@@ -151,10 +151,10 @@ export function HeroInstrument({
         />
       </div>
 
-      <figcaption className="text-readout text-paper-dim flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+      <figcaption className="text-readout text-fg-muted flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <Link
           href={editorLink}
-          className="text-paper hover:text-paper-hot decoration-line-strong hover:decoration-paper-hot focus-visible:outline-safelight self-start underline underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-fg hover:text-fg-strong decoration-line-strong hover:decoration-fg-strong focus-visible:outline-focus self-start underline underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           Open this look in the editor
         </Link>
@@ -167,7 +167,7 @@ export function HeroInstrument({
 }
 
 const stepButton =
-  "text-paper hover:text-paper-hot hover:border-paper border-line-strong focus-visible:outline-safelight grid size-11 shrink-0 place-items-center border transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 [&_svg]:size-4";
+  "text-fg hover:text-fg-strong hover:border-fg border-line-strong focus-visible:outline-focus grid size-11 shrink-0 place-items-center border transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 [&_svg]:size-4";
 
 /** `‹ value ›` with a position counter; steps wrap around the ends. */
 function Stepper({
@@ -190,7 +190,7 @@ function Stepper({
       aria-label={label}
       className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3"
     >
-      <span aria-hidden="true" className="text-caps text-paper-dim sm:w-22">
+      <span aria-hidden="true" className="text-section text-fg-muted sm:w-22">
         {label}
       </span>
       <div className="flex w-full min-w-0 items-center sm:flex-1">
@@ -204,10 +204,10 @@ function Stepper({
         </button>
         <output
           aria-live="polite"
-          className="border-line-strong bg-ink flex h-11 min-w-0 flex-1 items-center justify-between gap-3 border-y px-3"
+          className="border-line-strong bg-surface flex h-11 min-w-0 flex-1 items-center justify-between gap-3 border-y px-3"
         >
           <span className="truncate text-sm font-semibold">{value}</span>
-          <span className="text-readout text-paper-dim shrink-0">
+          <span className="text-readout text-fg-muted shrink-0">
             {position}
           </span>
         </output>

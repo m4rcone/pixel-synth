@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { StructuredData } from "@/components/structured-data";
-import { SidebarInset } from "@/components/ui/sidebar";
 import { ALGORITHMS } from "@/lib/algorithms";
 import {
   absoluteUrl,
@@ -51,13 +50,8 @@ export default function EditorRouteLayout({
   return (
     <>
       <StructuredData data={editorStructuredData} />
-      <SidebarInset
-        id="main-content"
-        tabIndex={-1}
-        className="scanlines relative min-h-svh focus:outline-hidden lg:h-svh lg:overflow-hidden"
-      >
-        {children}
-      </SidebarInset>
+      {/* The page lays out its own top bar (with the editor's tools) and main. */}
+      {children}
     </>
   );
 }

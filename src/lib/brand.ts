@@ -20,16 +20,26 @@ export const MARK_CELLS: readonly (readonly [number, number])[] = [
 ];
 
 export const BRAND_COLORS = {
-  /** `--ink`: screen, page background. */
-  ink: "#05080d",
-  /** `--ink-sunken`: neutral image well. */
-  inkSunken: "#0b0b0b",
-  /** `--paper`: scan text. */
-  paper: "#cfe6ff",
-  /** `--paper-dim`: secondary text, rulers. */
-  paperDim: "#7b9cbc",
-  /** `--safelight`: the reticle accent. */
-  safelight: "#ffd23f",
-  /** `--line-strong`. */
-  lineStrong: "rgba(207, 230, 255, 0.34)",
+  /** `--board`: the dark page every view sits on. */
+  board: "#1b1b1b",
+  /** `--well`: neutral image well. */
+  well: "#0b0b0b",
+  /** `--sheet`: light paper, the chrome over the board. */
+  sheet: "#f4f4f1",
+  /** `--fg` on the board. */
+  fg: "#e8e8e8",
+  /** `--fg-strong` on the board. */
+  fgStrong: "#ffffff",
+  /** `--fg-muted` on the board. */
+  fgMuted: "#a8a8a8",
+  /** `--fg` on the sheet. */
+  ink: "#111111",
+  /** `--fg-muted` on the sheet. */
+  inkMuted: "#5c5c5c",
+  /** `--primary`: selection and the primary action. */
+  primary: "#2f5bff",
+  /** `--accent` on the board. */
+  accent: "#7c95ff",
+  /** `--line-strong` on the board. */
+  lineStrong: "rgba(255, 255, 255, 0.24)",
 } as const;

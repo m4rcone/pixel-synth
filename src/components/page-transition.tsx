@@ -11,9 +11,10 @@ import { ViewTransition } from "react";
  * on in-page updates (sliders, Suspense reveals, query changes).
  *
  * - `area` (root layout): landing ↔ studio, the whole page dissolves.
- * - `page` (studio layout): studio ↔ studio, only the page; the sidebar
- *   stays put. Inside an area that is entering, React only animates the
- *   outermost boundary, so the two never stack.
+ * - `page` (studio layout): studio ↔ studio, the page; its top bar looks the
+ *   same on both sides, so only what changes dissolves. Inside an area that
+ *   is entering, React only animates the outermost boundary, so the two
+ *   never stack.
  */
 export function PageTransition({
   by,

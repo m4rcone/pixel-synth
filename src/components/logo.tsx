@@ -1,31 +1,18 @@
 import { MARK_CELLS } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
-/** The Bayer-ramp mark (src/lib/brand.ts) in a hairline frame. */
+/** The Bayer-ramp mark (src/lib/brand.ts): a 4×4 threshold map's ramp. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 4 4"
       aria-hidden="true"
-      className={cn("size-6 shrink-0", className)}
+      shapeRendering="crispEdges"
+      className={cn("size-5 shrink-0", className)}
     >
-      <rect
-        x="0.5"
-        y="0.5"
-        width="23"
-        height="23"
-        fill="none"
-        stroke="var(--line-strong)"
-      />
       <g fill="currentColor">
         {MARK_CELLS.map(([x, y]) => (
-          <rect
-            key={`${x}-${y}`}
-            x={4 + x * 4}
-            y={4 + y * 4}
-            width="4"
-            height="4"
-          />
+          <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" />
         ))}
       </g>
     </svg>
@@ -45,7 +32,7 @@ export function Logo({
       <LogoMark />
       <span
         className={cn(
-          "tracking-caps text-sm leading-none font-semibold uppercase",
+          "text-sm leading-none font-bold tracking-tight",
           wordmarkClassName,
         )}
       >

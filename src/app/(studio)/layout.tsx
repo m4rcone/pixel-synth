@@ -1,6 +1,4 @@
 import { PageTransition } from "@/components/page-transition";
-import { SidebarLeft } from "@/components/sidebar-left";
-import { StudioSidebarProvider } from "@/components/studio-sidebar-provider";
 import { Toaster } from "@/components/ui/toast";
 import { CanvasProvider } from "@/contexts/canvas-context";
 import { EditorProvider } from "@/contexts/editor-context";
@@ -19,10 +17,7 @@ export default function StudioLayout({
       <Toaster>
         <EditorProvider>
           <UnsavedChangesGuard />
-          <StudioSidebarProvider>
-            <SidebarLeft />
-            <PageTransition by="page">{children}</PageTransition>
-          </StudioSidebarProvider>
+          <PageTransition by="page">{children}</PageTransition>
         </EditorProvider>
       </Toaster>
     </CanvasProvider>

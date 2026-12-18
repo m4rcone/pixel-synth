@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CmykControls } from "./cmyk-controls";
+import { InfoTip } from "./info-tip";
 import { PaletteImport } from "./palette-import";
 import { SliderField } from "./slider-field";
 import { ToneControls } from "./tone-controls";
@@ -125,7 +126,7 @@ function PaletteControls({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="palette" className="text-label text-paper-dim">
+        <Label htmlFor="palette" className="text-label text-fg-muted">
           Palette
         </Label>
         <Select
@@ -161,12 +162,12 @@ function PaletteControls({
         {shown.length > 0 ? (
           <div className="flex flex-col gap-1">
             <SwatchStrip colors={shown} />
-            <span className="text-readout text-paper-dim">
+            <span className="text-readout text-fg-muted">
               {shown.length} colors
             </span>
           </div>
         ) : (
-          <span className="text-paper-dim text-hint">
+          <span className="text-fg-muted text-hint">
             Colors appear after the next render.
           </span>
         )}
@@ -207,7 +208,21 @@ function PaletteControls({
       )}
 
       <div className="flex flex-col gap-2">
-        <span className="text-label text-paper-dim">Match by</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-label text-fg-muted">Match by</span>
+          <InfoTip label="Match by">
+            <span className="flex flex-col gap-2">
+              <span>
+                <strong className="font-semibold">Color:</strong>{" "}
+                {MATCH_HINTS.color}
+              </span>
+              <span>
+                <strong className="font-semibold">Brightness:</strong>{" "}
+                {MATCH_HINTS.brightness}
+              </span>
+            </span>
+          </InfoTip>
+        </div>
         <Segmented
           label="Match by"
           options={MATCHES}
@@ -215,7 +230,6 @@ function PaletteControls({
           onChange={(match) => setColor({ match })}
           disabled={disabled}
         />
-        <p className="text-paper-dim text-hint">{MATCH_HINTS[color.match]}</p>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -266,7 +280,7 @@ function PaletteControls({
           />
         </div>
         {/* Always rendered, so screen readers track it before a message. */}
-        <p role="status" className="text-paper-dim text-hint">
+        <p role="status" className="text-fg-muted text-hint">
           {imported}
         </p>
       </div>
@@ -296,7 +310,7 @@ function CustomPaletteEditor({
 
   return (
     <fieldset className="flex flex-col gap-2" disabled={disabled}>
-      <legend className="text-label text-paper-dim mb-2">Custom colors</legend>
+      <legend className="text-label text-fg-muted mb-2">Custom colors</legend>
       <ul className="flex flex-wrap gap-2">
         {colors.map((color, index) => (
           <li key={index} className="group relative">
@@ -320,7 +334,7 @@ function CustomPaletteEditor({
                 aria-label={`Remove color ${index + 1}`}
                 // 20px, with a 24px hit area (WCAG 2.5.8); always shown on
                 // touch screens, where there is no hover to reveal it.
-                className="bg-ink-raised border-input text-paper-dim hover:text-paper-hot focus-visible:ring-safelight absolute -top-2 -right-2 grid size-5 place-items-center border opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 before:absolute before:-inset-0.5 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:opacity-100"
+                className="bg-raised border-input text-fg-muted hover:text-fg-strong focus-visible:ring-focus absolute -top-2 -right-2 grid size-5 place-items-center border opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 before:absolute before:-inset-0.5 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:opacity-100"
               >
                 <X className="size-3" aria-hidden="true" />
               </button>
@@ -333,14 +347,14 @@ function CustomPaletteEditor({
               type="button"
               onClick={() => onCommit([...colors, colors.at(-1) ?? "#ffffff"])}
               aria-label="Add color"
-              className="border-input text-paper-dim hover:text-paper-hot hover:border-paper/60 focus-visible:ring-safelight grid size-8 place-items-center border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed"
+              className="border-input text-fg-muted hover:text-fg-strong hover:border-fg-muted focus-visible:ring-focus grid size-8 place-items-center rounded-md border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed"
             >
               <Plus className="size-4" aria-hidden="true" />
             </button>
           </li>
         )}
       </ul>
-      <p className="text-paper-dim text-hint">
+      <p className="text-fg-muted text-hint">
         Saved in this browser. {MIN_PALETTE_COLORS}–{MAX_PALETTE_COLORS} colors.
       </p>
     </fieldset>

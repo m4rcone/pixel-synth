@@ -132,14 +132,14 @@ export function FilterControls() {
     <div className="flex flex-col gap-3">
       {MAIN_FIELDS.map(field)}
       <details className="group">
-        <summary className="text-label text-paper-dim hover:text-paper-hot focus-visible:ring-safelight flex h-8 cursor-pointer list-none items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:outline-hidden">
+        <summary className="text-label text-fg-muted hover:text-fg-strong focus-visible:ring-focus flex h-8 cursor-pointer list-none items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:outline-hidden">
           <ChevronRight
             aria-hidden="true"
             className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none"
           />
           More filters
           {changed > 0 && (
-            <span className="text-paper ml-auto">{changed} changed</span>
+            <span className="text-fg ml-auto">{changed} changed</span>
           )}
         </summary>
         <div className="flex flex-col gap-3 pt-2">

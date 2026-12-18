@@ -8,9 +8,17 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 const live = (page: Page) => page.locator('[aria-live="polite"]');
 
 /**
- * Clicks a control of the panel. On a phone the canvas sticks to the top
- * and the actions to the bottom: the control is scrolled just below the
- * canvas first.
+ * Shows a section of the control panel: on a phone it sits behind a tab
+ * (from lg every section shows and the tabs hide).
+ */
+async function showSection(page: Page, name: string) {
+  const tab = page.getByRole("tab", { name });
+  if (await tab.isVisible()) await tab.click();
+}
+
+/**
+ * Clicks a control of the panel. On a phone the canvas sticks to the top:
+ * the control is scrolled just below the canvas first.
  */
 async function clickControl(control: Locator) {
   await control.evaluate((element: HTMLElement) => {
@@ -41,6 +49,7 @@ test("a still image renders, takes a palette and saves a PNG", async ({
   await page.goto("/editor?sample=1");
   await expect(live(page)).toContainText("Rendered image is ready");
 
+  await showSection(page, "Color");
   await clickControl(
     page.getByRole("button", { name: "Palette", exact: true }),
   );

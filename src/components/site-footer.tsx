@@ -56,7 +56,7 @@ const COLUMNS: {
 ];
 
 const linkClass =
-  "text-paper-dim hover:text-paper-hot focus-visible:ring-safelight  text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none";
+  "text-fg-muted hover:text-fg-strong focus-visible:ring-focus  text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none";
 
 /**
  * Site index for the landing and the catalog pages (not the editor): every
@@ -71,7 +71,7 @@ export function SiteFooter({ className }: { className?: string }) {
             <li key={column.title} className="flex flex-col gap-3">
               {/* A column title, not a heading: the site map stays out of
                   each page's outline. */}
-              <p className="text-caps text-paper">{column.title}</p>
+              <p className="text-section text-fg">{column.title}</p>
               <ul className="flex flex-col gap-2">
                 {column.links.map((link) => (
                   <li key={link.label}>
@@ -97,7 +97,7 @@ export function SiteFooter({ className }: { className?: string }) {
           ))}
         </ul>
       </nav>
-      <div className="border-line text-paper-dim mt-10 flex flex-col gap-2 border-t pt-7 text-sm sm:flex-row sm:justify-between">
+      <div className="border-line text-fg-muted mt-10 flex flex-col gap-2 border-t pt-7 text-sm sm:flex-row sm:justify-between">
         <p>
           © 2026 PixelSynth: Dithering & Pixel Art Tool
           {analyticsEnabled() && (
@@ -115,7 +115,7 @@ export function SiteFooter({ className }: { className?: string }) {
             href={siteConfig.links.support}
             target="_blank"
             rel="noopener noreferrer"
-            className={cn(linkClass, "text-paper")}
+            className={cn(linkClass, "text-fg")}
           >
             Buy me a coffee →
             <span className="sr-only"> (opens in a new tab)</span>

@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { LoaderCircle } from "lucide-react";
 import {
   Columns2,
   Grid3x3,
   ImageIcon,
-  LoaderCircle,
   Pause,
   Play,
   ZoomIn,
@@ -34,7 +34,6 @@ import {
 import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
-import { SaveButton } from "./save-button";
 
 type CanvasToolbarProps = {
   onStatusChange?: (message: string) => void;
@@ -47,62 +46,44 @@ const COMPARE_MESSAGES: Record<Compare, string> = {
 };
 
 export function CanvasToolbar({ onStatusChange }: CanvasToolbarProps) {
-  const { status, result, isRendering, opening } = useEditorState();
+  const { status, result } = useEditorState();
   const { compare, setCompare } = useCanvasContext();
 
   return (
-    // A container: the toolbar is as wide as the canvas column, not the
-    // screen (the control panel takes a side from lg).
-    <div className="border-line @container border-t">
+    // Sheets under the image, on its well: the view's controls (and an
+    // animation's playback) belong to the image, not to the page.
+    <div className="flex flex-col items-center gap-2 px-2 pt-1 pb-2 sm:px-3 sm:pb-3">
       <PlaybackBar onStatusChange={onStatusChange} />
-      <div className="flex min-h-14 items-center justify-between gap-2 px-4 lg:px-3">
-        <div className="flex items-center gap-3">
-          <ZoomControls
-            disabled={status === "empty"}
-            onStatusChange={onStatusChange}
-          />
-          {/* Announced separately by the page's live region. */}
-          {(isRendering || opening) && (
-            <span
-              aria-hidden="true"
-              className="text-label text-safelight flex items-center gap-1.5"
-            >
-              <LoaderCircle className="size-3.5 animate-spin" />
-              {/* The word only where the row has room for it: shown during
-                  each render, it would push Compare and Save aside. */}
-              <span className="hidden @2xl:inline">
-                {opening ? "Opening" : "Processing"}
-              </span>
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <Segmented
-            label="Compare"
-            value={compare}
-            disabled={!result}
-            className="w-auto"
-            options={[
-              { value: "original", label: "Original", icon: ImageIcon },
-              { value: "split", label: "Split", icon: Columns2 },
-              { value: "result", label: "Result", icon: Grid3x3 },
-            ].map(({ value, label, icon: Icon }) => ({
-              value: value as Compare,
-              // Icons on phones, where the toolbar is tight; words from sm.
-              label: (
-                <>
-                  <Icon aria-hidden="true" className="size-4 sm:hidden" />
-                  <span className="max-sm:sr-only">{label}</span>
-                </>
-              ),
-            }))}
-            onChange={(next) => {
-              setCompare(next);
-              onStatusChange?.(COMPARE_MESSAGES[next]);
-            }}
-          />
-          <SaveButton />
-        </div>
+      <div className="sheet shadow-panel flex max-w-full items-center gap-1 rounded-xl p-1 sm:gap-2">
+        <ZoomControls
+          disabled={status === "empty"}
+          onStatusChange={onStatusChange}
+        />
+        <span aria-hidden="true" className="bg-line h-5 w-px" />
+        <Segmented
+          label="Compare"
+          value={compare}
+          disabled={!result}
+          className="w-auto"
+          options={[
+            { value: "original", label: "Original", icon: ImageIcon },
+            { value: "split", label: "Split", icon: Columns2 },
+            { value: "result", label: "Result", icon: Grid3x3 },
+          ].map(({ value, label, icon: Icon }) => ({
+            value: value as Compare,
+            // Icons on phones, where the toolbar is tight; words from sm.
+            label: (
+              <>
+                <Icon aria-hidden="true" className="size-4 sm:hidden" />
+                <span className="max-sm:sr-only">{label}</span>
+              </>
+            ),
+          }))}
+          onChange={(next) => {
+            setCompare(next);
+            onStatusChange?.(COMPARE_MESSAGES[next]);
+          }}
+        />
       </div>
     </div>
   );
@@ -139,10 +120,10 @@ function ZoomControls({
       : (presetLabel(zoom) ?? formatZoom(current));
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-0.5">
       <Button
-        variant="outline"
-        size="icon"
+        variant="ghost"
+        size="icon-sm"
         aria-label="Zoom out"
         disabled={disabled}
         className="max-sm:hidden"
@@ -155,7 +136,7 @@ function ZoomControls({
           <button
             type="button"
             disabled={disabled}
-            className="text-readout text-paper-dim hover:text-paper-hot focus-visible:ring-safelight border-input h-9 min-w-20 border px-2 tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-45"
+            className="text-readout text-fg hover:bg-hover focus-visible:outline-focus h-8 min-w-20 rounded-md px-2 tabular-nums transition-colors outline-none focus-visible:outline-2 disabled:opacity-45"
           >
             <span className="sr-only">Zoom: </span>
             {readout}
@@ -173,10 +154,10 @@ function ZoomControls({
                     setOpen(false);
                   }}
                   className={cn(
-                    "focus-visible:ring-safelight flex w-full items-center justify-between px-3 py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+                    "focus-visible:outline-focus text-ui flex w-full items-center justify-between rounded-md px-2.5 py-2 transition-colors outline-none focus-visible:outline-2",
                     zoom === choice.value
-                      ? "bg-paper text-ink"
-                      : "text-paper-dim hover:text-paper-hot",
+                      ? "bg-accent-tint text-accent-fg"
+                      : "text-fg hover:bg-hover",
                   )}
                 >
                   {choice.label}
@@ -191,8 +172,8 @@ function ZoomControls({
         </PopoverContent>
       </Popover>
       <Button
-        variant="outline"
-        size="icon"
+        variant="ghost"
+        size="icon-sm"
         aria-label="Zoom in"
         disabled={disabled}
         className="max-sm:hidden"
@@ -218,10 +199,10 @@ function PlaybackBar({ onStatusChange }: CanvasToolbarProps) {
   if (!animation) return null;
 
   return (
-    <div className="border-line flex items-center gap-3 border-b px-4 py-2 lg:px-3">
+    <div className="sheet shadow-panel flex w-full max-w-md items-center gap-3 rounded-xl p-1 pr-3">
       <Button
-        variant="outline"
-        size="icon"
+        variant="ghost"
+        size="icon-sm"
         aria-label={playing ? "Pause animation" : "Play animation"}
         onClick={() => {
           togglePlaying();
@@ -245,9 +226,28 @@ function PlaybackBar({ onStatusChange }: CanvasToolbarProps) {
         }}
         className="min-w-0 flex-1"
       />
-      <span className="text-readout text-paper-dim shrink-0 tabular-nums">
+      <span className="text-readout text-fg-muted shrink-0 tabular-nums">
         {frameLabel(frame, count)}
       </span>
     </div>
+  );
+}
+
+/**
+ * In the corner of the image while it opens or renders. The page's live
+ * region says so to screen readers; this is for the eyes only.
+ */
+export function BusyChip() {
+  const { isRendering, opening, renderProgress } = useEditorState();
+  // An animation's progress bar says it already.
+  if (!(isRendering || opening) || renderProgress) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="sheet shadow-panel text-label text-accent-fg pointer-events-none absolute top-3 right-3 flex items-center gap-1.5 rounded-full py-1 pr-2.5 pl-2"
+    >
+      <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
+      {opening ? "Opening" : "Processing"}
+    </span>
   );
 }

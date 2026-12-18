@@ -26,7 +26,7 @@ import {
   ZOOM_STEP,
 } from "@/lib/editor/zoom";
 
-const chip = "bg-ink/85 text-caps text-paper px-2 py-1";
+const chip = "bg-board/85 text-section text-fg px-2 py-1";
 
 /** The canvas element's id, to move focus to it. */
 export const CANVAS_ID = "editor-canvas";
@@ -237,21 +237,24 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       draw(original);
       ctx.restore();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // Paper divider with a square grip: the console has no round shapes.
-      // The grip is dark with a paper edge, so it shows on black and white.
+      // A sheet-white divider with a round grip, edged in the board's dark
+      // so both show on black and on white.
       const styles = getComputedStyle(canvas);
-      const paper = styles.getPropertyValue("--paper");
+      const sheet = styles.getPropertyValue("--sheet");
+      const board = styles.getPropertyValue("--board");
       const x = dividerX / dpr;
       ctx.save();
       ctx.globalAlpha = 0.9;
-      ctx.fillStyle = paper;
+      ctx.fillStyle = sheet;
       ctx.fillRect(x - 0.5, 0, 1, view.height);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = styles.getPropertyValue("--ink");
-      ctx.fillRect(x - 6, view.height / 2 - 6, 12, 12);
-      ctx.strokeStyle = paper;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x - 5.5, view.height / 2 - 5.5, 11, 11);
+      ctx.beginPath();
+      ctx.arc(x, view.height / 2, 7, 0, Math.PI * 2);
+      ctx.fillStyle = sheet;
+      ctx.fill();
+      ctx.strokeStyle = board;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
       ctx.restore();
     }
   }, [
@@ -452,7 +455,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      className="focus-visible:ring-ring relative h-75 min-w-0 cursor-grab touch-none overflow-hidden select-none focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset active:cursor-grabbing md:h-125 lg:h-full"
+      className="focus-visible:ring-focus relative h-75 min-w-0 cursor-grab touch-none overflow-hidden select-none focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset active:cursor-grabbing md:h-125 lg:h-full"
     >
       <p id="canvas-keyboard-instructions" className="sr-only">
         Interactive image preview. Use arrow keys to pan, Shift plus arrow keys

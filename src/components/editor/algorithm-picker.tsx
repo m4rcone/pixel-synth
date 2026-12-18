@@ -1,0 +1,98 @@
+import {
+  ALGORITHM_SWATCHES,
+  ALGORITHMS,
+  algorithmsByCategory,
+  isAlgorithmId,
+} from "@/lib/algorithms";
+import type { DitherChoice } from "@/lib/editor/settings";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const CATEGORIES = algorithmsByCategory();
+const SWATCH_INDEX = new Map<DitherChoice, number>([
+  ...ALGORITHMS.map((algorithm, index) => [algorithm.slug, index] as const),
+  ["none", ALGORITHMS.length],
+]);
+
+const isDitherChoice = (value: string): value is DitherChoice =>
+  value === "none" || isAlgorithmId(value);
+
+/**
+ * A gray ramp dithered with the algorithm, cut from one small sprite: how
+ * its texture looks, dark to light, at one screen pixel per image pixel.
+ */
+function Swatch({ choice }: { choice: DitherChoice }) {
+  const index = SWATCH_INDEX.get(choice) ?? 0;
+  return (
+    <span
+      aria-hidden="true"
+      className="pixelated ring-line-strong inline-block h-6 w-12 shrink-0 rounded-xs ring-1"
+      style={{
+        backgroundImage: `url(${ALGORITHM_SWATCHES.src})`,
+        backgroundPosition: `0 -${index * ALGORITHM_SWATCHES.height}px`,
+      }}
+    />
+  );
+}
+
+/** The algorithm, picked by its texture: every option shows its swatch. */
+export function AlgorithmPicker({
+  value,
+  onChange,
+  disabled,
+  describedBy,
+}: {
+  value: DitherChoice;
+  onChange: (value: DitherChoice) => void;
+  disabled: boolean;
+  describedBy?: string;
+}) {
+  return (
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        if (isDitherChoice(next)) onChange(next);
+      }}
+      disabled={disabled}
+    >
+      <SelectTrigger
+        id="algorithm"
+        aria-describedby={describedBy}
+        className="h-11 w-full pl-1.5"
+      >
+        <SelectValue placeholder="Select an algorithm" />
+      </SelectTrigger>
+      <SelectContent>
+        {CATEGORIES.map((category) => (
+          <SelectGroup key={category.id}>
+            <SelectLabel>{category.name}</SelectLabel>
+            {category.algorithms.map((algorithm) => (
+              <SelectItem key={algorithm.slug} value={algorithm.slug}>
+                <span className="flex items-center gap-3">
+                  <Swatch choice={algorithm.slug} />
+                  {algorithm.shortName}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        ))}
+        <SelectGroup>
+          <SelectLabel>No dithering</SelectLabel>
+          <SelectItem value="none">
+            <span className="flex items-center gap-3">
+              <Swatch choice="none" />
+              None (nearest color)
+            </span>
+          </SelectItem>
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+}

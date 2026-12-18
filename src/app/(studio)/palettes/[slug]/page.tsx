@@ -11,7 +11,7 @@ import {
   VariantName,
   VariantPicker,
 } from "@/components/palette-variants";
-import { GlobalHeader } from "@/components/global-header";
+import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { SiteFooter } from "@/components/site-footer";
 import { StructuredData } from "@/components/structured-data";
 import { Button } from "@/components/ui/button";
@@ -129,23 +129,24 @@ export default async function PaletteGuidePage({
   return (
     <>
       <StructuredData data={structuredData} />
-      <GlobalHeader
-        page={guide.name}
-        parent={{ label: "Palettes", href: "/palettes" }}
-      />
-
       <PaletteVariants
         variants={presets.map(({ preset }) => ({
           id: preset.id,
           name: preset.name,
         }))}
       >
-        <article className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 py-10 sm:px-8">
+        <article className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 pt-6 pb-10 sm:px-8">
+          <div className="-mb-10">
+            <PageBreadcrumb
+              parent={{ label: "Palettes", href: "/palettes" }}
+              page={guide.name}
+            />
+          </div>
           {/* 480 px preview + 12 px padding + 1 px border on each side: 1:1. */}
           <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,31.625rem)_1fr] lg:gap-14">
             <div className="flex flex-col gap-3">
               <VariantPicker label="Palette shown" />
-              <figure className="border-line-strong bg-ink-sunken border p-3">
+              <figure className="border-line-strong bg-well rounded-lg border p-3">
                 <VariantCompare
                   before={{
                     src: HERO_ORIGINAL.src,
@@ -160,7 +161,7 @@ export default async function PaletteGuidePage({
                   beforeSizes={`(max-width: 640px) 100vw, ${PALETTE_PREVIEW_SIZE.width}px`}
                   afterClassName="max-sm:image-smooth"
                 />
-                <figcaption className="text-readout text-paper-dim mt-2">
+                <figcaption className="text-readout text-fg-muted mt-2">
                   {previewAlgorithm.shortName} · <VariantName /> ·{" "}
                   {PALETTE_PREVIEW_SIZE.width} × {PALETTE_PREVIEW_SIZE.height}{" "}
                   px
@@ -169,14 +170,14 @@ export default async function PaletteGuidePage({
             </div>
 
             <div className="flex flex-col">
-              <p className="text-paper-dim text-sm">{main.group}</p>
+              <p className="text-fg-muted text-sm">{main.group}</p>
               <h1
                 tabIndex={-1}
-                className="font-display text-glow text-title mt-3 font-normal focus:outline-hidden"
+                className="font-display text-title mt-3 focus:outline-hidden"
               >
                 {heading}
               </h1>
-              <p className="text-paper-dim mt-5 max-w-prose text-lg leading-relaxed">
+              <p className="text-fg-muted mt-5 max-w-prose text-lg leading-relaxed">
                 {guide.intro}
               </p>
 
@@ -212,7 +213,7 @@ export default async function PaletteGuidePage({
                   ? `The ${guide.name} colors`
                   : `The ${main.colors.length} ${guide.name} colors`}
               </h2>
-              <p className="text-paper-dim mt-2 leading-relaxed">
+              <p className="text-fg-muted mt-2 leading-relaxed">
                 {guide.accuracy}
               </p>
             </div>
@@ -240,7 +241,7 @@ export default async function PaletteGuidePage({
                 {section.heading}
               </h2>
               {section.paragraphs.map((paragraph, p) => (
-                <p key={p} className="text-paper-dim leading-relaxed">
+                <p key={p} className="text-fg-muted leading-relaxed">
                   <RichText parts={paragraph} />
                 </p>
               ))}
@@ -253,7 +254,7 @@ export default async function PaletteGuidePage({
             </h2>
             {/* Numbers drawn in the flow, not as outside markers, so they
                 stay inside the page padding with a hanging indent. */}
-            <ol className="text-paper-dim mt-4 flex flex-col gap-3 leading-relaxed">
+            <ol className="text-fg-muted mt-4 flex flex-col gap-3 leading-relaxed">
               {guide.steps.map((step, index) => (
                 <li key={index} className="flex gap-3">
                   <span aria-hidden="true" className="shrink-0 tabular-nums">
@@ -275,7 +276,7 @@ export default async function PaletteGuidePage({
               <h2 id="examples-heading" className="text-heading font-semibold">
                 The {guide.name} palette with different dithering algorithms
               </h2>
-              <p className="text-paper-dim mt-2 leading-relaxed">
+              <p className="text-fg-muted mt-2 leading-relaxed">
                 The same sunset at {HERO_SIZE.width} × {HERO_SIZE.height}{" "}
                 pixels, shown at actual size.
               </p>
@@ -300,7 +301,7 @@ export default async function PaletteGuidePage({
                         unoptimized
                         // 1:1 from sm up; smaller screens scale it down
                         // smoothly (nearest-neighbor would add moiré).
-                        className="border-line-strong bg-ink-sunken pixelated max-sm:image-smooth h-auto max-w-full border"
+                        className="border-line-strong bg-well pixelated max-sm:image-smooth h-auto max-w-full border"
                       />
                       <figcaption className="text-sm">
                         <Link href={`/algorithms/${slug}`} className={textLink}>
@@ -318,7 +319,7 @@ export default async function PaletteGuidePage({
             <h2 id="try-heading" className="text-heading font-semibold">
               Try the {guide.name} palette on your image
             </h2>
-            <p className="text-paper-dim mt-2 leading-relaxed">
+            <p className="text-fg-muted mt-2 leading-relaxed">
               Open the editor with <VariantName /> already selected, drop in a
               photo or an animated GIF, pick a dithering algorithm and export a
               PNG or an animated GIF. Free, no account, no watermark, and your
@@ -338,7 +339,7 @@ export default async function PaletteGuidePage({
             aria-labelledby="related-heading"
             className="border-line flex flex-col gap-4 border-t pt-8"
           >
-            <h2 id="related-heading" className="text-caps text-paper-dim">
+            <h2 id="related-heading" className="text-section text-fg-muted">
               Related palettes
             </h2>
             <ul className="grid gap-4 sm:grid-cols-3">
@@ -389,7 +390,7 @@ function ColorTable({
           </span>
         )}
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <span className="text-paper-dim">Download:</span>
+          <span className="text-fg-muted">Download:</span>
           <a
             href={dataUri(hexFile(preset))}
             download={`${preset.id}.hex`}
@@ -422,7 +423,7 @@ function ColorTable({
                   <th
                     key={col}
                     scope="col"
-                    className={`text-caps text-paper-dim px-3 py-2 font-normal ${col === "RGB" ? "max-sm:hidden" : ""}`}
+                    className={`text-section text-fg-muted px-3 py-2 font-normal ${col === "RGB" ? "max-sm:hidden" : ""}`}
                   >
                     {col}
                   </th>
@@ -443,7 +444,7 @@ function ColorTable({
                     {names[index]}
                   </th>
                   <td className="text-readout px-3 py-2">{color.hex}</td>
-                  <td className="text-readout text-paper-dim px-3 py-2 max-sm:hidden">
+                  <td className="text-readout text-fg-muted px-3 py-2 max-sm:hidden">
                     {color.rgb.join(", ")}
                   </td>
                 </tr>
@@ -459,7 +460,7 @@ function ColorTable({
           {colors.map((color, index) => (
             <li
               key={index}
-              className="border-line flex items-center gap-3 border p-2"
+              className="border-line flex items-center gap-3 rounded-lg border p-2"
             >
               <span
                 aria-hidden="true"
@@ -481,9 +482,9 @@ function RelatedLink({ guide }: { guide: PaletteGuide }) {
     <li>
       <Link
         href={`/palettes/${guide.slug}`}
-        className="group border-line hover:border-line-strong focus-visible:ring-safelight flex h-full flex-col gap-3 border p-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="group border-line hover:border-line-strong focus-visible:ring-focus flex h-full flex-col gap-3 rounded-lg border p-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
-        <span className="group-hover:text-paper-hot text-lg font-semibold transition-colors">
+        <span className="group-hover:text-fg-strong text-lg font-semibold transition-colors">
           {guide.name}
         </span>
         <span aria-hidden="true" className="flex h-3">
@@ -495,7 +496,7 @@ function RelatedLink({ guide }: { guide: PaletteGuide }) {
             />
           ))}
         </span>
-        <span className="text-readout text-paper-dim">
+        <span className="text-readout text-fg-muted">
           {preset.colors.length} colors
         </span>
       </Link>
@@ -512,8 +513,8 @@ function Meta({
 }) {
   return (
     <div>
-      <dt className="text-label text-paper-dim">{label}</dt>
-      <dd className="text-paper mt-1">{children}</dd>
+      <dt className="text-label text-fg-muted">{label}</dt>
+      <dd className="text-fg mt-1">{children}</dd>
     </div>
   );
 }

@@ -66,6 +66,18 @@ export type AlgorithmInfo = {
   previewPalette?: { id: string; name: string };
 };
 
+/**
+ * The algorithm picker's swatches, in one sprite: a gray ramp, dark to light,
+ * dithered with each algorithm (in its `previewPalette` where it has one),
+ * stacked in catalog order, then the ramp without dithering. Each is
+ * `width` × `height` px.
+ */
+export const ALGORITHM_SWATCHES = {
+  src: "/specimens/swatches.png",
+  width: 48,
+  height: 24,
+} as const;
+
 export const ALGORITHMS = [
   {
     slug: "floyd-steinberg",

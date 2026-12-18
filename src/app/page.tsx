@@ -136,7 +136,7 @@ const homeStructuredData = [
 
 export default function HomePage() {
   return (
-    <div className="scanlines relative min-h-svh overflow-x-clip">
+    <div className="relative min-h-svh overflow-x-clip">
       <StructuredData data={homeStructuredData} />
       <ScrollReveal />
 
@@ -152,16 +152,16 @@ export default function HomePage() {
             <div className="flex max-w-xl flex-col gap-7">
               <h1
                 tabIndex={-1}
-                className="font-display text-display font-normal focus:outline-hidden"
+                className="font-display text-display focus:outline-hidden"
               >
-                <span className="text-safelight tracking-caps mb-5 block font-sans text-sm font-semibold uppercase">
+                <span className="text-accent mb-4 block font-sans text-base font-semibold tracking-normal">
                   Online dithering & pixel art converter
                 </span>
-                <span className="text-glow block">Smooth in.</span>
-                <span className="text-glow block">Dither out.</span>
+                <span className="block">Smooth in.</span>
+                <span className="block">Dither out.</span>
               </h1>
 
-              <p className="text-paper-dim max-w-md text-lg leading-relaxed">
+              <p className="text-fg-muted max-w-md text-lg leading-relaxed">
                 Turn photos and animated GIFs into{" "}
                 <span className="whitespace-nowrap">1-bit</span>, halftone or
                 pixel art for album covers, game sprites, posters and laser
@@ -177,19 +177,19 @@ export default function HomePage() {
                     <Link href={SAMPLE_LINK}>Try the sample</Link>
                   </Button>
                 </div>
-                <p className="text-caps text-paper-dim">
+                <p className="text-section text-fg-muted">
                   No account · No watermark · No upload
                 </p>
               </div>
 
               <ol
                 aria-label="How it works"
-                className="text-caps text-paper flex flex-wrap items-center gap-x-3 gap-y-1"
+                className="text-section text-fg flex flex-wrap items-center gap-x-3 gap-y-1"
               >
                 {["Load", "Tune", "Export"].map((step, index) => (
                   <li key={step} className="flex items-center gap-3">
                     {index > 0 && (
-                      <span aria-hidden="true" className="text-paper-dim">
+                      <span aria-hidden="true" className="text-fg-muted">
                         →
                       </span>
                     )}
@@ -213,20 +213,20 @@ export default function HomePage() {
                 cells at every column count, none doubled against the frame. */}
             <dl
               data-reveal
-              className="border-line-strong bg-line grid grid-cols-2 gap-px border sm:grid-cols-3 lg:grid-cols-6"
+              className="border-line-strong bg-line grid grid-cols-2 gap-px overflow-hidden rounded-lg border sm:grid-cols-3 lg:grid-cols-6"
             >
               {SPECS.map((spec) => (
                 <div
                   key={spec.label}
-                  className="bg-ink-raised flex flex-col gap-2 p-4"
+                  className="bg-raised flex flex-col gap-2 p-4"
                 >
-                  <dt className="text-caps text-paper-dim order-2">
+                  <dt className="text-section text-fg-muted order-2">
                     {spec.label}
                   </dt>
                   <dd
                     className={
                       spec.numeric
-                        ? "font-display text-glow order-1 text-2xl"
+                        ? "order-1 font-mono text-2xl tabular-nums"
                         : "order-1 text-sm leading-snug"
                     }
                   >
@@ -309,7 +309,7 @@ export default function HomePage() {
           >
             <figure
               data-reveal
-              className="border-line-strong bg-ink-sunken border p-3"
+              className="border-line-strong bg-well rounded-lg border p-3"
             >
               {/* Holds the coarse-to-native "enhance" canvas while it plays. */}
               <div className="relative">
@@ -323,19 +323,16 @@ export default function HomePage() {
                   className="pixelated w-full"
                 />
               </div>
-              <figcaption className="text-readout text-paper-dim mt-2">
+              <figcaption className="text-readout text-fg-muted mt-2">
                 {PIXEL_ART_PREVIEW.width} × {PIXEL_ART_PREVIEW.height} px, shown
                 enlarged
               </figcaption>
             </figure>
             <div data-reveal className="flex max-w-lg flex-col gap-5">
-              <h2
-                id="pixel-art-heading"
-                className="font-display text-glow text-title font-normal"
-              >
+              <h2 id="pixel-art-heading" className="font-display text-title">
                 Photo to pixel art in one click
               </h2>
-              <p className="text-paper-dim text-lg leading-relaxed">
+              <p className="text-fg-muted text-lg leading-relaxed">
                 The pixel art preset shrinks any image to about 128 × 96 pixels’
                 worth of detail, whatever its shape, snaps it to PICO-8 with a
                 2×2 Bayer pattern and exports crisp at ×4 or ×8. For sprites and
@@ -355,13 +352,10 @@ export default function HomePage() {
               data-reveal
               className="flex max-w-lg flex-col gap-5 lg:order-2"
             >
-              <h2
-                id="gif-heading"
-                className="font-display text-glow text-title font-normal"
-              >
+              <h2 id="gif-heading" className="font-display text-title">
                 Dither animated GIFs
               </h2>
-              <p className="text-paper-dim text-lg leading-relaxed">
+              <p className="text-fg-muted text-lg leading-relaxed">
                 Open a GIF and every frame is dithered with one shared palette,
                 so colors hold still from frame to frame. Up to{" "}
                 {MAX_ANIMATION_FRAMES} frames, exported as a GIF that loops like
@@ -395,10 +389,7 @@ export default function HomePage() {
           </section>
 
           <section data-reveal aria-labelledby="faq-heading" className="pb-20">
-            <h2
-              id="faq-heading"
-              className="font-display text-glow text-title mb-8 font-normal"
-            >
+            <h2 id="faq-heading" className="font-display text-title mb-8">
               Frequently asked questions
             </h2>
             <FaqList faq={HOME_FAQ} />
@@ -407,11 +398,11 @@ export default function HomePage() {
           <section
             data-reveal
             aria-labelledby="cta-heading"
-            className="border-line-strong bg-ink-raised mb-16 flex flex-col items-start gap-6 border px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10"
+            className="border-line-strong bg-raised mb-16 flex flex-col items-start gap-6 rounded-xl border px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10"
           >
             <p id="cta-heading" className="text-heading max-w-md font-semibold">
               Load an image. Pick an algorithm.{" "}
-              <span className="text-paper-dim">Export.</span>
+              <span className="text-fg-muted">Export.</span>
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg">
@@ -447,10 +438,10 @@ function SectionHead({
       className="mb-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-4"
     >
       <div className="flex max-w-4xl flex-col gap-4">
-        <h2 id={id} className="font-display text-glow text-title font-normal">
+        <h2 id={id} className="font-display text-title">
           {title}
         </h2>
-        <p className="text-paper-dim max-w-2xl text-lg leading-relaxed">
+        <p className="text-fg-muted max-w-2xl text-lg leading-relaxed">
           {children}
         </p>
       </div>
@@ -484,14 +475,14 @@ function FamilyCard({ category }: { category: AlgorithmCategory }) {
     <li
       data-reveal
       data-reveal-group="families"
-      className="group border-line-strong bg-ink-raised hover:border-paper relative flex flex-col border transition-colors"
+      className="group border-line-strong bg-raised hover:border-fg relative flex flex-col overflow-hidden rounded-lg border transition-colors"
     >
-      <h3 className="text-caps text-paper border-line truncate border-b px-4 py-3">
+      <h3 className="text-section text-fg border-line truncate border-b px-4 py-3">
         {family.name}
       </h3>
       {/* Neutral well. The card is narrower than the 400 px preview, so it is
           scaled down smoothly (nearest-neighbor would add moiré). */}
-      <div className="bg-ink-sunken border-line border-b">
+      <div className="bg-well border-line border-b">
         <Image
           src={lead.preview}
           alt={previewAlt(lead)}
@@ -506,11 +497,11 @@ function FamilyCard({ category }: { category: AlgorithmCategory }) {
           {/* Stretched over the whole card. */}
           <Link
             href={`/algorithms/${lead.slug}`}
-            className={`text-heading group-hover:text-paper-hot font-semibold after:absolute after:inset-0 ${focusRing}`}
+            className={`text-heading group-hover:text-fg-strong font-semibold after:absolute after:inset-0 ${focusRing}`}
           >
             {lead.shortName}
           </Link>
-          <p className="text-readout text-paper-dim">
+          <p className="text-readout text-fg-muted">
             {[lead.author, lead.year].filter(Boolean).join(" · ")}
           </p>
         </div>
@@ -560,7 +551,7 @@ function Cartridge({
     <li
       data-reveal
       data-reveal-group="palettes"
-      className="group border-line-strong bg-ink-raised hover:border-paper relative flex flex-col border transition-colors"
+      className="group border-line-strong bg-raised hover:border-fg relative flex flex-col overflow-hidden rounded-lg border transition-colors"
     >
       {/* Loads one color at a time as it scrolls in: 360 ms per strip. */}
       <div
@@ -583,14 +574,14 @@ function Cartridge({
             {/* Stretched over the whole cartridge. */}
             <Link
               href={href}
-              className={`group-hover:text-paper-hot after:absolute after:inset-0 ${focusRing}`}
+              className={`group-hover:text-fg-strong after:absolute after:inset-0 ${focusRing}`}
             >
               {name}
             </Link>
           </h3>
-          <span className="text-caps text-paper-dim shrink-0">{count}</span>
+          <span className="text-section text-fg-muted shrink-0">{count}</span>
         </div>
-        <p className="text-readout text-paper-dim truncate">{detail}</p>
+        <p className="text-readout text-fg-muted truncate">{detail}</p>
       </div>
     </li>
   );

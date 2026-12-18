@@ -28,7 +28,7 @@ export function Segmented<T extends string>({
       role="group"
       aria-label={label}
       className={cn(
-        "border-input inline-flex w-full gap-0.5 border p-0.5",
+        "bg-sunken inline-flex w-full gap-0.5 rounded-lg p-0.5",
         disabled && "opacity-45",
         className,
       )}
@@ -41,11 +41,11 @@ export function Segmented<T extends string>({
           disabled={disabled || option.disabled}
           onClick={() => option.value !== value && onChange(option.value)}
           className={cn(
-            "focus-visible:outline-safelight inline-flex h-8 flex-1 items-center justify-center px-3 text-sm font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed max-sm:px-2",
+            "focus-visible:outline-focus text-ui inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-3 font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-0 disabled:cursor-not-allowed max-sm:px-2",
             option.disabled && !disabled && "opacity-45",
             option.value === value
-              ? "bg-paper text-ink"
-              : "text-paper-dim hover:text-paper-hot",
+              ? "bg-raised text-fg-strong shadow-xs"
+              : "text-fg-muted hover:text-fg-strong",
           )}
         >
           {option.label}

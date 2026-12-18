@@ -9,7 +9,7 @@ import {
 import { CompareSlider } from "@/components/compare-slider";
 import { FaqList, RichText } from "@/components/faq-list";
 import { textLink } from "@/components/ui/link-styles";
-import { GlobalHeader } from "@/components/global-header";
+import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { SiteFooter } from "@/components/site-footer";
 import { StructuredData } from "@/components/structured-data";
 import { Button } from "@/components/ui/button";
@@ -120,15 +120,16 @@ export default async function AlgorithmPage({
   return (
     <>
       <StructuredData data={structuredData} />
-      <GlobalHeader
-        page={algorithm.shortName}
-        parent={{ label: "Algorithms", href: "/algorithms" }}
-      />
-
-      <article className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 py-10 sm:px-8">
+      <article className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 pt-6 pb-10 sm:px-8">
+        <div className="-mb-10">
+          <PageBreadcrumb
+            parent={{ label: "Algorithms", href: "/algorithms" }}
+            page={algorithm.shortName}
+          />
+        </div>
         {/* 400 px specimen + 12 px padding + 1 px border on each side: shown 1:1. */}
         <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,26.625rem)_1fr] lg:gap-14">
-          <div className="border-line-strong bg-ink-sunken border p-3">
+          <div className="border-line-strong bg-well rounded-lg border p-3">
             <CompareSlider
               after={{
                 src: algorithm.preview,
@@ -145,24 +146,24 @@ export default async function AlgorithmPage({
           </div>
 
           <div className="flex flex-col">
-            <p className="text-paper-dim flex items-center gap-3 text-sm">
-              <span className="text-readout text-paper-dim">
+            <p className="text-fg-muted flex items-center gap-3 text-sm">
+              <span className="text-readout text-fg-muted">
                 {String(index + 1).padStart(2, "0")}
               </span>
               <Link
                 href={`/algorithms#family-${category.id}`}
-                className="hover:text-paper-hot focus-visible:ring-safelight underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                className="hover:text-fg-strong focus-visible:ring-focus underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
               >
                 {category.name}
               </Link>
             </p>
             <h1
               tabIndex={-1}
-              className="font-display text-glow text-title mt-3 font-normal focus:outline-hidden"
+              className="font-display text-title mt-3 focus:outline-hidden"
             >
               {heading(algorithm)}
             </h1>
-            <p className="text-paper-dim mt-5 max-w-prose text-lg leading-relaxed">
+            <p className="text-fg-muted mt-5 max-w-prose text-lg leading-relaxed">
               {guide.intro}
             </p>
 
@@ -198,7 +199,7 @@ export default async function AlgorithmPage({
               How {algorithm.shortName} dithering works
             </h2>
             {guide.method.map((paragraph) => (
-              <p key={paragraph} className="text-paper-dim leading-relaxed">
+              <p key={paragraph} className="text-fg-muted leading-relaxed">
                 {paragraph}
               </p>
             ))}
@@ -211,7 +212,7 @@ export default async function AlgorithmPage({
           <h2 id="use-heading" className="text-heading font-semibold">
             When to use it (and when not to)
           </h2>
-          <ul className="text-paper-dim mt-4 flex list-disc flex-col gap-3 pl-5 leading-relaxed">
+          <ul className="text-fg-muted mt-4 flex list-disc flex-col gap-3 pl-5 leading-relaxed">
             {(
               [
                 ["Best for", guide.use.bestFor],
@@ -221,7 +222,7 @@ export default async function AlgorithmPage({
               ] as const
             ).map(([label, text]) => (
               <li key={label}>
-                <strong className="text-paper font-semibold">{label}:</strong>{" "}
+                <strong className="text-fg font-semibold">{label}:</strong>{" "}
                 <RichText parts={text} />
               </li>
             ))}
@@ -236,7 +237,7 @@ export default async function AlgorithmPage({
             <h2 id="compare-heading" className="text-heading font-semibold">
               {algorithm.shortName} vs other algorithms
             </h2>
-            <p className="text-paper-dim mt-2 leading-relaxed">
+            <p className="text-fg-muted mt-2 leading-relaxed">
               The same terminal
               {guide.compare.every(
                 ({ slug }) => !previewPalette(getAlgorithm(slug)!),
@@ -253,7 +254,7 @@ export default async function AlgorithmPage({
               return (
                 <li key={slug}>
                   <figure className="flex flex-col gap-2">
-                    <div className="border-line-strong bg-ink-sunken border">
+                    <div className="border-line-strong bg-well overflow-hidden rounded-lg border">
                       <Image
                         src={other.preview}
                         alt={`Center of the terminal specimen dithered with ${other.name} ${previewIn(other)}`}
@@ -265,7 +266,7 @@ export default async function AlgorithmPage({
                     </div>
                     <figcaption className="text-sm">
                       {slug === algorithm.slug ? (
-                        <span className="text-paper font-semibold">
+                        <span className="text-fg font-semibold">
                           {other.shortName}
                         </span>
                       ) : (
@@ -274,7 +275,7 @@ export default async function AlgorithmPage({
                         </Link>
                       )}
                       {previewPalette(other) && (
-                        <span className="text-paper-dim">
+                        <span className="text-fg-muted">
                           {" "}
                           · {previewLook(other)}
                         </span>
@@ -289,14 +290,14 @@ export default async function AlgorithmPage({
           {/* On phones the table scrolls sideways: a fade at the right edge
               hints at the hidden columns, and the end padding lets the last
               one scroll clear of it. */}
-          <div className="after:from-ink/0 after:to-ink relative after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-10 after:bg-linear-to-r sm:after:hidden">
+          <div className="after:from-surface/0 after:to-surface relative after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-10 after:bg-linear-to-r sm:after:hidden">
             <div
               role="region"
               aria-label={`${algorithm.shortName} comparison table`}
               // Scrolls sideways on phones; focusable so keyboards can too.
               // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
               tabIndex={0}
-              className="focus-visible:ring-safelight overflow-x-auto pr-10 focus-visible:ring-2 focus-visible:outline-none sm:pr-0"
+              className="focus-visible:ring-focus overflow-x-auto pr-10 focus-visible:ring-2 focus-visible:outline-none sm:pr-0"
             >
               <table className="border-line w-full min-w-xl border-collapse border text-left text-sm">
                 <caption className="sr-only">
@@ -312,7 +313,7 @@ export default async function AlgorithmPage({
                       <th
                         key={col}
                         scope="col"
-                        className="text-caps text-paper-dim px-4 py-3 font-normal"
+                        className="text-section text-fg-muted px-4 py-3 font-normal"
                       >
                         {col}
                       </th>
@@ -336,13 +337,13 @@ export default async function AlgorithmPage({
                             </Link>
                           )}
                         </th>
-                        <td className="text-paper-dim px-4 py-3">
+                        <td className="text-fg-muted px-4 py-3">
                           {methodSummary(slug)}
                         </td>
-                        <td className="text-paper-dim px-4 py-3">
+                        <td className="text-fg-muted px-4 py-3">
                           {animationLook(slug)}
                         </td>
-                        <td className="text-paper-dim px-4 py-3">{look}</td>
+                        <td className="text-fg-muted px-4 py-3">{look}</td>
                       </tr>
                     );
                   })}
@@ -356,7 +357,7 @@ export default async function AlgorithmPage({
           <h2 id="try-heading" className="text-heading font-semibold">
             Try {algorithm.shortName} on your image
           </h2>
-          <p className="text-paper-dim mt-2 leading-relaxed">
+          <p className="text-fg-muted mt-2 leading-relaxed">
             Open the editor with {algorithm.shortName} already selected, drop in
             a photo or an animated GIF, {tryTip(algorithm.slug)},{" "}
             {paletteTip(algorithm.slug)} and export the result. Free, no
@@ -477,8 +478,8 @@ function Meta({
 }) {
   return (
     <div>
-      <dt className="text-label text-paper-dim">{label}</dt>
-      <dd className="text-paper mt-1">{children}</dd>
+      <dt className="text-label text-fg-muted">{label}</dt>
+      <dd className="text-fg mt-1">{children}</dd>
     </div>
   );
 }
@@ -497,10 +498,10 @@ function PagerLink({
   return (
     <Link
       href={href}
-      className={`group border-line hover:border-line-strong focus-visible:ring-safelight flex flex-col gap-1 border p-4 transition-colors focus-visible:ring-2 focus-visible:outline-none ${alignEnd ? "sm:items-end sm:text-right" : ""}`}
+      className={`group border-line hover:border-line-strong focus-visible:ring-focus flex flex-col gap-1 border p-4 transition-colors focus-visible:ring-2 focus-visible:outline-none ${alignEnd ? "sm:items-end sm:text-right" : ""}`}
     >
-      <span className="text-label text-paper-dim">{direction}</span>
-      <span className="group-hover:text-paper-hot text-lg font-semibold transition-colors">
+      <span className="text-label text-fg-muted">{direction}</span>
+      <span className="group-hover:text-fg-strong text-lg font-semibold transition-colors">
         {name}
       </span>
     </Link>

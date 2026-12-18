@@ -1,11 +1,15 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { GlobalHeader } from "@/components/global-header";
 import { Canvas, CANVAS_ID } from "@/components/editor/canvas";
-import { CanvasToolbar } from "@/components/editor/canvas-toolbar";
+import { BusyChip, CanvasToolbar } from "@/components/editor/canvas-toolbar";
 import { ControlPanel } from "@/components/editor/control-panel";
-import { REPLACE_INPUT_ID } from "@/components/editor/control-panel-actions";
+import { EditorBar } from "@/components/editor/editor-bar";
+import {
+  REPLACE_INPUT_ID,
+  UPLOAD_INPUT_ID,
+} from "@/components/editor/image-menu";
+import { SiteHeader } from "@/components/site-header";
 import { SettingsFromUrl } from "@/components/editor/settings-from-url";
 import { ImageDropzone } from "@/components/editor/image-dropzone";
 import {
@@ -145,7 +149,7 @@ export default function EditorPage() {
     },
     open: () =>
       document
-        .getElementById(ready ? REPLACE_INPUT_ID : "image-upload")
+        .getElementById(ready ? REPLACE_INPUT_ID : UPLOAD_INPUT_ID)
         ?.click(),
     peek: (on) => {
       setPeeking(on && ready);
@@ -207,27 +211,33 @@ export default function EditorPage() {
       <Suspense fallback={null}>
         <SettingsFromUrl />
       </Suspense>
-      <GlobalHeader page="Editor" />
-      <h1 tabIndex={-1} className="sr-only">
-        PixelSynth editor
-      </h1>
-      <p aria-live="polite" aria-atomic="true" className="sr-only">
-        <span key={live.key}>{live.text}</span>
-      </p>
+      <SiteHeader current="editor" nav="lg">
+        <EditorBar onStatusChange={announce} />
+      </SiteHeader>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="lg:h-below-header flex flex-col gap-2 px-2 pb-2 focus:outline-hidden sm:gap-4 sm:px-4 sm:pb-4 lg:flex-row"
+      >
+        <h1 tabIndex={-1} className="sr-only">
+          PixelSynth editor
+        </h1>
+        <p aria-live="polite" aria-atomic="true" className="sr-only">
+          <span key={live.key}>{live.text}</span>
+        </p>
 
-      <div className="lg:h-below-header flex flex-col lg:flex-row">
         <section
           aria-label="Image editor workspace"
           // Pinned on phones only once there is an image to keep in view.
           className={cn(
-            "bg-ink flex min-w-0 flex-1 flex-col",
+            "bg-well flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl",
             status === "empty" ? "relative" : "sticky-workspace",
           )}
         >
           {error && (
             <div
               role="alert"
-              className="border-danger/40 bg-danger/10 text-paper m-4 mb-0 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border px-4 py-3 text-sm"
+              className="sheet text-fg border-danger m-2 mb-0 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-lg border-l-4 px-4 py-3 text-sm sm:m-3 sm:mb-0"
             >
               <p className="min-w-0 flex-1 basis-60">{error}</p>
               <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -252,7 +262,7 @@ export default function EditorPage() {
                 <button
                   type="button"
                   onClick={() => setError(null)}
-                  className={cn(alertAction, "text-paper-dim")}
+                  className={cn(alertAction, "text-fg-muted")}
                 >
                   Dismiss
                 </button>
@@ -260,7 +270,7 @@ export default function EditorPage() {
             </div>
           )}
           <div
-            className="bg-ink-sunken relative min-h-0 flex-1"
+            className="relative min-h-0 flex-1"
             // Over a loaded image, a drop replaces it and keeps the settings
             // (the empty editor's dropzone takes drops itself).
             {...(ready ? drop.handlers : {})}
@@ -271,13 +281,14 @@ export default function EditorPage() {
               <Canvas onStatusChange={announce} />
             )}
             {renderProgress && <RenderProgress {...renderProgress} />}
+            {ready && <BusyChip />}
             {ready && drop.isDragging && (
               <div
                 aria-hidden="true"
-                className="bg-ink/80 pointer-events-none absolute inset-0 grid place-items-center p-6"
+                className="bg-board/80 pointer-events-none absolute inset-0 grid place-items-center p-6"
               >
-                <span className="reticle text-safelight absolute inset-4" />
-                <p className="text-paper text-center text-sm">
+                <span className="border-accent absolute inset-3 rounded-lg border-2 border-dashed" />
+                <p className="text-fg-strong text-center text-sm font-medium">
                   Drop to replace the image. The settings stay.
                 </p>
               </div>
@@ -288,22 +299,22 @@ export default function EditorPage() {
 
         <ControlPanel
           onStatusChange={announce}
-          className="border-line lg:w-80 lg:shrink-0 lg:border-l"
+          className="lg:w-85 lg:shrink-0"
         />
-      </div>
+      </main>
     </>
   );
 }
 
 const alertAction =
-  "text-label text-paper hover:text-paper-hot focus-visible:ring-safelight underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-hidden";
+  "text-label text-accent-fg hover:text-fg-strong focus-visible:outline-focus rounded-sm underline underline-offset-4 outline-none focus-visible:outline-2";
 
 /** Slim bar over the canvas while every frame of an animation renders. */
 function RenderProgress({ done, total }: { done: number; total: number }) {
   const label = `Rendering frame ${Math.min(total, done + 1)} of ${total}`;
   return (
-    <div className="bg-ink/85 pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1.5 px-4 pt-2 pb-2.5">
-      <span className="text-label text-paper-dim">{label}</span>
+    <div className="bg-board/85 pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1.5 px-4 pt-2 pb-2.5">
+      <span className="text-label text-fg">{label}</span>
       <div
         role="progressbar"
         aria-label="Rendering animation"
@@ -311,10 +322,10 @@ function RenderProgress({ done, total }: { done: number; total: number }) {
         aria-valuemax={total}
         aria-valuenow={done}
         aria-valuetext={label}
-        className="bg-paper/15 h-0.5 overflow-hidden"
+        className="bg-fg/15 h-0.5 overflow-hidden"
       >
         <div
-          className="bg-safelight h-full origin-left"
+          className="bg-accent h-full origin-left"
           style={{ transform: `scaleX(${done / total})` }}
         />
       </div>

@@ -1,6 +1,6 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
-import { Azeret_Mono, Sixtyfour } from "next/font/google";
+import { Geist_Mono, Mona_Sans } from "next/font/google";
 import { PageTransition } from "@/components/page-transition";
 import { RouteFocusManager } from "@/components/route-focus-manager";
 import { BRAND_COLORS } from "@/lib/brand";
@@ -9,18 +9,18 @@ import { Analytics } from "@vercel/analytics/next";
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import { analyticsEnabled } from "@/lib/analytics";
 
-// Display face for titles and large numbers; the SCAN axis draws the
-// scanline inside the letter. The only preloaded font.
-const sixtyfour = Sixtyfour({
-  variable: "--font-sixtyfour",
+// Everything but numbers: prose, controls and titles (a little expanded,
+// through the width axis). The only preloaded font.
+const monaSans = Mona_Sans({
+  variable: "--font-mona-sans",
   subsets: ["latin"],
-  axes: ["SCAN"],
+  axes: ["wdth"],
 });
 
-// Body, UI and readouts. Not preloaded: the fallback's size-adjust keeps the
+// Numbers and readouts. Not preloaded: the fallback's size-adjust keeps the
 // swap from shifting layout.
-const azeretMono = Azeret_Mono({
-  variable: "--font-azeret-mono",
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
   subsets: ["latin"],
   preload: false,
 });
@@ -67,8 +67,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Dark-only UI: the browser chrome matches the screen-black page.
-  themeColor: BRAND_COLORS.ink,
+  // The browser chrome matches the board, the dark page every view sits on.
+  themeColor: BRAND_COLORS.board,
   colorScheme: "dark",
 };
 
@@ -78,14 +78,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`dark ${sixtyfour.variable} ${azeretMono.variable}`}
-    >
+    <html lang="en" className={`${monaSans.variable} ${geistMono.variable}`}>
       <body className="font-sans antialiased">
         <a
           href="#main-content"
-          className="bg-ink-raised text-paper ring-safelight fixed top-3 left-3 z-50 -translate-y-20 border px-4 py-2 text-sm font-medium transition-transform focus:translate-y-0 focus:ring-2 focus:outline-hidden"
+          className="sheet shadow-panel text-ui outline-focus fixed top-3 left-3 z-50 -translate-y-20 rounded-lg px-4 py-2 font-medium transition-transform focus:translate-y-0 focus:outline-2"
         >
           Skip to content
         </a>

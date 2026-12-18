@@ -72,16 +72,17 @@ test.describe("accessibility", () => {
     await expectNoAccessibilityViolations(page);
   });
 
-  test("keyboard focus draws the safelight outline", async ({ page }) => {
+  test("keyboard focus draws the accent outline", async ({ page }) => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    // Skip link, logo, then the first header link.
+    // Skip link, logo, then the first header link, on the top bar's sheet:
+    // the sheet's accent, the primary blue.
     for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
     const style = await page.evaluate(() => {
       const css = getComputedStyle(document.activeElement!);
       return { style: css.outlineStyle, color: css.outlineColor };
     });
-    expect(style).toEqual({ style: "solid", color: "rgb(255, 210, 63)" });
+    expect(style).toEqual({ style: "solid", color: "rgb(47, 91, 255)" });
   });
 
   test("skip link moves focus to main content", async ({ page }) => {
@@ -221,7 +222,7 @@ test.describe("accessibility", () => {
     await page.goto("/editor?algorithm=random-dither");
     await uploadTinyImage(page);
     await expect(page.getByRole("button", { name: "Reroll" })).toBeVisible();
-    await page.getByLabel("Linear light").check();
+    await page.getByRole("checkbox", { name: "Linear light" }).check();
     await expectNoAccessibilityViolations(page);
   });
 

@@ -21,6 +21,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SliderField } from "./slider-field";
+import { InfoTip } from "./info-tip";
+
+const COLOR_COUNT_HINT =
+  "Each dot takes the color of its brightness band; neighboring bands blend where they meet.";
 
 const TONE_SLOTS: { slot: ToneSlot; label: string; minColors: 1 | 2 | 3 }[] = [
   { slot: "highlights", label: "Highlights", minColors: 1 },
@@ -69,9 +73,15 @@ export function ToneControls() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="tone-color-count" className="text-label text-paper-dim">
-          Dot colors
-        </Label>
+        <div className="flex items-center gap-1.5">
+          <Label
+            htmlFor="tone-color-count"
+            className="text-label text-fg-muted"
+          >
+            Dot colors
+          </Label>
+          <InfoTip label="Dot colors">{COLOR_COUNT_HINT}</InfoTip>
+        </div>
         <Select
           value={String(settings.colorCount)}
           onValueChange={(value) =>
@@ -98,9 +108,8 @@ export function ToneControls() {
             <SelectItem value="3">3 colors</SelectItem>
           </SelectContent>
         </Select>
-        <p id="tone-color-count-hint" className="text-paper-dim text-hint">
-          Each dot takes the color of its brightness band; neighboring bands
-          blend where they meet.
+        <p id="tone-color-count-hint" className="sr-only">
+          {COLOR_COUNT_HINT}
         </p>
       </div>
 
@@ -183,7 +192,7 @@ function BackgroundField({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
-        <Label htmlFor="tone-background" className="text-label text-paper-dim">
+        <Label htmlFor="tone-background" className="text-label text-fg-muted">
           Background
         </Label>
         <ColorInput
@@ -206,7 +215,7 @@ function BackgroundField({
           <Label htmlFor="tone-transparent">Transparent</Label>
         </div>
       </div>
-      <p id="tone-background-hint" className="text-paper-dim text-hint">
+      <p id="tone-background-hint" className="text-fg-muted text-hint">
         {ink
           ? "Dots darker than the background mark the shadows, like ink."
           : "Dots lighter than the background mark the light areas."}

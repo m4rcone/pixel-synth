@@ -8,6 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { iconButton } from "./history-buttons";
 
 const TIPS = [
   {
@@ -31,8 +32,8 @@ const TIPS = [
     body: "Separates the image into cyan, magenta, yellow and black, dithers each ink on its own and overprints them on white paper, like a four-color press. With Halftone, the screens take the classic angles and form rosettes. Black ink sets how much of the shared gray prints in black instead of all three colors.",
   },
   {
-    title: "Pixel art preset",
-    body: "Shrinks the image to about 128 × 96 pixels’ worth of detail, whatever its shape, and applies PICO-8 with a 2×2 Bayer pattern. Save it at ×4 or ×8 to share.",
+    title: "Presets",
+    body: "Presets apply a finished look, starting from the defaults; the processing scale stays. Pixel art also shrinks the image to about 128 × 96 pixels’ worth of detail, whatever its shape: save it at ×4 or ×8 to share. Save your own look to reuse it on any image; it stays in this browser.",
   },
   {
     title: "1-bit dot colors",
@@ -60,7 +61,7 @@ const TIPS = [
   },
   {
     title: "Replace the image",
-    body: "Drop or paste another image over the canvas, or use Replace: the settings stay, so one look can go on many images.",
+    body: "Drop or paste another image over the canvas, or use Replace image in the image menu (…): the settings stay, so one look can go on many images.",
   },
   {
     title: "Canvas",
@@ -69,17 +70,13 @@ const TIPS = [
 ];
 
 const linkClass =
-  "text-paper hover:text-paper-hot hover:decoration-paper-hot focus-visible:ring-safelight decoration-line-strong  font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none";
+  "text-fg hover:text-fg-strong hover:decoration-fg-strong focus-visible:ring-focus decoration-line-strong  font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none";
 
 export function HelpPopover() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label="Editor help"
-          className="text-paper-dim hover:text-paper-hot hover:bg-accent focus-visible:ring-safelight grid size-9 place-items-center transition-colors focus-visible:ring-2 focus-visible:outline-none"
-        >
+        <button type="button" aria-label="Editor help" className={iconButton}>
           <CircleHelp className="size-4.5" aria-hidden="true" />
         </button>
       </PopoverTrigger>
@@ -92,7 +89,7 @@ export function HelpPopover() {
           {TIPS.map((tip) => (
             <div key={tip.title}>
               <dt className="font-medium">{tip.title}</dt>
-              <dd className="text-paper-dim mt-0.5 leading-relaxed">
+              <dd className="text-fg-muted mt-0.5 leading-relaxed">
                 {tip.body}
               </dd>
             </div>
@@ -120,7 +117,7 @@ function FeedbackLinks() {
 
   return (
     <div className="border-line mt-4 flex flex-col gap-2 border-t pt-3">
-      <p className="text-paper-dim leading-relaxed">
+      <p className="text-fg-muted leading-relaxed">
         Found a bug or have an idea? Tell us on GitHub. Bug reports include your
         settings and browser, never your image.
       </p>

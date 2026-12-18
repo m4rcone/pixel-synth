@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { GlobalHeader } from "@/components/global-header";
 import { SiteFooter } from "@/components/site-footer";
 import { cn } from "@/lib/utils";
 import { StructuredData } from "@/components/structured-data";
@@ -88,21 +87,17 @@ export default function PalettesPage() {
   return (
     <>
       <StructuredData data={structuredData} />
-      <GlobalHeader page="Palettes" />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-14 px-4 py-10 sm:px-8">
         <header className="border-line flex flex-col gap-6 border-b pb-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <h1
               tabIndex={-1}
-              className="font-display text-glow text-title font-normal focus:outline-hidden"
+              className="font-display text-title focus:outline-hidden"
             >
               Color palettes
             </h1>
-            <Button asChild variant="outline">
-              <Link href="/editor">Open editor</Link>
-            </Button>
           </div>
-          <p className="text-paper-dim max-w-2xl text-lg leading-relaxed">
+          <p className="text-fg-muted max-w-2xl text-lg leading-relaxed">
             Dither straight to a fixed set of colors. Every preview below is the
             same sample image, rendered by the editor’s own engine with
             Floyd–Steinberg: a synthwave sunset with a long sky gradient, a
@@ -114,7 +109,7 @@ export default function PalettesPage() {
                 <li key={group}>
                   <a
                     href={`#group-${slug(group)}`}
-                    className="border-line-strong text-paper-dim hover:text-paper-hot hover:border-paper focus-visible:ring-safelight inline-flex h-9 items-center border px-3.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    className="border-line-strong text-fg-muted hover:text-fg-strong hover:border-fg focus-visible:ring-focus inline-flex h-9 items-center rounded-full border px-3.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
                   >
                     {group === "Dynamic" ? "Your own colors" : group}
                   </a>
@@ -128,7 +123,7 @@ export default function PalettesPage() {
           aria-labelledby="pixel-art-heading"
           className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
         >
-          <figure className="border-line-strong bg-ink-sunken border p-3">
+          <figure className="border-line-strong bg-well rounded-lg border p-3">
             <Image
               src={PIXEL_ART_PREVIEW.src}
               alt={`The sample image at ${PIXEL_ART_PREVIEW.width} by ${PIXEL_ART_PREVIEW.height} pixels, PICO-8 palette, 2×2 Bayer pattern`}
@@ -138,7 +133,7 @@ export default function PalettesPage() {
               priority
               className="pixelated w-full"
             />
-            <figcaption className="text-readout text-paper-dim mt-2">
+            <figcaption className="text-readout text-fg-muted mt-2">
               {PIXEL_ART_PREVIEW.width} × {PIXEL_ART_PREVIEW.height} px, shown
               enlarged
             </figcaption>
@@ -147,11 +142,9 @@ export default function PalettesPage() {
             <h2 id="pixel-art-heading" className="text-heading font-semibold">
               Pixel art in one click
             </h2>
-            <p className="text-paper-dim leading-relaxed">
+            <p className="text-fg-muted leading-relaxed">
               The editor’s{" "}
-              <strong className="text-paper font-medium">
-                Pixel art preset
-              </strong>{" "}
+              <strong className="text-fg font-medium">Pixel art preset</strong>{" "}
               shrinks any image to about 128 × 96 pixels’ worth of detail,
               whatever its shape, and applies PICO-8 with a 2×2 Bayer pattern.
               Save it at ×4 or ×8 and every pixel stays a crisp block.
@@ -176,7 +169,7 @@ export default function PalettesPage() {
               >
                 {group}
               </h2>
-              <p className="text-paper-dim leading-relaxed">
+              <p className="text-fg-muted leading-relaxed">
                 {GROUP_NOTES[group]}
               </p>
             </div>
@@ -219,7 +212,7 @@ export default function PalettesPage() {
             >
               Your own colors
             </h2>
-            <p className="text-paper-dim leading-relaxed">
+            <p className="text-fg-muted leading-relaxed">
               Two palettes that aren’t fixed: one is taken from the image you
               load, the other is yours to build.
             </p>
@@ -238,7 +231,7 @@ export default function PalettesPage() {
               <article
                 id="palette-custom"
                 aria-labelledby="palette-custom-title"
-                className="border-line bg-ink-raised flex h-full scroll-mt-20 flex-col gap-3 border p-5"
+                className="border-line bg-raised flex h-full scroll-mt-20 flex-col gap-3 rounded-lg border p-5"
               >
                 <h3
                   id="palette-custom-title"
@@ -246,7 +239,7 @@ export default function PalettesPage() {
                 >
                   Custom
                 </h3>
-                <p className="text-paper-dim text-sm leading-relaxed">
+                <p className="text-fg-muted text-sm leading-relaxed">
                   Build a palette of {MIN_PALETTE_COLORS} to{" "}
                   {MAX_PALETTE_COLORS} colors with the color picker, start from
                   any palette above with “Edit colors”, or import one from
@@ -256,7 +249,7 @@ export default function PalettesPage() {
                 </p>
                 <Link
                   href="/editor?palette=custom"
-                  className="text-paper hover:text-paper-hot hover:decoration-paper-hot focus-visible:ring-safelight decoration-line-strong mt-auto self-start text-sm font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  className="text-fg hover:text-fg-strong hover:decoration-fg-strong focus-visible:ring-focus decoration-line-strong mt-auto self-start text-sm font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 >
                   Build one in the editor
                 </Link>
@@ -298,8 +291,8 @@ function PaletteCard({
       // (as on algorithm cards); the editor link sits above it (z-10) and
       // stays independently clickable.
       className={cn(
-        "border-line-strong bg-ink-raised target:border-safelight flex h-full scroll-mt-20 flex-col overflow-hidden border",
-        guide && "group hover:border-paper relative transition-colors",
+        "border-line-strong bg-raised target:border-accent flex h-full scroll-mt-20 flex-col overflow-hidden border",
+        guide && "group hover:border-fg relative transition-colors",
         wide && "sm:flex-row",
       )}
     >
@@ -310,7 +303,7 @@ function PaletteCard({
         height={PALETTE_PREVIEW_SIZE.height}
         unoptimized
         className={cn(
-          "border-line bg-ink-sunken sm:pixelated w-full border-b",
+          "border-line bg-well sm:pixelated w-full border-b",
           wide &&
             "sm:w-1/2 sm:shrink-0 sm:self-start sm:border-r sm:border-b-0",
         )}
@@ -321,7 +314,7 @@ function PaletteCard({
             {guide ? (
               <Link
                 href={`/palettes/${guide.slug}`}
-                className="group-hover:text-paper-hot focus-visible:after:ring-safelight transition-colors after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset"
+                className="group-hover:text-fg-strong focus-visible:after:ring-focus transition-colors after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset"
               >
                 {name}
               </Link>
@@ -329,11 +322,11 @@ function PaletteCard({
               name
             )}
           </h3>
-          <span className="text-readout text-paper-dim shrink-0">
+          <span className="text-readout text-fg-muted shrink-0">
             {colors.length} colors
           </span>
         </div>
-        <p className="text-paper-dim flex-1 text-sm leading-relaxed">
+        <p className="text-fg-muted flex-1 text-sm leading-relaxed">
           {description}
         </p>
         <ul className="flex flex-wrap gap-1" aria-label={`${name} colors`}>
@@ -349,12 +342,10 @@ function PaletteCard({
           ))}
         </ul>
         <div className="border-line flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-          <span className="text-label text-paper-dim">
-            {MATCH_LABEL[match]}
-          </span>
+          <span className="text-label text-fg-muted">{MATCH_LABEL[match]}</span>
           <Link
             href={`/editor?palette=${id}`}
-            className="text-paper hover:text-paper-hot hover:decoration-paper-hot focus-visible:ring-safelight decoration-line-strong relative z-10 text-sm font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="text-fg hover:text-fg-strong hover:decoration-fg-strong focus-visible:ring-focus decoration-line-strong relative z-10 text-sm font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
             Use in the editor
             <span className="sr-only">: {name}</span>

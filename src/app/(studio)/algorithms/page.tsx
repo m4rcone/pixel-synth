@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { StructuredData } from "@/components/structured-data";
 import { AlgorithmCard } from "@/components/algorithm-card";
-import { GlobalHeader } from "@/components/global-header";
 import { SiteFooter } from "@/components/site-footer";
-import { Button } from "@/components/ui/button";
 import { ALGORITHMS, algorithmsByCategory } from "@/lib/algorithms";
 import {
   absoluteUrl,
@@ -58,21 +55,17 @@ export default function AlgorithmsPage() {
   return (
     <>
       <StructuredData data={structuredData} />
-      <GlobalHeader page="Algorithms" />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-14 px-4 py-10 sm:px-8">
         <header className="border-line flex flex-col gap-6 border-b pb-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <h1
               tabIndex={-1}
-              className="font-display text-glow text-title font-normal focus:outline-hidden"
+              className="font-display text-title focus:outline-hidden"
             >
               Dithering algorithms
             </h1>
-            <Button asChild variant="outline">
-              <Link href="/editor">Open editor</Link>
-            </Button>
           </div>
-          <p className="text-paper-dim max-w-2xl text-lg leading-relaxed">
+          <p className="text-fg-muted max-w-2xl text-lg leading-relaxed">
             {ALGORITHMS.length} techniques, each shown on the same specimen: a
             CRT terminal on a checkered table. Compare error diffusion, ordered,
             noise-based and halftone screen dithering before applying them in
@@ -84,7 +77,7 @@ export default function AlgorithmsPage() {
                 <li key={family.id}>
                   <a
                     href={`#family-${family.id}`}
-                    className="border-line-strong text-paper-dim hover:text-paper-hot hover:border-paper focus-visible:ring-safelight inline-flex h-9 items-center gap-2 border px-3.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    className="border-line-strong text-fg-muted hover:text-fg-strong hover:border-fg focus-visible:ring-focus inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
                   >
                     {family.name}
                     <span className="text-readout">
@@ -111,7 +104,7 @@ export default function AlgorithmsPage() {
               >
                 {family.name}
               </h2>
-              <p className="text-paper-dim leading-relaxed">
+              <p className="text-fg-muted leading-relaxed">
                 {family.description}
               </p>
             </div>

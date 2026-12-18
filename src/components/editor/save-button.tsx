@@ -224,15 +224,14 @@ export function SaveButton() {
       }}
     >
       <PopoverTrigger asChild>
-        {/* The toolbar's primary action. An icon on phones, where the
-            toolbar is tight; from sm up a label, padded like a default
-            size button with an icon (room for the cut corner included). */}
+        {/* The top bar's primary action. An icon on phones, where the
+            bar is tight; from sm up a label too. */}
         <Button
           id={SAVE_TRIGGER_ID}
           disabled={!result}
           size="icon"
           aria-keyshortcuts="Meta+S Control+S"
-          className="sm:w-auto sm:pr-5 sm:pl-3"
+          className="ml-1 sm:w-auto sm:px-3.5"
         >
           <Download aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Save</span>
@@ -266,7 +265,7 @@ export function SaveButton() {
                 );
               }}
             />
-            {gifHint && <p className="text-paper-dim text-hint">{gifHint}</p>}
+            {gifHint && <p className="text-fg-muted text-hint">{gifHint}</p>}
           </div>
         )}
         <div
@@ -287,10 +286,10 @@ export function SaveButton() {
               }}
               className={cn(
                 "disabled:cursor-not-allowed disabled:opacity-45",
-                "focus-visible:ring-safelight flex items-baseline justify-between gap-2 border px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                "focus-visible:ring-focus flex items-baseline justify-between gap-2 border px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none",
                 k === factor
-                  ? "border-paper bg-paper text-ink"
-                  : "border-input text-paper-dim hover:text-paper-hot",
+                  ? "border-accent bg-accent-tint text-accent-fg"
+                  : "border-input text-fg-muted hover:text-fg-strong",
               )}
             >
               ×{k}
@@ -300,7 +299,7 @@ export function SaveButton() {
             </button>
           ))}
         </div>
-        <p className="text-paper-dim text-hint">
+        <p className="text-fg-muted text-hint">
           {saveGif &&
             `${frameCount} frames at ${width * factor} × ${height * factor} px. `}
           Enlarged without smoothing, so every pixel stays a crisp block. ×1 is
@@ -345,13 +344,13 @@ export function SaveButton() {
                     : "Save PNG"}
             </Button>
           </div>
-          <p className="text-paper-dim text-hint">
+          <p className="text-fg-muted text-hint">
             Free to use.{" "}
             <a
               href={siteConfig.links.support}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-paper hover:text-paper-hot focus-visible:ring-safelight underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              className="text-fg hover:text-fg-strong focus-visible:ring-focus underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >
               Support it on Ko-fi
               <span className="sr-only"> (opens in a new tab)</span>

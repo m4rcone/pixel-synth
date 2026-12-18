@@ -1,8 +1,9 @@
 // Regenerates every derived image with the real pipeline, so the site always
 // shows what the editor produces:
 //   public/specimens/      the algorithm specimen (a CRT terminal on a table,
-//                          scripts/specimen-scene.mjs) and every algorithm's
-//                          preview of it
+//                          scripts/specimen-scene.mjs), every algorithm's
+//                          preview of it and the picker's swatches (a gray
+//                          ramp per algorithm, in one sprite)
 //   public/samples/        sample image (a synthwave sunset, scripts/sample-scene.mjs)
 //                          and its animated version (GIF)
 //   public/palettes/       palette previews of the sample, pixel art preset
@@ -78,14 +79,15 @@ function encodeIco(pngs) {
 const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 /**
- * The mark on the screen color, square: `cell` px per Bayer cell, `margin`
- * px around the 4×4 grid. Whole pixels at every size, so it stays crisp.
+ * The mark in sheet white on the board, square: `cell` px per Bayer cell,
+ * `margin` px around the 4×4 grid. Whole pixels at every size, so it stays
+ * crisp.
  */
 function renderMark(cells, colors, cell, margin) {
   const size = cell * 4 + margin * 2;
   const data = new Uint8ClampedArray(size * size * 4);
-  const ink = hexRgb(colors.ink);
-  const paper = hexRgb(colors.paper);
+  const board = hexRgb(colors.board);
+  const sheet = hexRgb(colors.sheet);
   const lit = new Set(cells.map(([x, y]) => `${x},${y}`));
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -97,7 +99,7 @@ function renderMark(cells, colors, cell, margin) {
         gx < 4 &&
         gy < 4 &&
         lit.has(`${gx},${gy}`);
-      data.set([...(on ? paper : ink), 255], (y * size + x) * 4);
+      data.set([...(on ? sheet : board), 255], (y * size + x) * 4);
     }
   }
   return { data, width: size, height: size };
@@ -122,7 +124,7 @@ try {
     encodePng(renderMark(MARK_CELLS, BRAND_COLORS, cell, margin));
   writeFileSync(
     join(root, "src/app/icon.svg"),
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="${BRAND_COLORS.ink}"/><g fill="${BRAND_COLORS.paper}">${MARK_CELLS.map(([x, y]) => `<rect x="${4 + x * 6}" y="${4 + y * 6}" width="6" height="6"/>`).join("")}</g></svg>\n`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="${BRAND_COLORS.board}"/><g fill="${BRAND_COLORS.sheet}">${MARK_CELLS.map(([x, y]) => `<rect x="${4 + x * 6}" y="${4 + y * 6}" width="6" height="6"/>`).join("")}</g></svg>\n`,
   );
   writeFileSync(
     join(root, "src/app/favicon.ico"),
@@ -141,7 +143,7 @@ try {
   );
   if (process.argv.includes("--icons")) process.exit(0);
 
-  const { ALGORITHMS, PREVIEW_SOURCE, PREVIEW_SIZE } =
+  const { ALGORITHMS, ALGORITHM_SWATCHES, PREVIEW_SOURCE, PREVIEW_SIZE } =
     await server.ssrLoadModule("/src/lib/algorithms.ts");
   const { renderPixels } = await server.ssrLoadModule(
     "/src/lib/editor/pipeline.ts",
@@ -161,7 +163,34 @@ try {
   );
   console.log(`specimen → ${PREVIEW_SOURCE}`);
 
-  for (const algorithm of ALGORITHMS) {
+  // The picker's swatches: a gray ramp, dark to light, dithered with each
+  // algorithm (and its preview palette), stacked in catalog order, then the
+  // ramp without dithering.
+  const { width: swatchWidth, height: swatchHeight } = ALGORITHM_SWATCHES;
+  const ramp = {
+    width: swatchWidth,
+    height: swatchHeight,
+    data: new Uint8ClampedArray(swatchWidth * swatchHeight * 4),
+  };
+  for (let y = 0; y < swatchHeight; y++) {
+    for (let x = 0; x < swatchWidth; x++) {
+      const value = Math.round((255 * (x + 0.5)) / swatchWidth);
+      ramp.data.set([value, value, value, 255], (y * swatchWidth + x) * 4);
+    }
+  }
+  const swatches = {
+    width: swatchWidth,
+    height: swatchHeight * (ALGORITHMS.length + 1),
+    data: new Uint8ClampedArray(
+      swatchWidth * swatchHeight * (ALGORITHMS.length + 1) * 4,
+    ),
+  };
+  const addSwatch = (index, settings) => {
+    const { pixels } = renderPixels(ramp, settings, { dither: true });
+    swatches.data.set(pixels.data, index * swatchWidth * swatchHeight * 4);
+  };
+
+  for (const [index, algorithm] of ALGORITHMS.entries()) {
     const settings = { ...DEFAULT_SETTINGS, algorithm: algorithm.slug };
     if (algorithm.previewPalette) {
       settings.color = {
@@ -177,7 +206,14 @@ try {
     const file = join(root, "public", algorithm.preview.slice(1));
     writeFileSync(file, encodePng(result));
     console.log(`${algorithm.slug.padEnd(32)} → ${algorithm.preview}`);
+    addSwatch(index, settings);
   }
+  addSwatch(ALGORITHMS.length, { ...DEFAULT_SETTINGS, algorithm: "none" });
+  writeFileSync(
+    join(root, "public", ALGORITHM_SWATCHES.src.slice(1)),
+    encodePng(swatches),
+  );
+  console.log(`swatches → ${ALGORITHM_SWATCHES.src}`);
 
   // Sample image and palette previews.
   const {

@@ -47,7 +47,7 @@ export function AnimatedGifDemo({
 
   return (
     <figure className="flex flex-col gap-3">
-      <div className="bg-ink-sunken border-line-strong border p-3">
+      <div className="bg-well border-line-strong rounded-lg border p-3">
         {choice === null ? (
           <>
             {image(src, "motion-reduce:hidden")}
@@ -58,7 +58,7 @@ export function AnimatedGifDemo({
         )}
       </div>
       <figcaption className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-readout text-paper-dim">{caption}</span>
+        <span className="text-readout text-fg-muted">{caption}</span>
         <Button
           variant="outline"
           size="icon-sm"

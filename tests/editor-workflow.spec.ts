@@ -390,7 +390,8 @@ test("shortcuts and pastes wait while the Discard dialog is open", async ({
   await openSample(page);
   await diffusion(page).focus();
   await page.keyboard.press("ArrowLeft");
-  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await page.getByRole("button", { name: "Image menu" }).click();
+  await page.getByRole("button", { name: "Discard image…" }).click();
   const dialog = page.getByRole("alertdialog", { name: "Discard image?" });
   await expect(dialog).toBeVisible();
   await page.keyboard.press("ControlOrMeta+z");

@@ -6,8 +6,9 @@ import { pixelArtSettings } from "@/lib/editor/pixel-art";
 import { track } from "@/lib/track";
 
 /**
- * Applies the pixel art preset to the loaded image and renders it. Shared by
- * the editor button and the `?preset=pixel-art` link so both behave the same.
+ * Applies the pixel art preset to the loaded image and renders it, for the
+ * `?preset=pixel-art` link: over the current settings, so it combines with
+ * the link's others. (The Presets menu starts from the defaults instead.)
  */
 export function usePixelArtPreset() {
   const { source } = useEditorState();

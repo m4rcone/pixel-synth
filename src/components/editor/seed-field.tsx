@@ -17,13 +17,13 @@ export function SeedField({ id }: { id: string }) {
 
   return (
     <div className="flex h-8 items-center justify-between gap-2">
-      <span id={`${id}-label`} className="text-label text-paper-dim">
+      <span id={`${id}-label`} className="text-label text-fg-muted">
         Seed
       </span>
       <div className="flex items-center gap-2">
         <output
           aria-labelledby={`${id}-label`}
-          className="text-readout text-paper-dim"
+          className="text-readout text-fg-muted"
         >
           {settings.seed}
         </output>

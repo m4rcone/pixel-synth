@@ -14,13 +14,13 @@ export function FaqList({ faq }: { faq: FaqEntry[] }) {
           >
             <span
               aria-hidden="true"
-              className="text-paper-dim transition-transform group-open:rotate-90 motion-reduce:transition-none"
+              className="text-fg-muted transition-transform group-open:rotate-90 motion-reduce:transition-none"
             >
               &gt;
             </span>
             {entry.question}
           </summary>
-          <p className="text-paper-dim border-line-strong mb-5 ml-1.5 border-l pl-5 leading-relaxed">
+          <p className="text-fg-muted border-line-strong mb-5 ml-1.5 border-l pl-5 leading-relaxed">
             <RichText parts={entry.answer} />
           </p>
         </details>

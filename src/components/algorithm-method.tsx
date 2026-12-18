@@ -35,7 +35,7 @@ export function AlgorithmMethod({ algorithm }: { algorithm: AlgorithmId }) {
     return <ScreenDiagram lines={method.lines} />;
   }
   return (
-    <p className="text-paper-dim max-w-prose leading-relaxed">
+    <p className="text-fg-muted max-w-prose leading-relaxed">
       Every pixel is compared with its own random threshold between 0 and 255.
       PixelSynth seeds the generator, so the grain stays put while you adjust
       other settings; Reroll in the editor draws a new grain.
@@ -63,7 +63,7 @@ function VariableDiagram() {
               <th
                 key={col}
                 scope="col"
-                className="text-caps text-paper-dim px-3 py-2 text-left font-normal"
+                className="text-section text-fg-muted px-3 py-2 text-left font-normal"
               >
                 {col}
               </th>
@@ -77,12 +77,12 @@ function VariableDiagram() {
               <tr key={level} className="border-line border-b">
                 <th
                   scope="row"
-                  className="text-readout text-paper px-3 py-2 text-left font-normal"
+                  className="text-readout text-fg px-3 py-2 text-left font-normal"
                 >
                   {level}
                 </th>
                 {[right, downLeft, down].map((part, k) => (
-                  <td key={k} className="text-readout text-paper px-3 py-2">
+                  <td key={k} className="text-readout text-fg px-3 py-2">
                     {percent(part, sum)}
                   </td>
                 ))}
@@ -91,7 +91,7 @@ function VariableDiagram() {
           })}
         </tbody>
       </table>
-      <ul className="text-paper-dim flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
+      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
         <li>
           The error of the current pixel goes to 3 neighbors: the next pixel in
           the row, the one below and behind, and the one below. All of it is
@@ -127,7 +127,7 @@ function CurveDiagram() {
         shown={CURVE_SIDE}
         caption={`Visiting order of a Hilbert curve over ${CURVE_SIDE}×${CURVE_SIDE} pixels`}
       />
-      <ul className="text-paper-dim flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
+      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
         <li>
           Pixels are visited along a Hilbert curve, numbered here over an{" "}
           {CURVE_SIDE}×{CURVE_SIDE} square: each step goes to a neighbor, and
@@ -157,7 +157,7 @@ function DotsDiagram() {
         shown={DOT_CLASSES.size}
         caption="Knuth’s class matrix: the order pixels are settled in"
       />
-      <ul className="text-paper-dim flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
+      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
         <li>
           The {DOT_CLASSES.size}×{DOT_CLASSES.size} class matrix is tiled across
           the image, and pixels are settled class by class, 0 first, in every
@@ -216,7 +216,7 @@ function KernelDiagram({
                 cell.current ? (
                   <td
                     key={cell.dx}
-                    className="border-line bg-safelight text-ink size-14 border text-center text-sm font-semibold"
+                    className="border-line bg-primary text-on-primary size-14 border text-center text-sm font-semibold"
                   >
                     <span aria-hidden="true">✱</span>
                     <span className="sr-only">Current pixel</span>
@@ -227,14 +227,12 @@ function KernelDiagram({
                     className="border-line text-readout size-14 border text-center"
                   >
                     {cell.weight ? (
-                      <span className="text-paper">
+                      <span className="text-fg">
                         {cell.weight}
-                        <span className="text-paper-dim">
-                          /{kernel.divisor}
-                        </span>
+                        <span className="text-fg-muted">/{kernel.divisor}</span>
                       </span>
                     ) : (
-                      <span className="text-paper-dim/50" aria-hidden="true">
+                      <span className="text-fg-muted/50" aria-hidden="true">
                         {cell.done ? "·" : ""}
                       </span>
                     )}
@@ -245,7 +243,7 @@ function KernelDiagram({
           ))}
         </tbody>
       </table>
-      <ul className="text-paper-dim flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
+      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
         <li>
           The error of the current pixel is spread over {kernel.taps.length}{" "}
           neighbors that haven’t been processed yet.
@@ -286,7 +284,7 @@ function MatrixDiagram({
             : ""
         }`}
       />
-      <ul className="text-paper-dim flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
+      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
         <li>
           A {matrix.size}×{matrix.size} matrix of {levels} ranks is tiled across
           the image; a pixel turns white when its brightness exceeds the
@@ -347,7 +345,7 @@ function ScreenDiagram({ lines }: { lines: boolean }) {
           lines ? "line" : "dot"
         } cell at 0°`}
       />
-      <ul className="text-paper-dim flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
+      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
         {lines ? (
           <li>
             The image is crossed by parallel lines {size} pixels apart; each
@@ -405,8 +403,9 @@ function MatrixTable({
                 <td
                   key={x}
                   className="text-readout size-10 text-center"
-                  // Heat stays in the dark range so paper text keeps ≥ 5:1.
-                  // --paper as plain rgb(), so axe can measure the contrast.
+                  // Heat stays in the dark range so the text keeps ≥ 5:1.
+                  // A light tint as plain rgb(), so axe can measure the
+                  // contrast.
                   style={{
                     background: `rgb(207 230 255 / ${(0.04 + t * 0.32).toFixed(3)})`,
                   }}
@@ -582,12 +581,12 @@ export function pseudocode(algorithm: AlgorithmId): string {
 export function AlgorithmPseudocode({ algorithm }: { algorithm: AlgorithmId }) {
   return (
     <figure className="flex max-w-full flex-col gap-2">
-      <figcaption className="text-caps text-paper-dim">Pseudocode</figcaption>
+      <figcaption className="text-section text-fg-muted">Pseudocode</figcaption>
       <pre
         // Long lines scroll on phones; focusable so keyboards can too.
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
-        className="border-line bg-ink-sunken text-paper focus-visible:ring-safelight overflow-x-auto border p-4 text-xs leading-relaxed focus-visible:ring-2 focus-visible:outline-none sm:text-sm"
+        className="border-line bg-well text-fg focus-visible:ring-focus overflow-x-auto rounded-lg border p-4 text-xs leading-relaxed focus-visible:ring-2 focus-visible:outline-none sm:text-sm"
       >
         <code>{pseudocode(algorithm)}</code>
       </pre>

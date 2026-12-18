@@ -39,15 +39,6 @@ test("renders a dithered image and offers a download", async ({ page }) => {
   );
 });
 
-test("the studio sidebar links to Ko-fi", async ({ page }) => {
-  await page.goto("/editor");
-  await expect(
-    page
-      .getByRole("navigation", { name: "Studio" })
-      .getByRole("link", { name: /Support on Ko-fi/ }),
-  ).toHaveAttribute("href", "https://ko-fi.com/m4rcone");
-});
-
 test("a render worker that fails to load falls back to the main thread", async ({
   page,
 }) => {
@@ -264,7 +255,8 @@ test("pixel art preset targets ~12k pixels with PICO-8 and Bayer 2×2", async ({
   await page.waitForLoadState("networkidle");
   // 250×250 sphere → 111×111 (≈ 128×96 worth of pixels).
   await page.getByLabel(/drop an image/i).setInputFiles(SPHERE);
-  await page.getByRole("button", { name: "Pixel art preset" }).click();
+  await page.getByRole("button", { name: "Presets" }).click();
+  await page.getByRole("button", { name: /^Pixel art/ }).click();
 
   await expect(
     page.getByRole("button", { name: "Reset", exact: true }),
@@ -689,7 +681,7 @@ test("threshold, scan order, seed and linear light change the image", async ({
     .click();
   await expect.poll(() => canvasPrint(page)).toBe(original);
 
-  const linear = page.getByLabel("Linear light");
+  const linear = page.getByRole("checkbox", { name: "Linear light" });
   await linear.check();
   await expect
     .poll(() => canvasPrint(page), { message: "linear light darkens it" })
@@ -1090,6 +1082,8 @@ test("on a phone the canvas stays in view while the controls scroll", async ({
   );
 
   expect(await position()).toBe("sticky");
+  // One section at a time on a phone: the filters are under Adjust.
+  await page.getByRole("tab", { name: "Adjust" }).click();
   await page.getByText("More filters").click();
   await page.getByRole("slider", { name: "Blur" }).scrollIntoViewIfNeeded();
   await expect(
@@ -1208,7 +1202,8 @@ test("discarding the image frees the worker's copy of it", async ({ page }) => {
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
-  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await page.getByRole("button", { name: "Image menu" }).click();
+  await page.getByRole("button", { name: "Discard image…" }).click();
   await page
     .getByRole("alertdialog", { name: "Discard image?" })
     .getByRole("button", { name: "Discard", exact: true })
@@ -1412,29 +1407,66 @@ test("your own image counts as unsaved work", async ({ page }) => {
   expect(await asksBeforeLeaving(page)).toBe(true);
 });
 
-test("the studio sidebar folds to icons in the editor only", async ({
-  page,
-}) => {
-  const sidebar = page.locator('[data-slot="sidebar"]');
-  const studio = page.getByRole("navigation", { name: "Studio" });
+test("one top bar on every page marks where you are", async ({ page }) => {
+  const primary = page.getByRole("navigation", { name: "Primary" });
 
   await page.goto("/editor");
-  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
-  await studio.getByRole("link", { name: "Algorithms" }).click();
+  await expect(primary.getByRole("link", { name: "Editor" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await primary.getByRole("link", { name: "Algorithms" }).click();
   await expect(page).toHaveURL(/\/algorithms$/);
-  await expect(sidebar).toHaveAttribute("data-state", "expanded");
-  await studio.getByRole("link", { name: "Editor" }).click();
-  await expect(page).toHaveURL(/\/editor$/);
-  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
-
-  // Closed by hand, it stays closed after the editor.
-  await studio.getByRole("link", { name: "Palettes" }).click();
-  await expect(sidebar).toHaveAttribute("data-state", "expanded");
-  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
-  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
-  await studio.getByRole("link", { name: "Editor" }).click();
-  await expect(page).toHaveURL(/\/editor$/);
-  await studio.getByRole("link", { name: "Palettes" }).click();
+  await expect(
+    primary.getByRole("link", { name: "Algorithms" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    primary.getByRole("link", { name: "Editor" }),
+  ).not.toHaveAttribute("aria-current");
+  await primary.getByRole("link", { name: "Palettes" }).click();
   await expect(page).toHaveURL(/\/palettes$/);
-  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+  await expect(primary.getByRole("link", { name: "Palettes" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByRole("link", { name: "PixelSynth home" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("presets apply a look in one step that undo takes back", async ({
+  page,
+}) => {
+  await page.goto("/editor?sample=1");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  await page.getByRole("button", { name: "Presets" }).click();
+  await page.getByRole("button", { name: /^Game Boy/ }).click();
+  await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
+    "Bayer 4×4",
+  );
+  await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
+    "Game Boy",
+  );
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
+    "Floyd–Steinberg",
+  );
+
+  // A look of your own, saved in this browser, comes back after a reload.
+  await page.getByRole("button", { name: "Presets" }).click();
+  await page.getByLabel("Preset name").fill("Mine");
+  await page.getByRole("button", { name: "Save preset" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Mine saved." }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  await page.getByRole("button", { name: "Presets" }).click();
+  const mine = page.getByRole("button", { name: "Mine", exact: true });
+  await expect(mine).toBeVisible();
+  await page.getByRole("button", { name: "Delete Mine" }).click();
+  await expect(mine).toHaveCount(0);
 });

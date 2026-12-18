@@ -6,6 +6,7 @@ import { useEditorState } from "@/contexts/editor-context";
 import { settingsUrl } from "@/lib/editor/share";
 import { track } from "@/lib/track";
 import { Button } from "@/components/ui/button";
+import { iconButton } from "./history-buttons";
 import {
   Popover,
   PopoverContent,
@@ -23,7 +24,7 @@ export function ShareSettings() {
           type="button"
           aria-label="Share settings"
           disabled={status === "empty"}
-          className="text-paper-dim hover:text-paper-hot hover:bg-accent focus-visible:ring-safelight grid size-9 place-items-center transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45"
+          className={iconButton}
         >
           <Link2 className="size-4.5" aria-hidden="true" />
         </button>
@@ -65,7 +66,7 @@ function ShareLink() {
     <>
       <div className="flex flex-col gap-1">
         <p className="font-medium">Share these settings</p>
-        <p className="text-paper-dim leading-relaxed">
+        <p className="text-fg-muted leading-relaxed">
           The link reopens the editor with the same look for any image. It never
           includes your image.
         </p>
@@ -78,12 +79,12 @@ function ShareLink() {
         readOnly
         value={url}
         onFocus={(event) => event.currentTarget.select()}
-        className="border-input bg-ink-sunken text-readout text-paper focus-visible:ring-safelight h-9 w-full border px-2 focus-visible:ring-2 focus-visible:outline-none"
+        className="border-input bg-sheet-raised text-readout text-fg focus-visible:outline-focus h-9 w-full rounded-md border px-2 outline-none focus-visible:outline-2"
       />
       <Button id="share-settings-copy" onClick={copy} className="w-full">
         {copied === "yes" ? "Link copied" : "Copy link"}
       </Button>
-      <p aria-live="polite" className="text-label text-paper-dim min-h-4">
+      <p aria-live="polite" className="text-label text-fg-muted min-h-4">
         {copied === "yes"
           ? "Link copied to the clipboard."
           : copied === "failed"

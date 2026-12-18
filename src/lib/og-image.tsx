@@ -7,30 +7,25 @@ import { BRAND_COLORS as C, MARK_CELLS } from "@/lib/brand";
 export const OG_SIZE = { width: 1200, height: 630 };
 
 const PADDING = 64;
-/** Image bounds; the ruler gutter and readout sit outside them. */
+/** Image bounds, inside the selection outline. */
 const IMAGE_BOX = 460;
-const IMAGE_MAX_HEIGHT = 380;
-const RULER = 14;
-const GAP = 48;
+const IMAGE_MAX_HEIGHT = 360;
+const GAP = 56;
 /** Width of the text column. */
-const COLUMN = OG_SIZE.width - PADDING * 2 - GAP - IMAGE_BOX - RULER;
-
-// Chrome-only scanlines, as in the `scanlines` utility.
-const SCANLINES =
-  "repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(207,230,255,0.045) 2px, rgba(207,230,255,0.045) 3px)";
+const COLUMN = OG_SIZE.width - PADDING * 2 - GAP - IMAGE_BOX;
 
 /** Static instances of the site's fonts (next/og can't read variable ones). */
 const fonts = Promise.all(
   [
-    ["Sixtyfour", "Sixtyfour.ttf", 400],
-    ["Azeret Mono", "AzeretMono-Regular.ttf", 400],
-    ["Azeret Mono", "AzeretMono-SemiBold.ttf", 600],
+    ["Mona Sans", "MonaSans-Medium.ttf", 500],
+    ["Mona Sans", "MonaSans-Bold.ttf", 700],
+    ["Geist Mono", "GeistMono-Regular.ttf", 400],
   ].map(async ([name, file, weight]) => ({
     name: name as string,
     data: await readFile(
       join(process.cwd(), "src/assets/fonts", file as string),
     ),
-    weight: weight as 400 | 600,
+    weight: weight as 400 | 500 | 700,
     style: "normal" as const,
   })),
 );
@@ -41,30 +36,20 @@ async function publicDataUrl(path: string) {
 }
 
 /**
- * Sixtyfour is monospaced at 1 em per character: size the title so its
- * widest unbreakable run fits the column — each line when the title comes
- * in explicit lines, otherwise each word, since it wraps at spaces.
+ * Size the title so its widest unbreakable run fits the column: each line
+ * when the title comes in explicit lines, otherwise each word, since it
+ * wraps at spaces. Mona Sans Bold averages about 0.56 em per character.
  */
 function titleSize(lines: string[]) {
   const runs = lines.length > 1 ? lines : lines[0].split(" ");
   const widest = Math.max(...runs.map((run) => run.length));
-  return Math.max(26, Math.min(56, Math.floor(COLUMN / widest)));
-}
-
-/** Ticks every `step` px along one side, like the hero's rulers. */
-function ruler(direction: "x" | "y", length: number, step: number) {
-  const angle = direction === "x" ? "90deg" : "180deg";
-  return {
-    [direction === "x" ? "width" : "height"]: length,
-    [direction === "x" ? "height" : "width"]: 7,
-    backgroundImage: `repeating-linear-gradient(${angle}, ${C.paperDim} 0px, ${C.paperDim} 1px, transparent 1px, transparent ${step}px)`,
-  };
+  return Math.max(36, Math.min(68, Math.floor(COLUMN / (widest * 0.56))));
 }
 
 /**
- * Shared 1200×630 social card in the console identity: status bar, eyebrow,
- * Sixtyfour title and subtitle on the left; a dithered image in rulers on
- * the neutral well on the right, with a readout under it.
+ * Shared 1200×630 social card in the Contact Sheet identity: the top bar as
+ * a sheet over the board; eyebrow, title and subtitle on the left; on the
+ * right a dithered image, outlined as the selected frame, with its caption.
  */
 export async function renderOgImage({
   eyebrow,
@@ -82,7 +67,7 @@ export async function renderOgImage({
   image: string;
   /** Intrinsic size of `image` (default: an algorithm specimen). */
   imageSize?: { width: number; height: number };
-  /** Readout under the image, e.g. "Atkinson · 1-bit". */
+  /** Caption under the image, e.g. "Atkinson · 1-bit". */
   caption: string;
 }) {
   const [src, fontData] = await Promise.all([publicDataUrl(image), fonts]);
@@ -104,31 +89,32 @@ export async function renderOgImage({
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        background: C.ink,
-        backgroundImage: SCANLINES,
-        color: C.paper,
-        fontFamily: "Azeret Mono",
-        padding: `${PADDING - 16}px ${PADDING}px ${PADDING}px`,
+        background: C.board,
+        color: C.fg,
+        fontFamily: "Mona Sans",
+        padding: `28px ${PADDING - 24}px ${PADDING - 8}px`,
       }}
     >
-      {/* Status bar, as in the site header. */}
+      {/* The top bar: a sheet laid over the board, as on the site. */}
       <div
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          paddingBottom: 18,
-          borderBottom: `1.5px solid ${C.lineStrong}`,
+          height: 72,
+          padding: "0 28px",
+          borderRadius: 16,
+          background: C.sheet,
+          color: C.ink,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <div
             style={{
-              width: 36,
-              height: 36,
-              position: "relative",
               display: "flex",
-              border: `1.5px solid ${C.lineStrong}`,
+              width: 28,
+              height: 28,
+              position: "relative",
             }}
           >
             {MARK_CELLS.map(([x, y]) => (
@@ -136,31 +122,21 @@ export async function renderOgImage({
                 key={`${x}-${y}`}
                 style={{
                   position: "absolute",
-                  left: 5 + x * 6,
-                  top: 5 + y * 6,
-                  width: 6,
-                  height: 6,
-                  background: C.paper,
+                  left: x * 7,
+                  top: y * 7,
+                  width: 7,
+                  height: 7,
+                  background: C.ink,
                 }}
               />
             ))}
           </div>
-          <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: 4 }}>
-            PIXELSYNTH
+          <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: -0.5 }}>
+            PixelSynth
           </div>
         </div>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            fontSize: 18,
-            letterSpacing: 3,
-            color: C.paperDim,
-          }}
-        >
-          <div style={{ width: 12, height: 12, background: C.safelight }} />
-          LOCAL · 0 UPLOADS
+        <div style={{ fontSize: 20, fontWeight: 500, color: C.inkMuted }}>
+          Runs in your browser · nothing uploaded
         </div>
       </div>
 
@@ -170,7 +146,7 @@ export async function renderOgImage({
           display: "flex",
           alignItems: "center",
           gap: GAP,
-          paddingTop: 24,
+          padding: "16px 24px 0",
         }}
       >
         <div
@@ -178,71 +154,70 @@ export async function renderOgImage({
             width: COLUMN,
             display: "flex",
             flexDirection: "column",
-            gap: 22,
+            gap: 20,
           }}
         >
-          <div
-            style={{
-              fontSize: 20,
-              fontWeight: 600,
-              letterSpacing: 3,
-              textTransform: "uppercase",
-              color: C.safelight,
-            }}
-          >
+          <div style={{ fontSize: 24, fontWeight: 700, color: C.accent }}>
             {eyebrow}
           </div>
           <div
             style={{
               display: "flex",
               flexDirection: "column",
-              fontFamily: "Sixtyfour",
               fontSize: titlePx,
-              lineHeight: 1.15,
-              textShadow: "0 0 0.3em rgba(207,230,255,0.45)",
+              fontWeight: 700,
+              lineHeight: 1.04,
+              letterSpacing: -titlePx * 0.025,
+              color: C.fgStrong,
             }}
           >
             {lines.map((line) => (
               <div key={line}>{line}</div>
             ))}
           </div>
-          <div style={{ fontSize: 22, lineHeight: 1.5, color: C.paperDim }}>
+          <div
+            style={{
+              fontSize: 24,
+              fontWeight: 500,
+              lineHeight: 1.45,
+              color: C.fgMuted,
+            }}
+          >
             {subtitle}
           </div>
         </div>
 
-        {/* The image in rulers on the neutral well, never under effects. */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", paddingLeft: RULER }}>
-            <div style={ruler("x", drawn.width, drawn.width / 16)} />
-          </div>
-          <div style={{ display: "flex", gap: RULER - 7 }}>
-            <div style={ruler("y", drawn.height, drawn.height / 12)} />
+        {/* The image on the neutral well, outlined as the selected frame. */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div
+            style={{
+              display: "flex",
+              padding: 6,
+              borderRadius: 6,
+              border: `3px solid ${C.accent}`,
+            }}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
             <img
               src={src}
               width={drawn.width}
               height={drawn.height}
-              style={{
-                background: C.inkSunken,
-                outline: `1.5px solid ${C.lineStrong}`,
-                imageRendering: "pixelated",
-              }}
+              style={{ background: C.well, imageRendering: "pixelated" }}
             />
           </div>
           <div
             style={{
               display: "flex",
-              justifyContent: "space-between",
-              width: drawn.width + RULER,
-              paddingLeft: RULER,
-              fontSize: 16,
-              letterSpacing: 2,
-              textTransform: "uppercase",
-              color: C.paperDim,
+              alignItems: "baseline",
+              gap: 14,
+              paddingLeft: 9,
+              fontSize: 20,
             }}
           >
-            <div>{caption}</div>
+            <div style={{ fontWeight: 700, color: C.accent }}>A</div>
+            <div style={{ fontFamily: "Geist Mono", color: C.fgMuted }}>
+              {caption}
+            </div>
           </div>
         </div>
       </div>

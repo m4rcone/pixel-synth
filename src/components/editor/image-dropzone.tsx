@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChangeEvent } from "react";
-import { LoaderCircle, Lock } from "lucide-react";
+import { ImagePlus, LoaderCircle, Lock } from "lucide-react";
 import { useEditorState } from "@/contexts/editor-context";
 import {
   MAX_IMAGE_SIZE,
@@ -34,37 +34,34 @@ export function ImageDropzone() {
   const openingOwn = opening && !sampleBusy;
 
   return (
-    // The whole well takes drops, framed like a viewfinder.
+    // The whole well takes drops, inside a dashed frame.
     <div
       {...handlers}
       className={cn(
         "relative flex min-h-105 items-center justify-center px-6 pt-12 pb-24 transition-colors md:min-h-125 lg:h-full",
-        isDragging && "bg-ink-raised/60",
+        isDragging && "bg-raised/60",
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "reticle pointer-events-none absolute inset-4 transition-colors",
-          isDragging ? "text-safelight" : "text-line-strong",
+          "pointer-events-none absolute inset-3 rounded-lg border-2 border-dashed transition-colors sm:inset-4",
+          isDragging ? "border-accent" : "border-line-strong",
         )}
       />
 
       <div className="relative flex w-full max-w-xl flex-col items-center gap-5 text-center">
-        <span
+        <ImagePlus
           aria-hidden="true"
           className={cn(
-            "crosshair size-11 transition-colors",
-            isDragging ? "text-safelight" : "text-paper-dim",
+            "size-10 stroke-[1.5] transition-colors",
+            isDragging ? "text-accent" : "text-fg-muted",
           )}
         />
-        <p
-          id="dropzone-title"
-          className="font-display text-title text-glow font-normal text-balance"
-        >
+        <p id="dropzone-title" className="font-display text-title text-balance">
           Drop an image
         </p>
-        <p className="text-paper-dim -mt-2 text-sm">
+        <p className="text-fg-muted -mt-2 text-sm">
           or paste from the clipboard
         </p>
 
@@ -73,7 +70,7 @@ export function ImageDropzone() {
         <label
           className={cn(
             buttonVariants({ size: "lg" }),
-            "has-focus-visible:outline-safelight cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-solid",
+            "has-focus-visible:outline-focus cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-solid",
           )}
         >
           {openingOwn && (
@@ -97,7 +94,7 @@ export function ImageDropzone() {
           />
         </label>
 
-        <p className="text-paper-dim flex items-center justify-center gap-x-2 gap-y-1 text-sm max-sm:flex-col">
+        <p className="text-fg-muted flex items-center justify-center gap-x-2 gap-y-1 text-sm max-sm:flex-col">
           <button
             type="button"
             onClick={() => !sampleBusy && loadSample("still")}
@@ -140,13 +137,13 @@ export function ImageDropzone() {
           have no room for it), formats and privacy along the bottom. */}
       <p
         id="image-upload-limit"
-        className="text-caps text-paper-dim absolute top-9 left-10 max-sm:hidden"
+        className="text-section text-fg-muted absolute top-9 left-10 max-sm:hidden"
       >
         Max {MAX_IMAGE_SIZE} px
         <span className="sr-only">: larger images are scaled down</span>
       </p>
 
-      <div className="text-caps text-paper-dim absolute inset-x-10 bottom-9 flex flex-wrap justify-center gap-x-6 gap-y-1 text-center sm:justify-between">
+      <div className="text-section text-fg-muted absolute inset-x-10 bottom-9 flex flex-wrap justify-center gap-x-6 gap-y-1 text-center sm:justify-between">
         <span id="image-upload-description">{SUPPORTED_FORMATS_SHORT}</span>
         <span id="image-upload-privacy" className="flex items-center gap-1.5">
           <Lock aria-hidden="true" className="size-3" />

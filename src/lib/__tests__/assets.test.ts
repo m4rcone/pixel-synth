@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import extractedColors from "@/data/sample-extracted-palette.json";
 import {
+  ALGORITHM_SWATCHES,
   ALGORITHMS,
   PREVIEW_SIZE,
   PREVIEW_SOURCE,
@@ -100,6 +101,13 @@ describe("generated assets", () => {
       });
     },
   );
+
+  it("has a swatch for every algorithm and for no dithering", () => {
+    expect(pngSize(ALGORITHM_SWATCHES.src)).toEqual({
+      width: ALGORITHM_SWATCHES.width,
+      height: ALGORITHM_SWATCHES.height * (ALGORITHMS.length + 1),
+    });
+  });
 
   it.each(
     HERO_ALGORITHMS.flatMap((algorithm) =>

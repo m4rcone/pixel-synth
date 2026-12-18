@@ -1,156 +1,186 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* The app is dark-only; <html class="dark"> keeps shadcn's dark: variants on. */
-@custom-variant dark (&:is(.dark *));
-
 /* ----------------------------------------------------------------------------
-   Enhance — PixelSynth's identity.
-   An 80s image-analysis console: a near-black blue screen, blue-white scan
-   text, and a single yellow reticle accent reserved for focus, the cursor and
-   what is active. Images always sit on a neutral well, never on the tint.
-   Token names (ink, paper, safelight) predate this identity and will be
-   renamed in a later change.
+   Contact Sheet — PixelSynth's identity.
+   Two materials. The board is a neutral dark surface: every page, and the
+   editor's work area, where images are judged against a gray that tints
+   nothing. The sheet is light paper: the chrome laid over the board (the top
+   bar, the inspector, menus, dialogs, toasts). One blue marks selection, focus
+   and the primary action; nothing else in the chrome has color, so the image
+   is the only color on screen.
+   Semantic tokens (surface, fg, line, accent, focus, danger) follow the
+   material they sit on: the `sheet` and `board` utilities switch them.
 ---------------------------------------------------------------------------- */
 
 :root {
   color-scheme: dark;
 
-  --ink: #05080d; /* screen — page */
-  --ink-raised: #0b121b; /* panels, cards, popovers */
-  --ink-sunken: #0b0b0b; /* image wells: neutral, no blue tint */
-  --paper: #cfe6ff; /* scan — text (15.7:1 on ink) */
-  --paper-dim: #7b9cbc; /* secondary text, rulers (7.0:1 on ink) */
-  --paper-hot: #ffffff; /* hover */
-  --safelight: #ffd23f; /* reticle: the one accent (13.9:1 on ink) */
-  --danger: #ff8a7a; /* error text (8.8:1 on ink) */
-  --line: rgb(207 230 255 / 0.16);
-  --line-strong: rgb(207 230 255 / 0.34);
+  /* Materials. */
+  --board: #1b1b1b;
+  --board-raised: #262626;
+  --board-sunken: #121212;
+  --sheet: #f4f4f1;
+  --sheet-raised: #ffffff;
+  --sheet-sunken: #e6e6e1;
+  /* Image wells: neutral, a step below the board. */
+  --well: #0b0b0b;
 
-  --radius: 0rem;
+  /* The primary action, alike on both materials (white text 5.2:1). */
+  --primary: #2f5bff;
+  --primary-hover: #1c3fd1;
+  --on-primary: #ffffff;
+  /* Destructive confirms, alike on both materials (white text 5.5:1). */
+  --danger-solid: #c4321f;
 
-  /* shadcn semantic aliases */
-  --background: var(--ink);
-  --foreground: var(--paper);
-  --card: var(--ink-raised);
-  --card-foreground: var(--paper);
-  --popover: var(--ink-raised);
-  --popover-foreground: var(--paper);
-  --primary: var(--paper);
-  --primary-foreground: var(--ink);
-  --secondary: #101b29;
-  --secondary-foreground: var(--paper);
-  --muted: #101b29;
-  --muted-foreground: var(--paper-dim);
-  --accent: #132235;
-  --accent-foreground: var(--paper);
-  --destructive: #b8321f; /* paper text 4.7:1 */
-  --border: var(--line);
-  --input: rgb(207 230 255 / 0.55); /* control borders ≥ 3:1 (WCAG 1.4.11) */
-  --ring: var(--safelight);
-  --sidebar: #070c13;
-  --sidebar-foreground: var(--paper);
-  --sidebar-primary: var(--paper);
-  --sidebar-primary-foreground: var(--ink);
-  --sidebar-accent: #132235;
-  --sidebar-accent-foreground: var(--paper);
-  --sidebar-border: var(--line);
-  --sidebar-ring: var(--safelight);
+  /* Height of the top bar with the margin it floats in: 3rem + 0.5rem
+     above and below on phones, 3.25rem + 1rem from sm. */
+  --header-height: 4rem;
+  @media (width >= 40rem) {
+    --header-height: 5.25rem;
+  }
+
+  /* Semantic tokens on the board (the default material). */
+  --surface: var(--board);
+  --raised: var(--board-raised);
+  --sunken: var(--board-sunken);
+  --fg: #e8e8e8; /* 13.4:1 on the board */
+  --fg-muted: #a8a8a8; /* 7.3:1 */
+  --fg-strong: #ffffff;
+  --line: rgb(255 255 255 / 0.12);
+  --line-strong: rgb(255 255 255 / 0.24);
+  --input: rgb(255 255 255 / 0.42); /* control borders ≥ 3:1 (WCAG 1.4.11) */
+  --hover: rgb(255 255 255 / 0.08);
+  --accent: #7c95ff; /* selection, links and focus: 6.3:1 */
+  --accent-tint: rgb(124 149 255 / 0.18);
+  --accent-fg: #b4c2ff; /* text on accent-tint: 7.4:1 */
+  --danger: #ff8a7a; /* 7.6:1 */
+  --danger-tint: rgb(255 138 122 / 0.12);
+}
+
+/* Light paper: chrome laid over the board. */
+@utility sheet {
+  color-scheme: light;
+  background-color: var(--sheet);
+  color: var(--fg);
+  --surface: var(--sheet);
+  --raised: var(--sheet-raised);
+  --sunken: var(--sheet-sunken);
+  --fg: #111111;
+  --fg-muted: #5c5c5c; /* 6.1:1 on the sheet, 6.7:1 on white */
+  --fg-strong: #000000;
+  --line: #dadad4;
+  --line-strong: #c4c4bd;
+  --input: #8c8c86; /* 3:1 */
+  --hover: rgb(0 0 0 / 0.05);
+  --accent: #2f5bff; /* 4.7:1 */
+  --accent-tint: #e3e9ff;
+  --accent-fg: #1c3fd1; /* 6.5:1 on accent-tint */
+  --danger: #c4321f; /* 5.0:1 */
+  --danger-tint: #fbe9e6;
+}
+
+/* Back to the board inside a sheet. */
+@utility board {
+  color-scheme: dark;
+  background-color: var(--board);
+  color: var(--fg);
+  --surface: var(--board);
+  --raised: var(--board-raised);
+  --sunken: var(--board-sunken);
+  --fg: #e8e8e8;
+  --fg-muted: #a8a8a8;
+  --fg-strong: #ffffff;
+  --line: rgb(255 255 255 / 0.12);
+  --line-strong: rgb(255 255 255 / 0.24);
+  --input: rgb(255 255 255 / 0.42);
+  --hover: rgb(255 255 255 / 0.08);
+  --accent: #7c95ff;
+  --accent-tint: rgb(124 149 255 / 0.18);
+  --accent-fg: #b4c2ff;
+  --danger: #ff8a7a;
+  --danger-tint: rgb(255 138 122 / 0.12);
 }
 
 @theme inline {
-  --font-sans: var(--font-azeret-mono);
-  --font-mono: var(--font-azeret-mono);
-  /* Sixtyfour's SCAN axis draws the scanline inside the letter. */
-  --font-display: var(--font-sixtyfour);
-  --font-display--font-variation-settings: "SCAN" 25, "BLED" 0;
+  --font-sans: var(--font-mona-sans);
+  --font-mono: var(--font-geist-mono);
+  /* Titles: Mona Sans, a little expanded. */
+  --font-display: var(--font-mona-sans);
+  --font-display--font-variation-settings: "wdth" 112;
 
-  --color-ink: var(--ink);
-  --color-ink-raised: var(--ink-raised);
-  --color-ink-sunken: var(--ink-sunken);
-  --color-paper: var(--paper);
-  --color-paper-dim: var(--paper-dim);
-  --color-paper-hot: var(--paper-hot);
-  --color-safelight: var(--safelight);
-  --color-danger: var(--danger);
+  --color-board: var(--board);
+  --color-board-raised: var(--board-raised);
+  --color-sheet: var(--sheet);
+  --color-sheet-raised: var(--sheet-raised);
+  --color-well: var(--well);
+
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-strong: var(--fg-strong);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
-
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  --color-hover: var(--hover);
+  --color-accent: var(--accent);
+  --color-accent-tint: var(--accent-tint);
+  --color-accent-fg: var(--accent-fg);
+  --color-focus: var(--accent);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-danger-solid: var(--danger-solid);
 
-  /* Square corners throughout: the console has no rounded chrome. */
-  --radius-xs: var(--radius);
-  --radius-sm: var(--radius);
-  --radius-md: var(--radius);
-  --radius-lg: var(--radius);
-  --radius-xl: var(--radius);
+  /* Chrome floating over the board. */
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.28);
 
-  /* Letter spacing of uppercase labels and buttons. */
-  --tracking-caps: 0.1em;
-
-  /* Type scale. Sixtyfour (display, title) is wide and only set from 28px up;
-     heading and everything smaller use Azeret Mono. */
-  --text-display: clamp(1.75rem, 4vw, 2.75rem);
-  --text-display--line-height: 1.12;
-  --text-display--letter-spacing: 0;
-  --text-title: clamp(1.75rem, 3vw, 2.25rem);
-  --text-title--line-height: 1.15;
-  --text-title--letter-spacing: 0;
+  /* Type scale. Titles are Mona Sans Bold, a little expanded (font-display);
+     everything else is Mona Sans, numbers and readouts Geist Mono. */
+  --text-display: clamp(2.25rem, 5vw, 3.75rem);
+  --text-display--line-height: 1.04;
+  --text-display--letter-spacing: -0.025em;
+  --text-display--font-weight: 700;
+  --text-title: clamp(1.75rem, 3vw, 2.5rem);
+  --text-title--line-height: 1.1;
+  --text-title--letter-spacing: -0.02em;
+  --text-title--font-weight: 700;
   --text-heading: 1.25rem;
   --text-heading--line-height: 1.3;
   --text-heading--letter-spacing: -0.01em;
+  /* Controls and menus. */
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
 }
 
-/* Small UI label: control names, captions. Sentence case. */
+/* Control names and captions. Sentence case. */
 @utility text-label {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+}
+
+/* Help text under a control or in a tooltip: secondary to the control it
+   describes, never below 12px. */
+@utility text-hint {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* Section heads, card meta, column titles: small and semibold. Sentence
+   case; give it a muted color where it labels rather than titles. */
+@utility text-section {
   font-family: var(--font-sans);
   font-size: 0.75rem;
   line-height: 1rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
-/* Help text under a control: one step below text-label, so instructions
-   read as secondary to the control they describe. */
-@utility text-hint {
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  line-height: 1.6;
-}
-
-/* Console label: section heads, card meta, column titles. Tracked caps. */
-@utility text-caps {
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  line-height: 1rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 /* Technical readout: values, dimensions, years, frame numbers. */
@@ -159,7 +189,6 @@
   font-size: 0.75rem;
   line-height: 1rem;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
 }
 
 /* Tailwind v4's outline-none also sets --tw-outline-style to none, and the
@@ -173,13 +202,15 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring;
+    @apply border-line outline-focus;
   }
   html {
     -webkit-tap-highlight-color: transparent;
+    /* Anchors land below the sticky top bar. */
+    scroll-padding-top: var(--header-height);
   }
   body {
-    @apply bg-ink text-paper;
+    @apply bg-board text-fg;
   }
   /* Summaries draw their own disclosure mark (Safari keeps its triangle
      otherwise, even with list-style: none). */
@@ -187,158 +218,42 @@
     display: none;
   }
   ::selection {
-    background: var(--safelight);
-    color: var(--ink);
-  }
-}
-
-/* ----------------------------------------------------------------------------
-   Console effects. Chrome only: never over an image, never animated.
----------------------------------------------------------------------------- */
-
-/* Horizontal scanlines as a background layer: text sits on top, so contrast
-   is untouched. Apply to chrome surfaces (panels, headers, the landing), never
-   to an element that shows the user's image. */
-@utility scanlines {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0 2px,
-    color-mix(in srgb, var(--paper) 4.5%, transparent) 2px 3px
-  );
-}
-
-/* Phosphor glow for Sixtyfour display type only. Contrast is measured
-   without it. */
-@utility text-glow {
-  text-shadow: 0 0 0.3em color-mix(in srgb, var(--paper) 45%, transparent);
-}
-
-/* Primary button: a solid plate with the bottom-right corner cut. A gradient
-   rather than clip-path, so the focus outline is not clipped with it. */
-@utility btn-notch {
-  background-image: linear-gradient(
-    -45deg,
-    transparent 0.5rem,
-    var(--paper) 0.5rem
-  );
-  &:hover {
-    background-image: linear-gradient(
-      -45deg,
-      transparent 0.5rem,
-      var(--paper-hot) 0.5rem
-    );
-  }
-}
-
-/* Same cut-corner plate as btn-notch, in the destructive color: a confirm
-   action that is both primary-shaped and marked as dangerous. */
-@utility btn-notch-destructive {
-  background-image: linear-gradient(
-    -45deg,
-    transparent 0.5rem,
-    var(--destructive) 0.5rem
-  );
-  &:hover {
-    background-image: linear-gradient(
-      -45deg,
-      transparent 0.5rem,
-      color-mix(in oklab, var(--destructive) 85%, transparent) 0.5rem
-    );
-  }
-}
-
-/* Secondary button: corner brackets over a faint frame. */
-@utility btn-brackets {
-  --bracket: linear-gradient(var(--paper), var(--paper));
-  background:
-    var(--bracket) 0 0 / 0.625rem 2px,
-    var(--bracket) 0 0 / 2px 0.625rem,
-    var(--bracket) 100% 0 / 0.625rem 2px,
-    var(--bracket) 100% 0 / 2px 0.625rem,
-    var(--bracket) 0 100% / 0.625rem 2px,
-    var(--bracket) 0 100% / 2px 0.625rem,
-    var(--bracket) 100% 100% / 0.625rem 2px,
-    var(--bracket) 100% 100% / 2px 0.625rem;
-  background-repeat: no-repeat;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-  &:hover {
-    box-shadow: inset 0 0 0 1px var(--paper);
-  }
-}
-
-/* Image-analysis reticle: four corner brackets framing a target area, such
-   as the empty editor's drop target. Drawn in currentColor, so the frame
-   takes the element's text color (line, hover white, safelight when active). */
-@utility reticle {
-  --bracket: linear-gradient(currentColor, currentColor);
-  background:
-    var(--bracket) 0 0 / 1.5rem 2px,
-    var(--bracket) 0 0 / 2px 1.5rem,
-    var(--bracket) 100% 0 / 1.5rem 2px,
-    var(--bracket) 100% 0 / 2px 1.5rem,
-    var(--bracket) 0 100% / 1.5rem 2px,
-    var(--bracket) 0 100% / 2px 1.5rem,
-    var(--bracket) 100% 100% / 1.5rem 2px,
-    var(--bracket) 100% 100% / 2px 1.5rem;
-  background-repeat: no-repeat;
-}
-
-/* Viewfinder crosshair: a cross with a small square at its center, in
-   currentColor. Decorative, beside the reticle of the empty editor. */
-@utility crosshair {
-  display: block;
-  position: relative;
-  background:
-    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat,
-    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 28%;
-    border: 1px solid currentColor;
+    background: var(--primary);
+    color: var(--on-primary);
   }
 }
 
 /* Pixel rulers around an image: one tick per step of the processing
-   resolution, `--ticks` intervals across. Only around images (hero, editor
-   viewport), always aria-hidden. */
+   resolution, `--ticks` intervals across. Only around images, always
+   aria-hidden. */
 @utility ruler-x {
   background-image: repeating-linear-gradient(
     90deg,
-    var(--paper-dim) 0 1px,
+    var(--line-strong) 0 1px,
     transparent 1px calc(100% / var(--ticks, 12))
   );
 }
 @utility ruler-y {
   background-image: repeating-linear-gradient(
     180deg,
-    var(--paper-dim) 0 1px,
+    var(--line-strong) 0 1px,
     transparent 1px calc(100% / var(--ticks, 8))
   );
 }
 
-@media (prefers-contrast: more) {
-  .scanlines {
-    background-image: none;
-  }
-  .text-glow {
-    text-shadow: none;
-  }
-}
-
-/* Fills the viewport below the sticky global header (h-14). */
+/* Fills the viewport below the top bar. */
 @utility h-below-header {
-  height: calc(100svh - 3.5rem);
+  height: calc(100svh - var(--header-height));
 }
 
 /* Phones held upright keep the canvas (once it shows an image) in view,
-   under the global header, while the controls scroll below it. Short
-   screens leave it in the flow. */
+   under the top bar, while the controls scroll below it. Short screens
+   leave it in the flow. */
 @utility sticky-workspace {
   position: relative;
   @media (width < 48rem) and (height >= 40rem) {
     position: sticky;
-    top: 3.5rem;
+    top: var(--header-height);
     z-index: 10;
   }
 }
@@ -356,7 +271,7 @@
    Page transitions (<PageTransition>, React <ViewTransition>).
    The next page dissolves in over the previous one through a 4×4 Bayer
    threshold mask: 16 frames, 4 px cells, 240 ms. The previous page holds still
-   underneath, and the rest of the screen (the studio sidebar) cuts at once.
+   underneath; anything outside the boundary cuts at once.
    Browsers without view transitions navigate as before.
 ---------------------------------------------------------------------------- */
 
@@ -366,10 +281,10 @@
   animation: none;
 }
 
-/* The ink fill covers pages without a background of their own (the landing
-   only paints scanlines), so the previous page never shows through. */
+/* The board fill covers pages without a background of their own, so the
+   previous page never shows through. */
 ::view-transition-new(.dither-in) {
-  background-color: var(--ink);
+  background-color: var(--board);
   animation: dither-in 240ms linear both;
   mask-size: 16px 16px;
   mask-repeat: repeat;

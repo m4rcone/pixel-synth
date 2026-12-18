@@ -146,9 +146,9 @@ function ConsentBanner({ reopened }: { reopened: boolean }) {
   return (
     <section
       aria-label="Analytics cookies"
-      className="border-line-strong bg-ink-raised fixed inset-x-4 bottom-4 z-50 flex flex-col gap-4 border p-4 sm:left-auto sm:max-w-sm"
+      className="sheet shadow-panel border-line fixed inset-x-4 bottom-4 z-50 flex flex-col gap-4 rounded-xl border p-4 sm:left-auto sm:max-w-sm"
     >
-      <p className="text-paper text-sm leading-relaxed">
+      <p className="text-fg text-sm leading-relaxed">
         PixelSynth uses Google Analytics cookies to count visits and see which
         pages are used. Your images never leave your device either way.
       </p>

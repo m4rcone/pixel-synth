@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <div className="scanlines relative flex min-h-svh flex-col overflow-x-clip">
+    <div className="relative flex min-h-svh flex-col overflow-x-clip">
       <SiteHeader />
 
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 sm:px-8">
@@ -22,14 +22,14 @@ export default function NotFound() {
         >
           <h1
             tabIndex={-1}
-            className="font-display text-display font-normal focus:outline-hidden"
+            className="font-display text-display focus:outline-hidden"
           >
-            <span className="text-safelight tracking-caps mb-5 block font-sans text-sm font-semibold uppercase">
+            <span className="text-accent mb-4 block font-sans text-base font-semibold tracking-normal">
               Error 404
             </span>
-            <span className="text-glow block">No signal.</span>
+            <span className="block">No signal.</span>
           </h1>
-          <p className="text-paper-dim max-w-md text-lg leading-relaxed">
+          <p className="text-fg-muted max-w-md text-lg leading-relaxed">
             This page doesn’t exist or has moved. The editor, the algorithms and
             the palettes are where they’ve always been.
           </p>

@@ -125,7 +125,7 @@ export function Toaster({ children }: { children: ReactNode }) {
                 setFocused(false);
               }
             }}
-            className="bg-ink-raised border-line-strong text-paper animate-in fade-in slide-in-from-bottom-2 pointer-events-auto flex max-w-full items-center gap-3 border py-2 pr-2 pl-4 text-sm shadow-lg"
+            className="sheet border-line shadow-panel animate-in fade-in slide-in-from-bottom-2 text-ui pointer-events-auto flex max-w-full items-center gap-3 rounded-xl border py-2 pr-2 pl-4"
           >
             <p>{toast.message}</p>
             {toast.action && (
@@ -144,7 +144,7 @@ export function Toaster({ children }: { children: ReactNode }) {
               type="button"
               aria-label="Dismiss"
               onClick={close}
-              className="text-paper-dim hover:text-paper-hot focus-visible:ring-safelight grid size-8 shrink-0 place-items-center transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              className="text-fg-muted hover:text-fg-strong hover:bg-hover focus-visible:outline-focus grid size-8 shrink-0 place-items-center rounded-md transition-colors outline-none focus-visible:outline-2"
             >
               <X className="size-4" aria-hidden="true" />
             </button>

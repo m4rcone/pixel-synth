@@ -53,7 +53,7 @@ export function CompareSlider({
       ref={containerRef}
       // Vertical swipes keep scrolling the page (the browser cancels the
       // pointer); horizontal ones move the divider.
-      className="bg-ink-sunken relative isolate w-full cursor-ew-resize touch-pan-y overflow-hidden select-none"
+      className="bg-well relative isolate w-full cursor-ew-resize touch-pan-y overflow-hidden select-none"
       style={{ aspectRatio: `${width} / ${height}` }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -105,7 +105,7 @@ export function CompareSlider({
       {/* Paper divider with a square grip, as in the editor. `isolate` on the
           frame keeps both under the sticky header. */}
       <div
-        className="bg-paper/90 pointer-events-none absolute inset-y-0 z-10 w-px"
+        className="bg-fg/90 pointer-events-none absolute inset-y-0 z-10 w-px"
         style={{ left: `${reveal}%` }}
       >
         <button
@@ -132,11 +132,11 @@ export function CompareSlider({
           }}
           // A 12 px grip in a 24 px target (WCAG 2.5.8): dark with a paper
           // edge, so it shows on both black and white pixels.
-          className="focus-visible:ring-safelight pointer-events-auto absolute top-1/2 left-1/2 grid size-6 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize place-items-center focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:ring-focus pointer-events-auto absolute top-1/2 left-1/2 grid size-6 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize place-items-center focus-visible:ring-2 focus-visible:outline-none"
         >
           <span
             aria-hidden="true"
-            className="bg-ink border-paper size-3 border"
+            className="bg-surface border-fg size-3 border"
           />
         </button>
       </div>

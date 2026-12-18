@@ -1,42 +1,25 @@
 "use client";
 
-import { useState } from "react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
-import {
-  algorithmsByCategory,
-  getAlgorithm,
-  isAlgorithmId,
-} from "@/lib/algorithms";
+import { getAlgorithm } from "@/lib/algorithms";
 import {
   DEFAULT_SETTINGS,
   effectiveScan,
-  MIN_SCALE,
   SCAN_DEFAULTS,
   SCREEN_LIMITS,
   THRESHOLD_LIMITS,
-  type DitherChoice,
   type ScanOrder,
   type ScreenSettings,
   type ScreenShape,
 } from "@/lib/editor/settings";
-import { usePixelArtPreset } from "@/hooks/use-pixel-art-preset";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { AlgorithmPicker } from "./algorithm-picker";
+import { InfoTip } from "./info-tip";
 import { SeedField } from "./seed-field";
 import { SliderField } from "./slider-field";
 
-const CATEGORIES = algorithmsByCategory();
 const SCANS: { value: Exclude<ScanOrder, "auto">; label: string }[] = [
   { value: "serpentine", label: "Serpentine" },
   { value: "raster", label: "Raster" },
@@ -49,13 +32,12 @@ const SHAPES: { value: ScreenShape; label: string }[] = [
 /** Line Screen distances are in line spacings, so they scale with the screen. */
 const lines = (value: number) =>
   `${Number.isInteger(value) ? value : value.toFixed(2)} ${value === 1 ? "line" : "lines"}`;
-const isDitherChoice = (value: string): value is DitherChoice =>
-  value === "none" || isAlgorithmId(value);
+const LINEAR_HINT =
+  "Dithers the light itself, so midtones keep their brightness. Off, the classic look: midtones come out lighter.";
 
 export function DitherControls() {
   const { status, source, settings } = useEditorState();
   const { update, commit } = useEditorActions();
-  const applyPixelArt = usePixelArtPreset();
   const disabled = status === "empty";
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
@@ -69,8 +51,6 @@ export function DitherControls() {
   // Error diffusion reacts to every pixel, so small changes between frames
   // ripple across the whole pattern.
   const shimmers = !!source?.animation && errorDiffusion;
-  const sourceWidth = source?.pixels.width ?? 0;
-  const sourceHeight = source?.pixels.height ?? 0;
   const scan = effectiveScan(settings.algorithm, settings.scan);
   // Palettes pick the nearest color; the threshold is 1-bit's (mono, inks).
   const thresholded = settings.color.mode !== "palette";
@@ -78,53 +58,17 @@ export function DitherControls() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="algorithm" className="text-label text-paper-dim">
-            Algorithm
-          </Label>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-mr-2 h-7 px-2 text-xs"
-            disabled={disabled}
-            onClick={applyPixelArt}
-          >
-            Pixel art preset
-          </Button>
-        </div>
-        <Select
+        <Label htmlFor="algorithm" className="text-label text-fg-muted">
+          Algorithm
+        </Label>
+        <AlgorithmPicker
           value={settings.algorithm}
-          onValueChange={(value) => {
-            if (isDitherChoice(value)) apply({ algorithm: value });
-          }}
+          onChange={(algorithm) => apply({ algorithm })}
           disabled={disabled}
-        >
-          <SelectTrigger
-            id="algorithm"
-            aria-describedby={shimmers ? "algorithm-hint" : undefined}
-            className="w-full"
-          >
-            <SelectValue placeholder="Select an algorithm" />
-          </SelectTrigger>
-          <SelectContent>
-            {CATEGORIES.map((category) => (
-              <SelectGroup key={category.id}>
-                <SelectLabel>{category.name}</SelectLabel>
-                {category.algorithms.map((algorithm) => (
-                  <SelectItem key={algorithm.slug} value={algorithm.slug}>
-                    {algorithm.shortName}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ))}
-            <SelectGroup>
-              <SelectLabel>No dithering</SelectLabel>
-              <SelectItem value="none">None (nearest color)</SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
+          describedBy={shimmers ? "algorithm-hint" : undefined}
+        />
         {shimmers && (
-          <p id="algorithm-hint" className="text-paper-dim text-hint">
+          <p id="algorithm-hint" className="text-fg-muted text-hint">
             Error diffusion can shimmer between frames; Bayer or Blue Noise stay
             stable.
           </p>
@@ -149,7 +93,7 @@ export function DitherControls() {
 
       {scan && (
         <div className="flex flex-col gap-2">
-          <span className="text-label text-paper-dim">Scan order</span>
+          <span className="text-label text-fg-muted">Scan order</span>
           <Segmented
             label="Scan order"
             options={SCANS}
@@ -186,7 +130,7 @@ export function DitherControls() {
           />
           {errorDiffusion &&
             settings.threshold !== DEFAULT_SETTINGS.threshold && (
-              <p className="text-paper-dim text-hint">
+              <p className="text-fg-muted text-hint">
                 Error diffusion keeps the tone: the threshold changes the
                 texture.
               </p>
@@ -270,7 +214,7 @@ export function DitherControls() {
           )}
           {settings.algorithm === "halftone" && (
             <div className="flex flex-col gap-2">
-              <span className="text-label text-paper-dim">Dot shape</span>
+              <span className="text-label text-fg-muted">Dot shape</span>
               <Segmented
                 label="Dot shape"
                 options={SHAPES}
@@ -283,110 +227,22 @@ export function DitherControls() {
         </>
       )}
 
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="dither-linear"
-            checked={settings.linear}
-            onCheckedChange={(checked) => apply({ linear: checked === true })}
-            disabled={disabled}
-            aria-describedby="dither-linear-hint"
-          />
-          <Label htmlFor="dither-linear">Linear light</Label>
-        </div>
-        <p id="dither-linear-hint" className="text-paper-dim text-hint">
-          Dithers the light itself, so midtones keep their brightness.
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id="dither-linear"
+          checked={settings.linear}
+          onCheckedChange={(checked) => apply({ linear: checked === true })}
+          disabled={disabled}
+          aria-describedby="dither-linear-hint"
+        />
+        <Label htmlFor="dither-linear" className="text-label">
+          Linear light
+        </Label>
+        <InfoTip label="Linear light">{LINEAR_HINT}</InfoTip>
+        <p id="dither-linear-hint" className="sr-only">
+          {LINEAR_HINT}
         </p>
       </div>
-
-      <SliderField
-        id="dither-scale"
-        label="Processing scale"
-        value={settings.scale}
-        defaultValue={DEFAULT_SETTINGS.scale}
-        min={MIN_SCALE}
-        max={1}
-        step={0.01}
-        disabled={disabled}
-        format={(v) => `${Math.round(v * 100)}%`}
-        onChange={(scale) => update({ scale })}
-        onCommit={(scale) => apply({ scale })}
-      />
-
-      {source && (
-        <WidthField
-          // Remount when the scale changes elsewhere so the draft resyncs.
-          key={`${sourceWidth}-${settings.scale}`}
-          width={Math.max(1, Math.round(sourceWidth * settings.scale))}
-          height={Math.max(1, Math.round(sourceHeight * settings.scale))}
-          maxWidth={sourceWidth}
-          disabled={disabled}
-          onCommit={(width) =>
-            apply({
-              scale: Math.min(1, Math.max(MIN_SCALE, width / sourceWidth)),
-            })
-          }
-        />
-      )}
-    </div>
-  );
-}
-
-/** Output size in pixels; typing a width sets the processing scale. */
-function WidthField({
-  width,
-  height,
-  maxWidth,
-  disabled,
-  onCommit,
-}: {
-  width: number;
-  height: number;
-  maxWidth: number;
-  disabled: boolean;
-  onCommit: (width: number) => void;
-}) {
-  const [draft, setDraft] = useState(String(width));
-  const minWidth = Math.max(1, Math.ceil(maxWidth * MIN_SCALE));
-
-  function submit() {
-    const value = Number.parseInt(draft, 10);
-    if (!Number.isFinite(value)) {
-      setDraft(String(width));
-      return;
-    }
-    const clamped = Math.min(maxWidth, Math.max(minWidth, value));
-    setDraft(String(clamped));
-    if (clamped !== width) onCommit(clamped);
-  }
-
-  return (
-    <div className="flex items-center gap-2">
-      <Label
-        htmlFor="output-width"
-        className="text-label text-paper-dim mr-auto"
-      >
-        Output size
-      </Label>
-      <input
-        id="output-width"
-        type="number"
-        inputMode="numeric"
-        min={minWidth}
-        max={maxWidth}
-        value={draft}
-        disabled={disabled}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={submit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") submit();
-        }}
-        aria-describedby="output-height"
-        className="border-input text-readout focus-visible:ring-safelight h-8 w-20 border bg-transparent px-2 text-right focus-visible:ring-2 focus-visible:outline-none"
-      />
-      <span id="output-height" className="text-readout text-paper-dim">
-        × {height} px
-      </span>
     </div>
   );
 }

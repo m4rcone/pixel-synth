@@ -4,6 +4,7 @@ import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { getAlgorithm } from "@/lib/algorithms";
 import { inkAngle, INKS } from "@/lib/editor/cmyk";
 import { DEFAULT_SETTINGS } from "@/lib/editor/settings";
+import { InfoTip } from "./info-tip";
 import { SliderField } from "./slider-field";
 
 /**
@@ -24,9 +25,16 @@ export function CmykControls() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <span id="cmyk-inks" className="text-label text-paper-dim">
-          Inks
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span id="cmyk-inks" className="text-label text-fg-muted">
+            Inks
+          </span>
+          <InfoTip label="Inks">
+            Each ink is dithered on its own, then overprinted on white paper.
+            {screens &&
+              " The screen angle sets black; the other inks keep the classic 30° and 45° offsets, so the screens form rosettes instead of moiré."}
+          </InfoTip>
+        </div>
         <ul aria-labelledby="cmyk-inks" className="grid grid-cols-4 gap-1.5">
           {INKS.map((ink) => (
             <li key={ink.id} className="flex flex-col gap-1">
@@ -35,7 +43,7 @@ export function CmykControls() {
                 className="border-line-strong block h-3.5 border"
                 style={{ background: ink.color }}
               />
-              <span className="text-readout text-paper-dim flex flex-col">
+              <span className="text-readout text-fg-muted flex flex-col">
                 {ink.name}
                 {screens && (
                   <span>
@@ -47,11 +55,6 @@ export function CmykControls() {
             </li>
           ))}
         </ul>
-        <p className="text-paper-dim text-hint">
-          Each ink is dithered on its own, then overprinted on white paper.
-          {screens &&
-            " The screen angle sets black; the other inks keep the classic 30° and 45° offsets, so the screens form rosettes instead of moiré."}
-        </p>
       </div>
       <SliderField
         id="cmyk-black"
@@ -65,11 +68,8 @@ export function CmykControls() {
         format={(v) => `${Math.round(v * 100)}%`}
         onChange={(black) => setBlack(update, black)}
         onCommit={(black) => setBlack(apply, black)}
+        info="How much of the gray that cyan, magenta and yellow share prints in black instead. 0% prints no black."
       />
-      <p className="text-paper-dim text-hint -mt-2">
-        How much of the gray that cyan, magenta and yellow share prints in black
-        instead. 0% prints no black.
-      </p>
     </div>
   );
 }
