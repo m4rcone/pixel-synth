@@ -5,6 +5,7 @@ import {
   encodeAnimation,
   MAX_ANIMATION_FRAMES,
   MAX_ANIMATION_PIXELS,
+  MAX_GIF_SCREEN_PIXELS,
   MIN_ANIMATION_SIDE,
 } from "../animation";
 import {
@@ -185,6 +186,19 @@ describe("encodeAnimation", () => {
     expect(
       decodeAnimation(encodeAnimation([rendered[0]], [100], 0)),
     ).toBeNull();
+  });
+
+  it("refuses a screen past the screen limit before decoding", () => {
+    const rendered = frames(2, 4, 4).map(
+      (f) => renderPixels(f, DEFAULT_SETTINGS, { dither: true }).pixels,
+    );
+    const bytes = encodeAnimation(rendered, [100, 100], 0);
+    // Logical screen size, little-endian, right after "GIF89a".
+    bytes.set([6000 & 255, 6000 >> 8, 5000 & 255, 5000 >> 8], 6);
+    expect(6000 * 5000).toBeGreaterThan(MAX_GIF_SCREEN_PIXELS);
+    expect(() => decodeAnimation(bytes)).toThrow(
+      expect.objectContaining({ limit: "screen" }),
+    );
   });
 });
 

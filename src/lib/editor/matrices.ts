@@ -97,6 +97,43 @@ export const ERROR_KERNELS = {
   ]),
 } satisfies Record<string, ErrorKernel>;
 
+/**
+ * A kernel laid out for the diffusion loops, which read taps by index
+ * instead of destructuring a tuple per tap and pixel. `forward` and
+ * `backward` hold each tap's offset in a row-major buffer `width` pixels
+ * wide, for rows scanned left to right and right to left. They are valid
+ * for pixels at least `reach` columns from both sides and `depth` rows above
+ * the bottom; nearer the edges, use `dx` and `dy` and check the bounds.
+ */
+export type KernelTaps = {
+  divisor: number;
+  count: number;
+  dx: Int32Array;
+  dy: Int32Array;
+  weight: Float64Array;
+  forward: Int32Array;
+  backward: Int32Array;
+  reach: number;
+  depth: number;
+};
+
+export function kernelTaps(
+  { divisor, taps }: ErrorKernel,
+  width: number,
+): KernelTaps {
+  return {
+    divisor,
+    count: taps.length,
+    dx: Int32Array.from(taps, ([dx]) => dx),
+    dy: Int32Array.from(taps, ([, dy]) => dy),
+    weight: Float64Array.from(taps, ([, , weight]) => weight),
+    forward: Int32Array.from(taps, ([dx, dy]) => dy * width + dx),
+    backward: Int32Array.from(taps, ([dx, dy]) => dy * width - dx),
+    reach: Math.max(...taps.map(([dx]) => Math.abs(dx))),
+    depth: Math.max(...taps.map(([, dy]) => dy)),
+  };
+}
+
 /** Threshold matrix: `size`×`size` ranks 0…size²−1, row-major. */
 export type ThresholdMatrix = { size: number; ranks: Uint16Array };
 

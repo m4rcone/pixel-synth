@@ -12,6 +12,14 @@ type Events = {
     animated: boolean;
   };
   export: { format: "png" | "gif"; scale: number };
+  /**
+   * `canvas`: the browser drew no image (past its canvas limits); `colors`:
+   * frames past a GIF's 256 colors; `error`: anything else (logged).
+   */
+  export_failed: {
+    format: "png" | "gif";
+    reason: "canvas" | "colors" | "error";
+  };
   share_link_copied: Record<string, never>;
   preset_applied: { preset: string };
 };

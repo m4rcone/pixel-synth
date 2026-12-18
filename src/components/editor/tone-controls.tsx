@@ -61,7 +61,10 @@ export function ToneControls() {
   const disabled = status === "empty";
 
   // Native color pickers fire continuously while dragging; render once they settle.
-  const commitColor = useDebouncedCallback(() => commit(), 150);
+  // Flushed on unmount: a pending render must not be dropped.
+  const commitColor = useDebouncedCallback(() => commit(), 150, {
+    flushOnExit: true,
+  });
 
   return (
     <div className="flex flex-col gap-4">

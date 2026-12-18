@@ -48,6 +48,17 @@ export const SUPPORTED_FORMATS_SHORT = SUPPORTED_FORMAT_NAMES.join(" · ");
 
 export class ImageLoadError extends Error {}
 
+/**
+ * What to tell the user when an image fails to load: an
+ * {@link ImageLoadError}'s own message, else `fallback`. Unexpected errors
+ * are logged, so they don't vanish behind the generic message.
+ */
+export function loadErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof ImageLoadError) return error.message;
+  console.error(error);
+  return fallback;
+}
+
 async function isGifFile(file: File) {
   if (file.type === "image/gif") return true;
   const magic = new Uint8Array(await file.slice(0, 4).arrayBuffer());
@@ -71,7 +82,9 @@ export async function loadImageFile(
     );
   }
   const gif = await isGifFile(file);
-  if (!file.type.startsWith("image/") && !gif) {
+  // A file without a type (some apps paste images that way) gets a try:
+  // the browser's decoder sniffs the format.
+  if (file.type && !file.type.startsWith("image/") && !gif) {
     throw new ImageLoadError(
       `“${file.name}” is not an image. Choose a ${SUPPORTED_FORMATS_LABEL} file.`,
     );
@@ -102,7 +115,10 @@ export async function loadImageFile(
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new ImageLoadError("Couldn’t prepare the image.");
+  if (!ctx) {
+    decoded.close();
+    throw new ImageLoadError("Couldn’t prepare the image.");
+  }
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(decoded, 0, 0, width, height);
   decoded.close();
@@ -128,23 +144,37 @@ async function loadAnimation(
     );
   } catch (error) {
     if (!(error instanceof GifLimitError)) return null;
+    const millions = error.max / 1_000_000;
     throw new ImageLoadError(
       error.limit === "frames"
         ? `“${file.name}” has more than ${error.max} frames, the most an animation can have here. Trim the GIF and try again.`
-        : `“${file.name}” is too large to animate here: ${error.max / 1_000_000} million pixels across all frames at most. Trim frames or reduce its size and try again.`,
+        : error.limit === "screen"
+          ? `“${file.name}” is too large to animate here: ${millions} million pixels per frame at most. Reduce its size and try again.`
+          : `“${file.name}” is too large to animate here: ${millions} million pixels across all frames at most. Trim frames or reduce its size and try again.`,
     );
   }
   if (!animation) return null;
 
-  const bitmaps = await Promise.all(
+  // A frame that fails (out of memory) must not leave the others open.
+  const settled = await Promise.allSettled(
     animation.frames.map(({ data, width, height }) =>
       createImageBitmap(new ImageData(data, width, height)),
     ),
   );
-  return {
-    bitmap: await createImageBitmap(bitmaps[0]),
-    pixels: animation.frames[0],
-    name: file.name,
-    animation: { ...animation, bitmaps },
-  };
+  const bitmaps = settled.flatMap((r) =>
+    r.status === "fulfilled" ? [r.value] : [],
+  );
+  try {
+    const failure = settled.find((r) => r.status === "rejected");
+    if (failure) throw failure.reason;
+    return {
+      bitmap: await createImageBitmap(bitmaps[0]),
+      pixels: animation.frames[0],
+      name: file.name,
+      animation: { ...animation, bitmaps },
+    };
+  } catch (error) {
+    bitmaps.forEach((bitmap) => bitmap.close());
+    throw error;
+  }
 }

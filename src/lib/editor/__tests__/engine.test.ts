@@ -1,12 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { ALGORITHMS } from "@/lib/algorithms";
+import { ALGORITHMS, type AlgorithmId } from "@/lib/algorithms";
 import { PALETTE_PRESETS } from "@/lib/palettes";
 import { dither, getMethod, type ScreenOptions } from "../dither";
 import { applyFilters } from "../filters";
-import { bayerMatrix, ERROR_KERNELS, voidAndCluster } from "../matrices";
-import { ditherToPalette, extractPalette } from "../palette-dither";
+import {
+  bayerMatrix,
+  ERROR_KERNELS,
+  voidAndCluster,
+  type ErrorKernel,
+} from "../matrices";
+import {
+  createNearest,
+  ditherToPalette,
+  extractPalette,
+} from "../palette-dither";
 import { renderPixels } from "../pipeline";
-import { createPixels, type Pixels } from "../pixels";
+import {
+  createPixels,
+  hexToRgb,
+  luma,
+  luminance,
+  transparentMask,
+  type Pixels,
+} from "../pixels";
 import { resizeArea } from "../resize";
 import { BAND_BLEND } from "../tone-mapping";
 import {
@@ -116,7 +132,208 @@ describe("dither", () => {
       dither(g, 32, 32, "random-dither"),
     );
   });
+
+  it.each(
+    ALGORITHMS.map((a) => a.slug).filter(
+      (slug) => getMethod(slug).kind === "diffusion",
+    ),
+  )("%s diffuses exactly like a plain bounds-checked loop", (slug) => {
+    const method = getMethod(slug);
+    if (method.kind !== "diffusion") throw new Error("not diffusion");
+    // The loop skips bounds checks away from the edges; sizes below, at and
+    // past the kernel's reach cover both paths.
+    for (const [width, height] of [
+      [1, 1],
+      [2, 5],
+      [5, 2],
+      [6, 6],
+      [33, 17],
+    ]) {
+      const gray = Float32Array.from(
+        { length: width * height },
+        (_, p) => (p * 97) % 256,
+      );
+      const holes = Uint8Array.from(gray, (_, p) => (p % 7 === 3 ? 1 : 0));
+      for (const transparent of [null, holes]) {
+        for (const diffusion of [1, 0.6]) {
+          expect(
+            dither(
+              gray,
+              width,
+              height,
+              slug,
+              diffusion,
+              undefined,
+              0,
+              transparent,
+            ),
+          ).toEqual(
+            plainDiffusion(gray, width, height, method, diffusion, transparent),
+          );
+        }
+      }
+    }
+  });
 });
+
+describe("palette diffusion", () => {
+  it.each(
+    ALGORITHMS.map((a) => a.slug).filter(
+      (slug) => getMethod(slug).kind === "diffusion",
+    ),
+  )("%s matches a plain bounds-checked loop in both modes", (slug) => {
+    const colors = ["#000000", "#5f574f", "#ff004d", "#29adff", "#fff1e8"];
+    for (const [width, height] of [
+      [1, 1],
+      [2, 5],
+      [5, 2],
+      [6, 6],
+      [33, 17],
+    ]) {
+      const src = createPixels(width, height);
+      for (let p = 0; p < width * height; p++) {
+        src.data.set(
+          [(p * 97) % 256, (p * 57) % 256, (p * 31) % 256, 255],
+          p * 4,
+        );
+      }
+      const holes = createPixels(width, height);
+      holes.data.set(src.data);
+      for (let p = 3; p < width * height; p += 7) holes.data[p * 4 + 3] = 0;
+      for (const image of [src, holes]) {
+        for (const match of ["color", "brightness"] as const) {
+          for (const diffusion of [1, 0.6]) {
+            expect(
+              ditherToPalette(image, slug, colors, match, diffusion).data,
+            ).toEqual(plainPalette(image, slug, colors, match, diffusion).data);
+          }
+        }
+      }
+    }
+  });
+});
+
+/**
+ * Palette error diffusion written the obvious way (per tap, bounds-checked),
+ * to check the fast loops against.
+ */
+function plainPalette(
+  src: Pixels,
+  slug: AlgorithmId,
+  colors: string[],
+  match: "color" | "brightness",
+  diffusion: number,
+): Pixels {
+  const method = getMethod(slug);
+  if (method.kind !== "diffusion") throw new Error("not diffusion");
+  const { kernel, serpentine } = method;
+  const { width, height, data } = src;
+  const palette = colors.map(hexToRgb);
+  const transparent = transparentMask(src);
+  const indices = new Uint8Array(width * height);
+  const spread = (
+    x: number,
+    y: number,
+    dir: number,
+    add: (q: number, weight: number) => void,
+  ) => {
+    for (const [dx, dy, weight] of kernel.taps) {
+      const nx = x + dx * dir;
+      const ny = y + dy;
+      if (nx >= 0 && nx < width && ny < height) add(ny * width + nx, weight);
+    }
+  };
+  let ramp = palette;
+
+  if (match === "brightness") {
+    const levels = palette.length;
+    const step = 255 / (levels - 1);
+    const gray = luminance(src);
+    for (let y = 0; y < height; y++) {
+      const dir = serpentine && y % 2 === 1 ? -1 : 1;
+      for (let s = 0; s < width; s++) {
+        const x = dir === 1 ? s : width - 1 - s;
+        const p = y * width + x;
+        if (transparent?.[p]) continue;
+        const index = Math.min(
+          levels - 1,
+          Math.max(0, Math.round(gray[p] / step)),
+        );
+        const unit = ((gray[p] - index * step) / kernel.divisor) * diffusion;
+        indices[p] = index;
+        spread(x, y, dir, (q, weight) => (gray[q] += unit * weight));
+      }
+    }
+    ramp = [...palette].sort((a, b) => luma(a) - luma(b));
+  } else {
+    const nearest = createNearest(palette);
+    const buffer = new Float32Array(width * height * 3);
+    for (let p = 0; p < width * height; p++) {
+      buffer.set(data.subarray(p * 4, p * 4 + 3), p * 3);
+    }
+    const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
+    for (let y = 0; y < height; y++) {
+      const dir = serpentine && y % 2 === 1 ? -1 : 1;
+      for (let s = 0; s < width; s++) {
+        const x = dir === 1 ? s : width - 1 - s;
+        const p = y * width + x;
+        if (transparent?.[p]) continue;
+        const r = clamp(buffer[p * 3]);
+        const g = clamp(buffer[p * 3 + 1]);
+        const b = clamp(buffer[p * 3 + 2]);
+        const index = nearest(r, g, b);
+        const [pr, pg, pb] = palette[index];
+        indices[p] = index;
+        const er = ((r - pr) / kernel.divisor) * diffusion;
+        const eg = ((g - pg) / kernel.divisor) * diffusion;
+        const eb = ((b - pb) / kernel.divisor) * diffusion;
+        spread(x, y, dir, (q, weight) => {
+          buffer[q * 3] += er * weight;
+          buffer[q * 3 + 1] += eg * weight;
+          buffer[q * 3 + 2] += eb * weight;
+        });
+      }
+    }
+  }
+
+  const out = createPixels(width, height);
+  indices.forEach((index, p) =>
+    out.data.set([...ramp[index], data[p * 4 + 3]], p * 4),
+  );
+  return out;
+}
+
+/** Error diffusion written the obvious way, to check the fast loop against. */
+function plainDiffusion(
+  gray: Float32Array,
+  width: number,
+  height: number,
+  { kernel, serpentine }: { kernel: ErrorKernel; serpentine: boolean },
+  diffusion: number,
+  transparent: Uint8Array | null,
+) {
+  const buffer = Float32Array.from(gray);
+  const out = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const dir = serpentine && y % 2 === 1 ? -1 : 1;
+    for (let step = 0; step < width; step++) {
+      const x = dir === 1 ? step : width - 1 - step;
+      const p = y * width + x;
+      if (transparent?.[p]) continue;
+      const value = buffer[p] < 128 ? 0 : 255;
+      const unit = ((buffer[p] - value) / kernel.divisor) * diffusion;
+      out[p] = value;
+      for (const [dx, dy, weight] of kernel.taps) {
+        const nx = x + dx * dir;
+        const ny = y + dy;
+        if (nx >= 0 && nx < width && ny < height) {
+          buffer[ny * width + nx] += unit * weight;
+        }
+      }
+    }
+  }
+  return out;
+}
 
 describe("resize", () => {
   it("area downscale averages blocks", () => {
@@ -632,6 +849,77 @@ describe("halftone screens", () => {
 });
 
 describe("renderPixels", () => {
+  const alphas = ({ data }: Pixels) => data.filter((_, i) => i % 4 === 3);
+
+  it.each([
+    ["1-bit", DEFAULT_SETTINGS.color],
+    ["palette", { ...DEFAULT_SETTINGS.color, mode: "palette" as const }],
+    ["CMYK", { ...DEFAULT_SETTINGS.color, mode: "cmyk" as const }],
+  ])(
+    "dithers partial alpha into opaque pixels covering its share (%s)",
+    (_, color) => {
+      // A uniform 40% layer, as from a translucent overlay.
+      const layer = gradient(64, 64);
+      for (let i = 3; i < layer.data.length; i += 4) layer.data[i] = 100;
+      for (const scale of [1, 0.5]) {
+        const { pixels } = renderPixels(
+          layer,
+          { ...DEFAULT_SETTINGS, color, scale },
+          { dither: true },
+        );
+        const alpha = alphas(pixels);
+        expect(new Set(alpha)).toEqual(new Set([0, 255]));
+        const opaque = alpha.filter((a) => a === 255).length / alpha.length;
+        expect(opaque).toBeCloseTo(100 / 255, 1);
+      }
+      // Fully transparent and fully opaque pixels keep their alpha.
+      const ramp = gradient(16, 4);
+      for (let p = 0; p < 64; p++) ramp.data[p * 4 + 3] = (p % 16) * 17;
+      const alpha = alphas(
+        renderPixels(ramp, { ...DEFAULT_SETTINGS, color }, { dither: true })
+          .pixels,
+      );
+      for (let p = 0; p < 64; p += 16) {
+        expect(alpha[p]).toBe(0);
+        expect(alpha[p + 15]).toBe(255);
+      }
+    },
+  );
+
+  it("keeps strokes thinner than the downscale's box", () => {
+    // 1 px opaque lines every 8 px on transparency, at a quarter scale:
+    // each line averages to a quarter alpha, which a cut at half would erase.
+    const lines = gradient(64, 64);
+    for (let p = 0; p < 64 * 64; p++) {
+      lines.data[p * 4 + 3] = p % 8 === 0 ? 255 : 0;
+    }
+    const { pixels } = renderPixels(
+      lines,
+      { ...DEFAULT_SETTINGS, scale: 0.25 },
+      { dither: true },
+    );
+    const alpha = alphas(pixels);
+    const opaque = alpha.filter((a) => a === 255).length;
+    // Half of the 16 columns carry a line, at about a quarter coverage.
+    expect(opaque).toBeGreaterThan(16);
+    alpha.forEach((a, p) => {
+      if (a === 255) expect(p % 2).toBe(0);
+    });
+  });
+
+  it("cuts partial alpha at half when nothing is dithered", () => {
+    const ramp = gradient(16, 4);
+    for (let p = 0; p < 64; p++) ramp.data[p * 4 + 3] = (p % 16) * 17;
+    const { pixels } = renderPixels(
+      ramp,
+      { ...DEFAULT_SETTINGS, algorithm: "none" },
+      { dither: true },
+    );
+    alphas(pixels).forEach((a, p) =>
+      expect(a).toBe(ramp.data[p * 4 + 3] >= 128 ? 255 : 0),
+    );
+  });
+
   it("returns the native processing resolution", () => {
     const src = gradient(40, 20);
     const { pixels } = renderPixels(

@@ -1,3 +1,5 @@
+import type { ThresholdMatrix } from "./matrices";
+
 /**
  * An RGBA pixel buffer. Structurally compatible with `ImageData`, but usable
  * anywhere (workers, tests) without a DOM.
@@ -44,6 +46,38 @@ export function transparentMask({ data }: Pixels): Uint8Array | null {
     if (data[i] === 0) (mask ??= new Uint8Array(data.length / 4))[p] = 1;
   }
   return mask;
+}
+
+/**
+ * Makes every pixel fully opaque or fully transparent, as a dithered image
+ * (made of whole pixels) and a GIF (one transparent color) need: partial
+ * alpha would otherwise pass through undithered and keep a PNG from being
+ * indexed. With a threshold matrix, partial alpha becomes a stipple of
+ * opaque pixels covering the same share, so translucent areas, soft edges
+ * and strokes thinner than a downscale's box survive, the same in every
+ * frame of an animation. Without one (no dithering), it is cut at half.
+ * The matrix is only built when some pixel needs it.
+ */
+export function binaryAlpha(
+  { data, width }: Pixels,
+  matrix: (() => ThresholdMatrix) | null,
+) {
+  let size = 0;
+  let ranks: Uint16Array | null = null;
+  for (let p = 0, i = 3; i < data.length; p++, i += 4) {
+    const alpha = data[i];
+    if (alpha === 0 || alpha === 255) continue;
+    if (!matrix) {
+      data[i] = alpha < 128 ? 0 : 255;
+      continue;
+    }
+    if (!ranks) ({ size, ranks } = matrix());
+    const x = p % width;
+    const y = (p - x) / width;
+    const threshold =
+      ((ranks[(y % size) * size + (x % size)] + 0.5) / (size * size)) * 255;
+    data[i] = alpha > threshold ? 255 : 0;
+  }
 }
 
 /** Small deterministic PRNG (mulberry32) so renders are reproducible. */

@@ -289,7 +289,10 @@ function CustomPaletteEditor({
   render?: () => void;
 }) {
   // Native color pickers fire continuously; render once they settle.
-  const settle = useDebouncedCallback(() => render?.(), 150);
+  // Flushed on unmount: a pending render must not be dropped.
+  const settle = useDebouncedCallback(() => render?.(), 150, {
+    flushOnExit: true,
+  });
 
   return (
     <fieldset className="flex flex-col gap-2" disabled={disabled}>

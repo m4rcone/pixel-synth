@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useEditorActions } from "@/contexts/editor-context";
-import { ImageLoadError } from "@/lib/editor/load-image";
+import { loadErrorMessage } from "@/lib/editor/load-image";
 import { ANIMATED_SAMPLE, SAMPLE_IMAGE } from "@/lib/samples";
 import { track } from "@/lib/track";
 
@@ -16,7 +16,7 @@ const SAMPLES = { still: SAMPLE_IMAGE, animated: ANIMATED_SAMPLE };
  * the `?sample=1` and `?sample=animated` links.
  */
 export function useLoadSample() {
-  const { load, readImage, setError } = useEditorActions();
+  const { openImage, setError } = useEditorActions();
   const [loading, setLoading] = useState<SampleKind | null>(null);
 
   const loadSample = useCallback(
@@ -24,31 +24,36 @@ export function useLoadSample() {
       const sample = SAMPLES[kind];
       setLoading(kind);
       try {
-        const response = await fetch(sample.src);
-        if (!response.ok) throw new Error(String(response.status));
-        const blob = await response.blob();
-        const image = await readImage(
-          new File([blob], sample.name, {
+        // Fetched inside the request, so an upload meanwhile wins.
+        const image = await openImage(async () => {
+          const response = await fetch(sample.src);
+          if (!response.ok) {
+            throw new Error(`Sample request failed: ${response.status}`);
+          }
+          const blob = await response.blob();
+          return new File([blob], sample.name, {
             type:
               blob.type || (kind === "animated" ? "image/gif" : "image/png"),
-          }),
-        );
-        load(image);
-        track("image_loaded", {
-          source: kind === "animated" ? "sample_animated" : "sample",
-          animated: !!image.animation,
-        });
+          });
+        }, "sample");
+        if (image) {
+          track("image_loaded", {
+            source: kind === "animated" ? "sample_animated" : "sample",
+            animated: !!image.animation,
+          });
+        }
       } catch (error) {
         setError(
-          error instanceof ImageLoadError
-            ? error.message
-            : "Couldn’t load the sample image. Check your connection and try again.",
+          loadErrorMessage(
+            error,
+            "Couldn’t load the sample image. Check your connection and try again.",
+          ),
         );
       } finally {
         setLoading(null);
       }
     },
-    [load, readImage, setError],
+    [openImage, setError],
   );
 
   return { loadSample, loading };

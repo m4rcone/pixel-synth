@@ -32,6 +32,12 @@ export type GifDecodeOptions = {
   maxFrames?: number;
   /** More decoded pixels (frames × width × height) throws a {@link GifLimitError}. */
   maxPixels?: number;
+  /**
+   * A logical screen larger than this throws a {@link GifLimitError}: frames
+   * are composited at full size (4 bytes a pixel) before any scaling. So
+   * does a frame that would take more pixels than this to decode.
+   */
+  maxScreenPixels?: number;
   /** Scale every frame to this size (area averaging) as it is decoded. */
   size?: { width: number; height: number };
 };
@@ -173,14 +179,33 @@ function interlacedRows(height: number): Uint32Array {
 }
 
 /**
+ * How many of a frame's stored rows to decode so that every row landing on
+ * the screen (`visible` rows from its top) is covered. Interlaced rows are
+ * stored out of order, so the last one needed can come late.
+ */
+function rowsToDecode(rows: Uint32Array | null, h: number, visible: number) {
+  if (visible <= 0) return 0;
+  if (!rows) return Math.min(h, visible);
+  let last = -1;
+  for (let i = 0; i < h; i++) if (rows[i] < visible) last = i;
+  return last + 1;
+}
+
+/**
  * Decodes every frame. Damaged data never throws past its frame: invalid
  * LZW codes end that frame's pixels and out-of-range color indices are left
  * transparent. A truncated file returns the frames completed before the
- * cut; with none complete it throws a {@link GifFormatError}.
+ * cut; with none complete it throws a {@link GifFormatError}. Frames are
+ * clipped to the screen, as browsers draw them.
  */
 export function decodeGif(
   bytes: Uint8Array,
-  { maxFrames = Infinity, maxPixels = Infinity, size }: GifDecodeOptions = {},
+  {
+    maxFrames = Infinity,
+    maxPixels = Infinity,
+    maxScreenPixels = Infinity,
+    size,
+  }: GifDecodeOptions = {},
 ): DecodedGif {
   const reader = new Reader(bytes);
   const screen = readScreen(reader);
@@ -188,7 +213,10 @@ export function decodeGif(
   const outWidth = size?.width ?? width;
   const outHeight = size?.height ?? height;
   const resize = outWidth !== width || outHeight !== height;
-  if (width * height > maxPixels || outWidth * outHeight > maxPixels) {
+  if (width * height > maxScreenPixels) {
+    throw new GifLimitError("screen", maxScreenPixels);
+  }
+  if (outWidth * outHeight > maxPixels) {
     throw new GifLimitError("pixels", maxPixels);
   }
 
@@ -259,9 +287,18 @@ export function decodeGif(
         dispose = () => canvas.set(saved);
       }
 
-      const indices = new Uint8Array(w * h);
-      const count = lzwDecode(data, minCodeSize, indices);
+      // A frame may declare up to 65535 × 65535 pixels whatever the screen
+      // size: only the stored rows that reach the screen are decoded, at
+      // their full stored width. Indices take a byte a pixel and the canvas
+      // four, so up to four screens' worth is decoded; a frame past that
+      // (damaged or hostile) is left to the browser's own decoder.
       const rows = packed & 0x40 ? interlacedRows(h) : null;
+      const decoded = left < width ? rowsToDecode(rows, h, height - top) : 0;
+      if (w * decoded > 4 * maxScreenPixels) {
+        throw new GifFormatError("Frame too large for the screen");
+      }
+      const indices = new Uint8Array(w * decoded);
+      const count = lzwDecode(data, minCodeSize, indices);
       const colors = table?.count ?? 0;
       const rgb = table?.rgb;
       for (let p = 0; p < count; p++) {
@@ -278,11 +315,12 @@ export function decodeGif(
         canvas[o + 3] = 255;
       }
 
-      const snapshot: Pixels = { data: canvas.slice(), width, height };
+      // Scaling reads the canvas and writes a new buffer: no copy needed.
+      const composited: Pixels = { data: canvas, width, height };
       frames.push({
         data: resize
-          ? resizeArea(snapshot, outWidth, outHeight).data
-          : snapshot.data,
+          ? resizeArea(composited, outWidth, outHeight).data
+          : canvas.slice(),
         delay: control.delay <= 1 ? DEFAULT_DELAY : control.delay * 10,
       });
       control = NO_CONTROL;

@@ -2,9 +2,9 @@
 
 import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import { LoaderCircle, Lock } from "lucide-react";
-import { useEditorActions } from "@/contexts/editor-context";
+import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import {
-  ImageLoadError,
+  loadErrorMessage,
   MAX_IMAGE_SIZE,
   SUPPORTED_FORMATS_SHORT,
   SUPPORTED_IMAGE_TYPES,
@@ -16,22 +16,23 @@ import { buttonVariants } from "@/components/ui/button";
 import { textLink } from "@/components/ui/link-styles";
 
 export function ImageDropzone() {
-  const { load, readImage, setError } = useEditorActions();
+  const { openImage, setError } = useEditorActions();
+  const { opening } = useEditorState();
   const dragDepth = useRef(0);
   const [isDragging, setIsDragging] = useState(false);
   const { loadSample, loading: loadingSample } = useLoadSample();
 
   async function openFile(file: File) {
     try {
-      const image = await readImage(file);
-      load(image);
-      track("image_loaded", { source: "upload", animated: !!image.animation });
+      const image = await openImage(file, "own");
+      if (image) {
+        track("image_loaded", {
+          source: "upload",
+          animated: !!image.animation,
+        });
+      }
     } catch (error) {
-      setError(
-        error instanceof ImageLoadError
-          ? error.message
-          : "Couldn’t open that image.",
-      );
+      setError(loadErrorMessage(error, "Couldn’t open that image."));
     }
   }
 
@@ -57,11 +58,22 @@ export function ImageDropzone() {
     event.preventDefault();
     dragDepth.current = 0;
     setIsDragging(false);
-    const file = event.dataTransfer.files[0];
-    if (file) void openFile(file);
+    const { files, types } = event.dataTransfer;
+    if (files[0]) return void openFile(files[0]);
+    // An image dragged out of another page arrives as a link, not a file.
+    if (types.includes("text/uri-list") || types.includes("text/html")) {
+      setError(
+        "Images dragged from a web page can’t be read here. Save the image to your device, then drop the file.",
+      );
+    }
   }
 
-  const sampleLink = `${textLink} inline-flex items-center gap-1.5 disabled:opacity-60`;
+  // Unavailable while a sample loads, but never `disabled`: a focused
+  // button that turns disabled drops focus to the page.
+  const sampleBusy = loadingSample !== null;
+  const sampleLink = `${textLink} inline-flex items-center gap-1.5 aria-disabled:cursor-default aria-disabled:opacity-60`;
+  // The user's own image (an upload, paste or drop) is being read.
+  const openingOwn = opening && !sampleBusy;
 
   return (
     // The whole well takes drops, framed like a viewfinder.
@@ -109,7 +121,16 @@ export function ImageDropzone() {
             "has-focus-visible:outline-safelight cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-solid",
           )}
         >
-          <span id="dropzone-choose">Choose image</span>
+          {openingOwn && (
+            // Announced by the page's live region.
+            <span aria-hidden="true" className="inline-flex items-center gap-2">
+              <LoaderCircle className="animate-spin" />
+              Opening image…
+            </span>
+          )}
+          <span id="dropzone-choose" className={cn(openingOwn && "sr-only")}>
+            Choose image
+          </span>
           <input
             id="image-upload"
             type="file"
@@ -124,8 +145,8 @@ export function ImageDropzone() {
         <p className="text-paper-dim flex items-center justify-center gap-x-2 gap-y-1 text-sm max-sm:flex-col">
           <button
             type="button"
-            onClick={() => loadSample("still")}
-            disabled={loadingSample !== null}
+            onClick={() => !sampleBusy && loadSample("still")}
+            aria-disabled={sampleBusy}
             className={sampleLink}
           >
             {loadingSample === "still" && (
@@ -143,8 +164,8 @@ export function ImageDropzone() {
           </span>
           <button
             type="button"
-            onClick={() => loadSample("animated")}
-            disabled={loadingSample !== null}
+            onClick={() => !sampleBusy && loadSample("animated")}
+            aria-disabled={sampleBusy}
             className={sampleLink}
           >
             {loadingSample === "animated" && (

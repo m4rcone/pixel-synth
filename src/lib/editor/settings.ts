@@ -67,6 +67,21 @@ export const SCREEN_LIMITS = {
 /** Smallest processing scale the editor allows. */
 export const MIN_SCALE = 0.05;
 
+/**
+ * Size an image is dithered at, for a processing scale: the size of every
+ * rendered result, known before the render finishes.
+ */
+export function processedSize(
+  { width, height }: { width: number; height: number },
+  scale: number,
+) {
+  if (scale >= 1) return { width, height };
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
 /** A catalog algorithm, or "none": plain nearest-color quantization. */
 export type DitherChoice = AlgorithmId | "none";
 

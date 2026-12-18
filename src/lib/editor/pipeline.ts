@@ -1,17 +1,23 @@
 import { getPalettePreset } from "@/lib/palettes";
 import { ditherCmyk } from "./cmyk";
-import { dither } from "./dither";
+import { blueNoiseMatrix, dither } from "./dither";
 import { applyFilters } from "./filters";
 import { ditherToPalette, extractPalette } from "./palette-dither";
 import {
   clonePixels,
   createPixels,
+  binaryAlpha,
   luminance,
   transparentMask,
   type Pixels,
 } from "./pixels";
 import { resizeArea } from "./resize";
-import { dotsAreInk, hasActiveFilters, type EditorSettings } from "./settings";
+import {
+  dotsAreInk,
+  hasActiveFilters,
+  processedSize,
+  type EditorSettings,
+} from "./settings";
 import { toneMap } from "./tone-mapping";
 
 export type RenderResult = {
@@ -87,18 +93,23 @@ export function renderPixels(
   return { pixels, palette: null };
 }
 
-/** Downscale (when dithering) and filters: what the dither step sees. */
+/**
+ * Downscale, filters and (when dithering) binary alpha: what the dither step
+ * sees.
+ */
 function prepare(source: Pixels, settings: EditorSettings, dither: boolean) {
+  const size = processedSize(source, settings.scale);
   const pixels =
     dither && settings.scale < 1
-      ? resizeArea(
-          source,
-          Math.max(1, Math.round(source.width * settings.scale)),
-          Math.max(1, Math.round(source.height * settings.scale)),
-        )
+      ? resizeArea(source, size.width, size.height)
       : clonePixels(source);
   if (hasActiveFilters(settings.filters)) {
     applyFilters(pixels, settings.filters);
+  }
+  if (dither) {
+    // Partial alpha becomes a blue-noise stipple; "None" draws no pattern,
+    // so it cuts alpha at half.
+    binaryAlpha(pixels, settings.algorithm === "none" ? null : blueNoiseMatrix);
   }
   return pixels;
 }

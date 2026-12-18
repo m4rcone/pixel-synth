@@ -4,7 +4,9 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { useCanvasContext } from "@/contexts/canvas-context";
 import {
+  currentFrames,
   frameResult,
+  isFrameCurrent,
   useEditorActions,
   useEditorState,
 } from "@/contexts/editor-context";
@@ -26,6 +28,7 @@ import {
 } from "@/lib/editor/export";
 import { TooManyColorsError } from "@/lib/editor/gif/errors";
 import type { Pixels } from "@/lib/editor/pixels";
+import { processedSize } from "@/lib/editor/settings";
 import { siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -33,8 +36,8 @@ type Format = "gif" | "png";
 
 export function SaveButton() {
   const state = useEditorState();
-  const { result, resultFrames, settings, source, renderProgress } = state;
-  const { encodeGif } = useEditorActions();
+  const { result, settings, source } = state;
+  const { encodeGif, markSaved } = useEditorActions();
   const { frame } = useCanvasContext();
   const [open, setOpen] = useState(false);
   const [format, setFormat] = useState<Format>("png");
@@ -45,20 +48,29 @@ export function SaveButton() {
 
   const animation = source?.animation;
   const frameCount = animation?.frames.length ?? 1;
-  // PNG saves the shown frame (the only one of a still image).
-  const still = frameResult(state, frame) ?? result;
-  const gifFrames =
-    !renderProgress && resultFrames?.every(Boolean)
-      ? (resultFrames as ImageBitmap[])
-      : null;
+  // PNG saves the shown frame (the only one of a still image). While a
+  // render runs, what's on screen is the previous settings' result: it would
+  // be saved under the new settings' name, so saving waits.
+  const still = frameResult(state, frame);
+  const stillReady = !!still && isFrameCurrent(state, frame);
+  const gifFrames = animation ? currentFrames(state) : null;
+  // Nothing current to save until a later render succeeds (the page says
+  // why).
+  const renderFailed = state.renderFailed;
   const gifHint =
     animation && !gifFrames
-      ? "Wait for every frame to render to save a GIF."
+      ? renderFailed
+        ? "Some frames failed to render. Change a setting to try again."
+        : "Wait for every frame to render to save a GIF."
       : null;
   const saveGif = format === "gif" && !!gifFrames;
+  const ready = saveGif || stillReady;
 
-  const width = (saveGif ? gifFrames[0] : still)?.width ?? 0;
-  const height = (saveGif ? gifFrames[0] : still)?.height ?? 0;
+  // Every result (each frame of an animation) has the size the settings
+  // give, known before the render finishes.
+  const { width, height } = source
+    ? processedSize(source.pixels, settings.scale)
+    : { width: 0, height: 0 };
   const fits = (k: number) =>
     saveGif
       ? gifExportFits(width, height, frameCount, k)
@@ -94,6 +106,12 @@ export function SaveButton() {
   }
 
   async function save() {
+    // Kept focusable while unavailable (aria-disabled), so focus stays put
+    // while an animation's frames go in and out of date.
+    if (saving || !ready || !source) return;
+    const kind: Format = saveGif ? "gif" : "png";
+    // What this save writes, whatever changes while it runs.
+    const saved = { source, settings };
     setError(null);
     setSaving(true);
     try {
@@ -105,24 +123,35 @@ export function SaveButton() {
           (done, total) => setProgress(done / total),
         );
         download(new Blob([bytes], { type: "image/gif" }), fileName("gif"));
-        return track("export", { format: "gif", scale: factor });
+        markSaved(saved);
+        return track("export", { format: kind, scale: factor });
       }
-      if (!still) return;
+      if (!still || !stillReady) return;
       // Indexed PNG first (dithered output has few colors); the canvas PNG
       // covers images with more than 256 colors and browsers without
       // CompressionStream.
       const blob =
-        (await indexedPng(still, factor).catch(() => null)) ??
-        (await canvasPng(still, factor));
-      if (!blob) return fail();
+        (await indexedPng(still, factor).catch((error: unknown) => {
+          console.warn("Indexed PNG failed, saving from the canvas", error);
+          return null;
+        })) ?? (await canvasPng(still, factor));
+      if (!blob) {
+        track("export_failed", { format: kind, reason: "canvas" });
+        return fail();
+      }
       download(blob, fileName("png"));
-      track("export", { format: "png", scale: factor });
+      // One frame of an animation doesn't save the animation.
+      if (!animation) markSaved(saved);
+      track("export", { format: kind, scale: factor });
     } catch (error) {
       if (error instanceof TooManyColorsError) {
+        track("export_failed", { format: kind, reason: "colors" });
         setError(
           "These frames use more than 256 colors, the most a GIF holds.",
         );
       } else {
+        console.error(error);
+        track("export_failed", { format: kind, reason: "error" });
         fail();
       }
     } finally {
@@ -141,12 +170,8 @@ export function SaveButton() {
           setFormat(gifFrames ? "gif" : "png");
           setFactor(
             gifFrames
-              ? defaultGifFactor(
-                  gifFrames[0].width,
-                  gifFrames[0].height,
-                  frameCount,
-                )
-              : defaultExportFactor(still?.width ?? 0, still?.height ?? 0),
+              ? defaultGifFactor(width, height, frameCount)
+              : defaultExportFactor(width, height),
           );
           setError(null);
         }
@@ -154,13 +179,15 @@ export function SaveButton() {
       }}
     >
       <PopoverTrigger asChild>
+        {/* The toolbar's primary action. An icon on phones, where the
+            toolbar is tight; from sm up a label, padded like a default
+            size button with an icon (room for the cut corner included). */}
         <Button
-          variant="outline"
           disabled={!result}
-          className="max-sm:size-9 max-sm:px-0"
+          size="icon"
+          className="sm:w-auto sm:pr-5 sm:pl-3"
         >
-          {/* Icon-only on phones, where the toolbar is tight; a label from sm up. */}
-          <Download className="sm:hidden" aria-hidden="true" />
+          <Download aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Save</span>
         </Button>
       </PopoverTrigger>
@@ -185,14 +212,11 @@ export function SaveButton() {
               onChange={(next) => {
                 setFormat(next);
                 setError(null);
-                if (next === "gif" && gifFrames) {
-                  const [first] = gifFrames;
-                  setFactor(
-                    defaultGifFactor(first.width, first.height, frameCount),
-                  );
-                } else if (still) {
-                  setFactor(defaultExportFactor(still.width, still.height));
-                }
+                setFactor(
+                  next === "gif"
+                    ? defaultGifFactor(width, height, frameCount)
+                    : defaultExportFactor(width, height),
+                );
               }}
             />
             {gifHint && <p className="text-paper-dim text-hint">{gifHint}</p>}
@@ -255,14 +279,22 @@ export function SaveButton() {
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           </p>
-          <Button onClick={save} disabled={saving} className="shrink-0">
+          <Button
+            onClick={save}
+            aria-disabled={saving || !ready}
+            className="shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-45"
+          >
             {saving
               ? progress === null
                 ? "Saving…"
                 : `Saving… ${Math.round(progress * 100)}%`
-              : saveGif
-                ? "Save GIF"
-                : "Save PNG"}
+              : !ready
+                ? renderFailed
+                  ? "Render failed"
+                  : "Rendering…"
+                : saveGif
+                  ? "Save GIF"
+                  : "Save PNG"}
           </Button>
         </div>
       </PopoverContent>

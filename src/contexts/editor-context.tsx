@@ -11,7 +11,9 @@ import {
   type ReactNode,
 } from "react";
 import { useCanvasContext } from "@/contexts/canvas-context";
+import { openLatest } from "@/contexts/open-latest";
 import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
+import { sameValue } from "@/lib/editor/history";
 import { loadImageFile, type SourceImage } from "@/lib/editor/load-image";
 import { HEX_COLOR, type Pixels } from "@/lib/editor/pixels";
 import { RenderCancelledError, RenderClient } from "@/lib/editor/render-client";
@@ -42,13 +44,33 @@ type EditorState = {
   resultFrames: (ImageBitmap | null)[] | null;
   /** Colors the last palette render used (resolves "From image"). */
   resultPalette: string[] | null;
+  /**
+   * Settings `result` was rendered with, and each of `resultFrames`. Older
+   * than `settings` while a newer render runs or after one failed (see
+   * {@link isFrameCurrent}).
+   */
+  resultSettings: EditorSettings | null;
+  frameSettings: (EditorSettings | null)[] | null;
   settings: EditorSettings;
   isRendering: boolean;
   /** Frames rendered so far while a whole animation renders. */
   renderProgress: { done: number; total: number } | null;
+  /** The last render failed; cleared when another starts. */
+  renderFailed: boolean;
   error: string | null;
   /** Incremented to ask the provider to render with the current settings. */
   renderRequest: number;
+  /** An image is being read to load it (upload, paste or sample). */
+  opening: boolean;
+  /** Settings as the image loaded or was last saved with. */
+  savedSettings: EditorSettings | null;
+  /** The user's own image (not a sample), not saved since it loaded. */
+  ownUnsaved: boolean;
+  /**
+   * Work a reload would lose: the user's own image, or settings that differ
+   * from `savedSettings`. Derived from them by the reducer.
+   */
+  unsaved: boolean;
 };
 
 type SettingsUpdate =
@@ -68,7 +90,14 @@ export type NextLoadSettings = {
 };
 
 type Action =
-  | { type: "load"; source: SourceImage; next: NextLoadSettings | null }
+  | {
+      type: "load";
+      source: SourceImage;
+      next: NextLoadSettings | null;
+      /** The user's own image (not a sample): unsaved work from the start. */
+      own: boolean;
+    }
+  | { type: "opening"; opening: boolean }
   | { type: "discard" }
   | { type: "reset" }
   | { type: "update"; update: SettingsUpdate; render: boolean }
@@ -79,6 +108,7 @@ type Action =
       result: ImageBitmap;
       index: number;
       palette: string[] | null;
+      settings: EditorSettings;
     }
   | {
       type: "framesRendered";
@@ -87,9 +117,14 @@ type Action =
       shown: number;
       palette: string[] | null;
       progress: { done: number; total: number } | null;
+      settings: EditorSettings;
     }
   | { type: "renderFailed"; error: string }
-  | { type: "setError"; error: string | null };
+  | { type: "setError"; error: string | null }
+  | { type: "saved"; saved: SavedWork };
+
+/** What a save wrote: the image and the settings it was rendered with. */
+export type SavedWork = { source: SourceImage; settings: EditorSettings };
 
 const initialState: EditorState = {
   status: "empty",
@@ -98,11 +133,18 @@ const initialState: EditorState = {
   resultIndex: 0,
   resultFrames: null,
   resultPalette: null,
+  resultSettings: null,
+  frameSettings: null,
   settings: DEFAULT_SETTINGS,
   isRendering: false,
   renderProgress: null,
+  renderFailed: false,
   error: null,
   renderRequest: 0,
+  opening: false,
+  savedSettings: null,
+  ownUnsaved: false,
+  unsaved: false,
 };
 
 /** The user's own palette survives resets; it's saved like a document. */
@@ -116,23 +158,47 @@ function keepCustomPalette(
 const CUSTOM_PALETTE_KEY = "pixelsynth:custom-palette";
 
 function reducer(state: EditorState, action: Action): EditorState {
+  const next = transition(state, action);
+  if (
+    next === state ||
+    (next.settings === state.settings &&
+      next.savedSettings === state.savedSettings &&
+      next.ownUnsaved === state.ownUnsaved)
+  ) {
+    return next;
+  }
+  // By value: a slider dragged back where it started changes nothing.
+  const unsaved =
+    next.ownUnsaved ||
+    (next.savedSettings !== null &&
+      !sameValue(next.settings, next.savedSettings));
+  return unsaved === next.unsaved ? next : { ...next, unsaved };
+}
+
+function transition(state: EditorState, action: Action): EditorState {
   switch (action.type) {
     case "load": {
       const { width, height } = action.source.pixels;
+      // Applied here, so the image's first render already uses them.
+      const settings = action.next
+        ? {
+            ...state.settings,
+            ...action.next.settings(state.settings, { width, height }),
+          }
+        : state.settings;
       return {
         ...initialState,
-        // Applied here, so the image's first render already uses them.
-        settings: action.next
-          ? {
-              ...state.settings,
-              ...action.next.settings(state.settings, { width, height }),
-            }
-          : state.settings,
+        settings,
         status: "ready",
         source: action.source,
+        savedSettings: settings,
+        ownUnsaved: action.own,
+        unsaved: action.own,
         renderRequest: state.renderRequest + 1,
       };
     }
+    case "opening":
+      return { ...state, opening: action.opening };
     case "discard":
       return {
         ...initialState,
@@ -164,7 +230,7 @@ function reducer(state: EditorState, action: Action): EditorState {
     case "render":
       return { ...state, renderRequest: state.renderRequest + 1 };
     case "renderStart":
-      return { ...state, isRendering: true, error: null };
+      return { ...state, isRendering: true, renderFailed: false, error: null };
     case "renderDone":
       return {
         ...state,
@@ -172,19 +238,24 @@ function reducer(state: EditorState, action: Action): EditorState {
         result: action.result,
         resultIndex: action.index,
         resultPalette: action.palette,
+        resultSettings: action.settings,
       };
     case "framesRendered": {
+      const count = state.source?.animation?.frames.length ?? 0;
       const frames =
         state.resultFrames?.slice() ??
-        Array<ImageBitmap | null>(
-          state.source?.animation?.frames.length ?? 0,
-        ).fill(null);
-      let { result, resultIndex } = state;
+        Array<ImageBitmap | null>(count).fill(null);
+      const frameSettings =
+        state.frameSettings?.slice() ??
+        Array<EditorSettings | null>(count).fill(null);
+      let { result, resultIndex, resultSettings } = state;
       for (const [index, bitmap] of action.frames) {
         frames[index] = bitmap;
+        frameSettings[index] = action.settings;
         if (index === action.shown) {
           result = bitmap;
           resultIndex = index;
+          resultSettings = action.settings;
         }
       }
       return {
@@ -193,6 +264,8 @@ function reducer(state: EditorState, action: Action): EditorState {
         resultIndex,
         resultFrames: frames,
         resultPalette: action.palette,
+        resultSettings,
+        frameSettings,
         isRendering: action.progress !== null,
         renderProgress: action.progress,
       };
@@ -202,20 +275,35 @@ function reducer(state: EditorState, action: Action): EditorState {
         ...state,
         isRendering: false,
         renderProgress: null,
+        renderFailed: true,
         error: action.error,
       };
     case "setError":
       return { ...state, error: action.error };
+    case "saved":
+      // A save that finishes after the image changed saved something else;
+      // edits made while it ran stay unsaved (they differ from its settings).
+      if (action.saved.source !== state.source) return state;
+      return {
+        ...state,
+        savedSettings: action.saved.settings,
+        ownUnsaved: false,
+      };
   }
 }
 
 type EditorActions = {
   /**
-   * Decodes an image file for {@link EditorActions.load} (animated GIFs in
-   * the render worker). Throws an ImageLoadError with a user-facing message.
+   * Reads an image file (animated GIFs decode in the render worker) and
+   * loads it. Only the latest request loads: one that another upload, paste
+   * or sample overtakes resolves to null. `file` can be a function that
+   * fetches it, so a sample counts as requested from the click. Throws an
+   * ImageLoadError with a user-facing message.
    */
-  readImage: (file: File) => Promise<SourceImage>;
-  load: (source: SourceImage) => void;
+  openImage: (
+    file: File | (() => Promise<File>),
+    origin: "own" | "sample",
+  ) => Promise<SourceImage | null>;
   /** Sets (or with null, clears) settings for the next image loaded. */
   setNextLoadSettings: (next: NextLoadSettings | null) => void;
   discard: () => void;
@@ -225,6 +313,11 @@ type EditorActions = {
   /** Change settings and render the result. */
   commit: (update?: SettingsUpdate) => void;
   setError: (error: string | null) => void;
+  /**
+   * A save finished: the image and settings it wrote are safe. Settings
+   * changed since still count as unsaved.
+   */
+  markSaved: (saved: SavedWork) => void;
   /** Encodes rendered animation frames as a GIF in the render worker. */
   encodeGif: (
     frames: Pixels[],
@@ -245,6 +338,40 @@ export function frameResult(
   return resultFrames?.[frame] ?? null;
 }
 
+/**
+ * Whether the processed image for a frame shows the current settings, not
+ * an earlier render left on screen while a newer one runs (or failed).
+ * Compared by value: settings changed and changed back (a slider dragged
+ * back where it started, which commits nothing) still match the render.
+ */
+export function isFrameCurrent(
+  { source, settings, resultSettings, frameSettings }: EditorState,
+  frame: number,
+): boolean {
+  const rendered = source?.animation ? frameSettings?.[frame] : resultSettings;
+  return !!rendered && sameValue(rendered, settings);
+}
+
+/** Every frame of an animation, once all of them show the current settings. */
+export function currentFrames({
+  resultFrames,
+  frameSettings,
+  settings,
+}: EditorState): ImageBitmap[] | null {
+  if (
+    !resultFrames ||
+    !frameSettings?.every((s) => !!s && sameValue(s, settings))
+  ) {
+    return null;
+  }
+  return resultFrames as ImageBitmap[];
+}
+
+function closeImage({ bitmap, animation }: SourceImage) {
+  bitmap.close();
+  animation?.bitmaps.forEach((frame) => frame.close());
+}
+
 const EditorStateContext = createContext<EditorState | undefined>(undefined);
 const EditorActionsContext = createContext<EditorActions | undefined>(
   undefined,
@@ -253,6 +380,7 @@ const EditorActionsContext = createContext<EditorActions | undefined>(
 export function EditorProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const latestRender = useRef(0);
+  const latestOpen = useRef(0);
   const renderer = useRef<RenderClient | null>(null);
   const nextLoad = useRef<NextLoadSettings | null>(null);
   const { frame, setFrame, setPlaying } = useCanvasContext();
@@ -270,6 +398,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   );
   useEffect(
     () => () => {
+      // An image still being read must not start a new worker after this.
+      latestOpen.current += 1;
       renderer.current?.dispose();
       renderer.current = null;
     },
@@ -282,24 +412,33 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       latestRender.current += 1;
     };
 
+    const load = (source: SourceImage, own: boolean) => {
+      cancelRenders();
+      shownFrame.current = 0;
+      setFrame(0);
+      // Playback starts paused for people who prefer reduced motion.
+      setPlaying(!!source.animation && !prefersReducedMotion());
+      const next = nextLoad.current;
+      nextLoad.current = null;
+      dispatch({ type: "load", source, next, own });
+      if (next) track("preset_applied", { preset: next.name });
+    };
+
     return {
-      readImage: (file) => loadImageFile(file, getRenderer()),
-      load: (source) => {
-        cancelRenders();
-        shownFrame.current = 0;
-        setFrame(0);
-        // Playback starts paused for people who prefer reduced motion.
-        setPlaying(!!source.animation && !prefersReducedMotion());
-        const next = nextLoad.current;
-        nextLoad.current = null;
-        dispatch({ type: "load", source, next });
-        if (next) track("preset_applied", { preset: next.name });
-      },
+      openImage: (file, origin) =>
+        openLatest(latestOpen, file, {
+          read: (resolved) => loadImageFile(resolved, getRenderer()),
+          close: closeImage,
+          load: (image) => load(image, origin === "own"),
+          setOpening: (opening) => dispatch({ type: "opening", opening }),
+        }),
       setNextLoadSettings: (next) => {
         nextLoad.current = next;
       },
       discard: () => {
         cancelRenders();
+        // An image still being read must not appear after this.
+        latestOpen.current += 1;
         setPlaying(false);
         dispatch({ type: "discard" });
       },
@@ -313,6 +452,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
           ? dispatch({ type: "update", update, render: true })
           : dispatch({ type: "render" }),
       setError: (error) => dispatch({ type: "setError", error }),
+      markSaved: (saved) => dispatch({ type: "saved", saved }),
       encodeGif: (frames, factor, onProgress) => {
         const animation = sourceRef.current?.animation;
         if (!animation) return Promise.reject(new Error("No animation"));
@@ -367,14 +507,15 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     }
   }, [customPalette]);
 
-  // The worker keeps its own copy of the source pixels (every frame).
+  // The worker keeps its own copy of the source pixels (every frame), until
+  // the image is discarded.
   useEffect(() => {
-    if (!source) return;
+    if (!source) {
+      renderer.current?.clear();
+      return;
+    }
     getRenderer().setSource(source.animation?.frames ?? [source.pixels]);
-    return () => {
-      source.bitmap.close();
-      source.animation?.bitmaps.forEach((bitmap) => bitmap.close());
-    };
+    return () => closeImage(source);
   }, [source, getRenderer]);
 
   // Free rendered bitmaps' GPU memory once no state refers to them (an
@@ -426,6 +567,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
               result: bitmap,
               index: shown,
               palette,
+              settings,
             });
           } else {
             bitmap.close();
@@ -458,6 +600,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         shown,
         palette,
         progress: complete ? null : progress,
+        settings,
       });
     };
 
@@ -494,6 +637,9 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     </EditorActionsContext.Provider>
   );
 }
+
+/** The state transitions alone, for tests. */
+export { initialState as initialEditorState, reducer as editorReducer };
 
 /** How often frames of an animation render are published, in ms. */
 const FRAME_BATCH_MS = 150;

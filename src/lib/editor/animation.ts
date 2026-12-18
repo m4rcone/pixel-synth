@@ -3,13 +3,19 @@ import { encodeGif } from "./gif/encode";
 import {
   MAX_ANIMATION_FRAMES,
   MAX_ANIMATION_PIXELS,
+  MAX_GIF_SCREEN_PIXELS,
   MIN_ANIMATION_SIDE,
 } from "./animation-limits";
 import { GifLimitError, TooManyColorsError } from "./gif/errors";
 import type { Pixels } from "./pixels";
 import { MAX_IMAGE_SIZE } from "./resize";
 
-export { MAX_ANIMATION_FRAMES, MAX_ANIMATION_PIXELS, MIN_ANIMATION_SIDE };
+export {
+  MAX_ANIMATION_FRAMES,
+  MAX_ANIMATION_PIXELS,
+  MAX_GIF_SCREEN_PIXELS,
+  MIN_ANIMATION_SIDE,
+};
 
 export type Animation = {
   /** Every frame, coalesced, all the same size. */
@@ -52,10 +58,14 @@ export function animationSize(width: number, height: number, frames: number) {
 export function decodeAnimation(bytes: Uint8Array): Animation | null {
   const info = readGifInfo(bytes);
   if (info.frames <= 1) return null;
+  if (info.width * info.height > MAX_GIF_SCREEN_PIXELS) {
+    throw new GifLimitError("screen", MAX_GIF_SCREEN_PIXELS);
+  }
   const size = animationSize(info.width, info.height, info.frames);
   const gif = decodeGif(bytes, {
     maxFrames: MAX_ANIMATION_FRAMES,
     maxPixels: MAX_ANIMATION_PIXELS,
+    maxScreenPixels: MAX_GIF_SCREEN_PIXELS,
     size,
   });
   if (gif.frames.length <= 1) return null;

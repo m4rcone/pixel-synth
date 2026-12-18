@@ -1,0 +1,241 @@
+import { describe, expect, it } from "vitest";
+import type { SourceImage } from "@/lib/editor/load-image";
+import {
+  currentFrames,
+  editorReducer as reducer,
+  initialEditorState as initial,
+  isFrameCurrent,
+} from "../editor-context";
+
+const bitmap = () =>
+  ({ width: 4, height: 4, close() {} }) as unknown as ImageBitmap;
+const pixels = { data: new Uint8ClampedArray(64), width: 4, height: 4 };
+const still: SourceImage = { bitmap: bitmap(), pixels, name: "still.png" };
+const animated: SourceImage = {
+  ...still,
+  animation: {
+    frames: [pixels, pixels, pixels],
+    delays: [100, 100, 100],
+    loop: 0,
+    bitmaps: [bitmap(), bitmap(), bitmap()],
+  },
+};
+
+const loaded = (source: SourceImage, own = true) =>
+  reducer(initial, { type: "load", source, next: null, own });
+
+describe("saving waits for the current render", () => {
+  it("counts a still result once it shows the current settings", () => {
+    let state = loaded(still);
+    expect(isFrameCurrent(state, 0)).toBe(false);
+    const first = state.settings;
+    state = reducer(state, { type: "renderStart" });
+    state = reducer(state, {
+      type: "renderDone",
+      result: bitmap(),
+      index: 0,
+      palette: null,
+      settings: first,
+    });
+    expect(isFrameCurrent(state, 0)).toBe(true);
+
+    // A change leaves the result on screen out of date until its render.
+    state = reducer(state, {
+      type: "update",
+      update: { diffusion: 0.5 },
+      render: true,
+    });
+    expect(isFrameCurrent(state, 0)).toBe(false);
+    state = reducer(state, { type: "renderFailed", error: "Failed" });
+    expect(isFrameCurrent(state, 0)).toBe(false);
+    // A render of older settings doesn't count either.
+    state = reducer(state, {
+      type: "renderDone",
+      result: bitmap(),
+      index: 0,
+      palette: null,
+      settings: first,
+    });
+    expect(isFrameCurrent(state, 0)).toBe(false);
+  });
+
+  it("saves an animation as a GIF only once every frame is current", () => {
+    let state = loaded(animated);
+    const first = state.settings;
+    const frames = (
+      done: [number, ImageBitmap][],
+      progress: { done: number; total: number } | null,
+    ) =>
+      reducer(state, {
+        type: "framesRendered",
+        frames: done,
+        shown: 1,
+        palette: null,
+        progress,
+        settings: state.settings,
+      });
+
+    state = frames([[1, bitmap()]], { done: 1, total: 3 });
+    // The shown frame renders first and can be saved as a PNG right away.
+    expect(isFrameCurrent(state, 1)).toBe(true);
+    expect(isFrameCurrent(state, 0)).toBe(false);
+    expect(currentFrames(state)).toBeNull();
+    state = frames(
+      [
+        [0, bitmap()],
+        [2, bitmap()],
+      ],
+      null,
+    );
+    expect(currentFrames(state)).toHaveLength(3);
+
+    // Frames of the previous settings never mix into a GIF.
+    state = reducer(state, {
+      type: "update",
+      update: { diffusion: 0.5 },
+      render: true,
+    });
+    expect(state.settings).not.toBe(first);
+    expect(currentFrames(state)).toBeNull();
+    state = frames([[1, bitmap()]], { done: 1, total: 3 });
+    expect(isFrameCurrent(state, 1)).toBe(true);
+    expect(isFrameCurrent(state, 0)).toBe(false);
+    expect(currentFrames(state)).toBeNull();
+  });
+
+  it("compares settings by value, so a change undone in a drag counts as current", () => {
+    let state = loaded(animated, false);
+    const { diffusion } = state.settings;
+    state = reducer(state, {
+      type: "framesRendered",
+      frames: [
+        [0, bitmap()],
+        [1, bitmap()],
+        [2, bitmap()],
+      ],
+      shown: 0,
+      palette: null,
+      progress: null,
+      settings: state.settings,
+    });
+    // A slider dragged away and back: two updates, no commit, no render.
+    for (const value of [0.5, diffusion]) {
+      state = reducer(state, {
+        type: "update",
+        update: { diffusion: value },
+        render: false,
+      });
+    }
+    expect(isFrameCurrent(state, 0)).toBe(true);
+    expect(currentFrames(state)).toHaveLength(3);
+    expect(state.unsaved).toBe(false);
+  });
+
+  it("flags a failed render until another starts", () => {
+    let state = loaded(still);
+    state = reducer(state, { type: "renderStart" });
+    state = reducer(state, { type: "renderFailed", error: "Failed" });
+    expect(state.renderFailed).toBe(true);
+    // Dismissing the message doesn't make the render succeed.
+    state = reducer(state, { type: "setError", error: null });
+    expect(state.renderFailed).toBe(true);
+    expect(reducer(state, { type: "renderStart" }).renderFailed).toBe(false);
+    expect(reducer(state, { type: "discard" }).renderFailed).toBe(false);
+    expect(
+      reducer(state, { type: "load", source: still, next: null, own: false })
+        .renderFailed,
+    ).toBe(false);
+  });
+});
+
+describe("unsaved work", () => {
+  it("starts with the user's own image, not with a sample", () => {
+    expect(loaded(still, true).unsaved).toBe(true);
+    expect(loaded(still, false).unsaved).toBe(false);
+  });
+
+  it("counts adjustments and resets until they are saved", () => {
+    let state = loaded(still, false);
+    state = reducer(state, {
+      type: "update",
+      update: { diffusion: 0.5 },
+      render: false,
+    });
+    expect(state.unsaved).toBe(true);
+    state = reducer(state, {
+      type: "saved",
+      saved: { source: still, settings: state.settings },
+    });
+    expect(state.unsaved).toBe(false);
+    state = reducer(state, { type: "reset" });
+    expect(state.unsaved).toBe(true);
+    expect(reducer(state, { type: "discard" }).unsaved).toBe(false);
+  });
+
+  it("compares with the saved settings, by value", () => {
+    let state = loaded(still, false);
+    const { diffusion } = state.settings;
+    for (const [value, unsaved] of [
+      [0.5, true],
+      [diffusion, false],
+    ] as const) {
+      state = reducer(state, {
+        type: "update",
+        update: { diffusion: value },
+        render: true,
+      });
+      expect(state.unsaved).toBe(unsaved);
+    }
+    // A reset back to the loaded settings loses nothing either.
+    state = reducer(state, {
+      type: "update",
+      update: { diffusion: 0.5 },
+      render: true,
+    });
+    expect(reducer(state, { type: "reset" }).unsaved).toBe(false);
+  });
+
+  it("keeps edits made while a save ran unsaved", () => {
+    let state = loaded(still, true);
+    const saving = { source: still, settings: state.settings };
+    state = reducer(state, {
+      type: "update",
+      update: { diffusion: 0.5 },
+      render: true,
+    });
+    state = reducer(state, { type: "saved", saved: saving });
+    // The image itself is saved; the later edit is not.
+    expect(state.ownUnsaved).toBe(false);
+    expect(state.unsaved).toBe(true);
+  });
+
+  it("ignores a save that finishes after the image was replaced", () => {
+    const saving = { source: still, settings: initial.settings };
+    let state = reducer(initial, { type: "discard" });
+    state = reducer(state, {
+      type: "load",
+      source: animated,
+      next: null,
+      own: true,
+    });
+    expect(reducer(state, { type: "saved", saved: saving })).toBe(state);
+  });
+
+  it("ignores settings applied before there is an image", () => {
+    const state = reducer(initial, {
+      type: "update",
+      update: { diffusion: 0.5 },
+      render: false,
+    });
+    expect(state.unsaved).toBe(false);
+  });
+});
+
+it("a loaded image ends the opening state", () => {
+  const opening = reducer(initial, { type: "opening", opening: true });
+  expect(opening.opening).toBe(true);
+  expect(
+    reducer(opening, { type: "load", source: still, next: null, own: true })
+      .opening,
+  ).toBe(false);
+});

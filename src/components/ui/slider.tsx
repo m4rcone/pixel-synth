@@ -38,7 +38,7 @@ function Slider({
       min={min}
       max={max}
       className={cn(
-        "relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col",
+        "group/slider relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col",
         className,
       )}
       {...props}
@@ -63,7 +63,9 @@ function Slider({
           aria-label={ariaLabel}
           aria-labelledby={ariaLabel ? undefined : ariaLabelledBy}
           aria-valuetext={ariaValueText}
-          className="bg-safelight hover:outline-paper focus-visible:outline-safelight relative block h-4.5 w-1 shrink-0 transition-[outline-color] after:absolute after:-inset-x-2.5 after:-inset-y-1 after:content-[''] hover:outline-1 hover:outline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50"
+          // Paper at rest; the accent only while the slider is pressed
+          // (the active state) and as the focus ring.
+          className="bg-paper group-active/slider:bg-safelight hover:outline-paper focus-visible:outline-safelight relative block h-4.5 w-1 shrink-0 transition-[outline-color] after:absolute after:-inset-x-2.5 after:-inset-y-1 after:content-[''] hover:outline-1 hover:outline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50"
         />
       ))}
     </SliderPrimitive.Root>

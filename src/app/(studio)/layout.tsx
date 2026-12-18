@@ -1,6 +1,6 @@
 import { PageTransition } from "@/components/page-transition";
 import { SidebarLeft } from "@/components/sidebar-left";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { StudioSidebarProvider } from "@/components/studio-sidebar-provider";
 import { CanvasProvider } from "@/contexts/canvas-context";
 import { EditorProvider } from "@/contexts/editor-context";
 import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard";
@@ -17,10 +17,10 @@ export default function StudioLayout({
     <CanvasProvider>
       <EditorProvider>
         <UnsavedChangesGuard />
-        <SidebarProvider>
+        <StudioSidebarProvider>
           <SidebarLeft />
           <PageTransition by="page">{children}</PageTransition>
-        </SidebarProvider>
+        </StudioSidebarProvider>
       </EditorProvider>
     </CanvasProvider>
   );

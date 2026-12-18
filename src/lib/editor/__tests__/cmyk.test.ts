@@ -137,9 +137,11 @@ describe("CMYK dithering", () => {
     expect(out.data.filter((_, i) => i % 4 === 3).every((a) => a === 90)).toBe(
       true,
     );
-    const rendered = renderPixels(src, settings, { dither: true });
+    // The pipeline makes alpha binary first; opaque pixels stay as they are.
+    const opaque = solid([40, 160, 220], 16, 255);
+    const rendered = renderPixels(opaque, settings, { dither: true });
     expect(rendered.palette).toBeNull();
-    expect(rendered.pixels.data).toEqual(out.data);
+    expect(rendered.pixels.data).toEqual(ditherCmyk(opaque, settings).data);
   });
 
   it("overprints the inks by multiplying them on white paper", () => {

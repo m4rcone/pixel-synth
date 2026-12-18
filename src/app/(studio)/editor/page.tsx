@@ -7,15 +7,22 @@ import { CanvasToolbar } from "@/components/editor/canvas-toolbar";
 import { ControlPanel } from "@/components/editor/control-panel";
 import { SettingsFromUrl } from "@/components/editor/settings-from-url";
 import { ImageDropzone } from "@/components/editor/image-dropzone";
-import { ImageLoadError } from "@/lib/editor/load-image";
+import { loadErrorMessage } from "@/lib/editor/load-image";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { track } from "@/lib/track";
 import { cn } from "@/lib/utils";
 
 export default function EditorPage() {
-  const { status, source, result, isRendering, renderProgress, error } =
-    useEditorState();
-  const { setError, load, readImage } = useEditorActions();
+  const {
+    status,
+    source,
+    result,
+    isRendering,
+    renderProgress,
+    error,
+    opening,
+  } = useEditorState();
+  const { setError, openImage } = useEditorActions();
   // A canvas or toolbar message ("Canvas panned up.") holds only until the
   // image or its render changes; then the render state speaks again.
   const [manual, setManual] = useState<{ text: string; context: unknown }>({
@@ -30,26 +37,27 @@ export default function EditorPage() {
   useEffect(() => {
     if (status !== "empty") return;
     const onPaste = async (event: ClipboardEvent) => {
-      const file = [...(event.clipboardData?.files ?? [])].find((f) =>
-        f.type.startsWith("image/"),
-      );
+      const files = [...(event.clipboardData?.files ?? [])];
+      // An image first; else whatever file it is, so a file without a type
+      // gets decoded and any other one gets a clear error.
+      const file = files.find((f) => f.type.startsWith("image/")) ?? files[0];
       if (!file) return;
       event.preventDefault();
       try {
-        const image = await readImage(file);
-        load(image);
-        track("image_loaded", { source: "paste", animated: !!image.animation });
+        const image = await openImage(file, "own");
+        if (image) {
+          track("image_loaded", {
+            source: "paste",
+            animated: !!image.animation,
+          });
+        }
       } catch (error) {
-        setError(
-          error instanceof ImageLoadError
-            ? error.message
-            : "Couldn’t open the pasted image.",
-        );
+        setError(loadErrorMessage(error, "Couldn’t open the pasted image."));
       }
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [status, load, readImage, setError]);
+  }, [status, openImage, setError]);
 
   // A new image renders on arrival, so its first render says it loaded. The
   // image counts as settled once any render ends (a failed one too), so
@@ -77,7 +85,9 @@ export default function EditorPage() {
           : "Rendered image is ready."
         : source
           ? loaded
-          : "");
+          : opening
+            ? "Opening image."
+            : "");
 
   return (
     <>

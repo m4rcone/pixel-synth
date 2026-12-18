@@ -96,6 +96,44 @@ test("an image can be pasted from the clipboard", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("a pasted image without a type still opens", async ({ page }) => {
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], "pasted", { type: "" }));
+    window.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, cancelable: true }),
+    );
+  }, PNG_BASE64);
+
+  await expect(
+    page.getByRole("application", { name: "Processed image canvas" }),
+  ).toBeVisible();
+});
+
+test("an image dragged out of a web page says to save it first", async ({
+  page,
+}) => {
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData("text/uri-list", "https://example.com/picture.png");
+    document.getElementById("dropzone-title")!.dispatchEvent(
+      new DragEvent("drop", {
+        dataTransfer: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await expect(
+    page.getByRole("alert").filter({ hasText: "dragged from a web page" }),
+  ).toBeVisible();
+});
+
 test("split view compares original and processed", async ({ page }) => {
   await page.goto("/editor");
   await upload(page);
@@ -1023,4 +1061,237 @@ test("an image loaded with a pending preset renders once", async ({ page }) => {
       () => (window as unknown as { renders: number }).renders,
     ),
   ).toBe(1);
+});
+
+/** Records the messages the editor sends its render worker. */
+async function watchWorker(page: Page) {
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    const log: { type: string; frames?: number }[] = [];
+    (window as unknown as { workerLog: typeof log }).workerLog = log;
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      ...args: Parameters<Worker["postMessage"]>
+    ) {
+      const message = args[0] as { type?: string; frames?: unknown[] };
+      if (message?.type) {
+        log.push({ type: message.type, frames: message.frames?.length });
+      }
+      return post.apply(this, args);
+    } as Worker["postMessage"];
+  });
+  return () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            workerLog: { type: string; frames?: number }[];
+          }
+        ).workerLog,
+    );
+}
+
+test("discarding the image frees the worker's copy of it", async ({ page }) => {
+  const workerLog = await watchWorker(page);
+  await page.goto("/editor?sample=1");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await page
+    .getByRole("alertdialog", { name: "Discard image?" })
+    .getByRole("button", { name: "Discard", exact: true })
+    .click();
+  await expect
+    .poll(async () =>
+      (await workerLog()).filter(({ type }) => type === "source"),
+    )
+    .toEqual([
+      { type: "source", frames: 1 },
+      { type: "source", frames: 0 },
+    ]);
+});
+
+test("saving waits for the render of the latest settings", async ({ page }) => {
+  // Holds back every render after the first one until released.
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    const state = window as unknown as { held: (() => void)[] };
+    state.held = [];
+    let renders = 0;
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      ...args: Parameters<Worker["postMessage"]>
+    ) {
+      if ((args[0] as { type?: string })?.type === "render" && ++renders > 1) {
+        state.held.push(() => post.apply(this, args));
+        return;
+      }
+      return post.apply(this, args);
+    } as Worker["postMessage"];
+  });
+  await page.goto("/editor?sample=1");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+
+  // The previous result stays on screen while the new one renders; it must
+  // not be saved under the new settings.
+  await page.getByRole("slider", { name: "Error diffusion" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await expect(
+    dialog.getByRole("button", { name: "Rendering…" }),
+  ).toBeDisabled();
+
+  await page.evaluate(() =>
+    (window as unknown as { held: (() => void)[] }).held.forEach((send) =>
+      send(),
+    ),
+  );
+  await expect(dialog.getByRole("button", { name: "Save PNG" })).toBeEnabled();
+});
+
+test("a failed render leaves nothing to save", async ({ page }) => {
+  // Every render after the first one fails, as the worker reports errors.
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    let renders = 0;
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      ...args: Parameters<Worker["postMessage"]>
+    ) {
+      const message = args[0] as { type?: string; id?: number };
+      if (message?.type === "render" && ++renders > 1) {
+        const data = {
+          type: "error",
+          id: message.id,
+          message: "Out of memory",
+          error: { kind: "other" },
+        };
+        setTimeout(() =>
+          this.onmessage?.call(this, new MessageEvent("message", { data })),
+        );
+        return;
+      }
+      return post.apply(this, args);
+    } as Worker["postMessage"];
+  });
+  await page.goto("/editor?sample=1");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+
+  await page.getByRole("slider", { name: "Error diffusion" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Rendering failed" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await expect(
+    dialog.getByRole("button", { name: "Render failed" }),
+  ).toBeDisabled();
+
+  // Dismissing the message doesn't make it render.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Render failed" }),
+  ).toBeDisabled();
+});
+
+test("a slider dragged back where it started leaves the result current", async ({
+  page,
+}) => {
+  await page.goto("/editor?sample=1");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  const slider = page.getByRole("slider", { name: "Error diffusion" });
+  await expect(slider).toHaveAttribute("aria-valuenow", "1");
+  const box = await slider.boundingBox();
+  if (!box) throw new Error("No slider thumb");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 80, y, { steps: 5 });
+  await expect(slider).not.toHaveAttribute("aria-valuenow", "1");
+  // Back against the end stop, the value it started at: nothing commits.
+  await page.mouse.move(x + 200, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(slider).toHaveAttribute("aria-valuenow", "1");
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await expect(dialog.getByRole("button", { name: "Save PNG" })).toBeEnabled();
+  expect(await asksBeforeLeaving(page)).toBe(false);
+});
+
+/** Whether leaving the page now would ask first (a beforeunload handler). */
+function asksBeforeLeaving(page: Page) {
+  return page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+}
+
+test("asks before leaving only with unsaved work", async ({ page }) => {
+  const live = page.locator('[aria-live="polite"]');
+  // An untouched sample has nothing to lose.
+  await page.goto("/editor?sample=1");
+  await expect(live).toContainText("Rendered image is ready");
+  expect(await asksBeforeLeaving(page)).toBe(false);
+
+  // An adjustment has, until it is saved.
+  await page.getByRole("slider", { name: "Error diffusion" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => asksBeforeLeaving(page)).toBe(true);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await dialog.getByRole("button", { name: /^1x,/ }).click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save PNG" }).click();
+  await download;
+  await expect.poll(() => asksBeforeLeaving(page)).toBe(false);
+});
+
+test("your own image counts as unsaved work", async ({ page }) => {
+  await page.goto("/editor");
+  await upload(page);
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  expect(await asksBeforeLeaving(page)).toBe(true);
+});
+
+test("the studio sidebar folds to icons in the editor only", async ({
+  page,
+}) => {
+  const sidebar = page.locator('[data-slot="sidebar"]');
+  const studio = page.getByRole("navigation", { name: "Studio" });
+
+  await page.goto("/editor");
+  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+  await studio.getByRole("link", { name: "Algorithms" }).click();
+  await expect(page).toHaveURL(/\/algorithms$/);
+  await expect(sidebar).toHaveAttribute("data-state", "expanded");
+  await studio.getByRole("link", { name: "Editor" }).click();
+  await expect(page).toHaveURL(/\/editor$/);
+  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+
+  // Closed by hand, it stays closed after the editor.
+  await studio.getByRole("link", { name: "Palettes" }).click();
+  await expect(sidebar).toHaveAttribute("data-state", "expanded");
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+  await studio.getByRole("link", { name: "Editor" }).click();
+  await expect(page).toHaveURL(/\/editor$/);
+  await studio.getByRole("link", { name: "Palettes" }).click();
+  await expect(page).toHaveURL(/\/palettes$/);
+  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
 });

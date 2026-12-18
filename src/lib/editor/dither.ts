@@ -10,6 +10,7 @@ import {
   bayerMatrix,
   CLUSTERED_DOT_4,
   ERROR_KERNELS,
+  kernelTaps,
   voidAndCluster,
   type ErrorKernel,
   type ThresholdMatrix,
@@ -181,24 +182,34 @@ export function dither(
   }
 
   const buffer = Float32Array.from(gray);
-  const { kernel, serpentine } = method;
+  const taps = kernelTaps(method.kernel, width);
+  const { divisor, count, dx, dy, weight, reach } = taps;
 
   for (let y = 0; y < height; y++) {
-    const reverse = serpentine && y % 2 === 1;
+    const reverse = method.serpentine && y % 2 === 1;
     const dir = reverse ? -1 : 1;
+    const offsets = reverse ? taps.backward : taps.forward;
+    const inner = y + taps.depth < height;
     for (let step = 0; step < width; step++) {
       const x = reverse ? width - 1 - step : step;
       const p = y * width + x;
-      if (transparent?.[p]) continue;
-      const value = buffer[p] < 128 ? 0 : 255;
-      const unit = ((buffer[p] - value) / kernel.divisor) * diffusion;
+      if (transparent !== null && transparent[p]) continue;
+      const v = buffer[p];
+      const value = v < 128 ? 0 : 255;
+      const unit = ((v - value) / divisor) * diffusion;
       out[p] = value;
 
-      for (const [dx, dy, weight] of kernel.taps) {
-        const nx = x + dx * dir;
-        const ny = y + dy;
+      if (inner && x >= reach && x < width - reach) {
+        for (let k = 0; k < count; k++) {
+          buffer[p + offsets[k]] += unit * weight[k];
+        }
+        continue;
+      }
+      for (let k = 0; k < count; k++) {
+        const nx = x + dx[k] * dir;
+        const ny = y + dy[k];
         if (nx >= 0 && nx < width && ny < height) {
-          buffer[ny * width + nx] += unit * weight;
+          buffer[ny * width + nx] += unit * weight[k];
         }
       }
     }

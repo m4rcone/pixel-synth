@@ -1,5 +1,6 @@
 import type { PaletteMatch } from "@/lib/palettes";
 import { getMethod, RANDOM_SEED } from "./dither";
+import { kernelTaps } from "./matrices";
 import {
   createPixels,
   createRandom,
@@ -77,23 +78,33 @@ function ditherRamp(
     Math.min(levels - 1, Math.max(0, Math.round(v / step)));
 
   if (method.kind === "diffusion") {
-    const { kernel, serpentine } = method;
     const transparent = transparentMask(src);
+    const taps = kernelTaps(method.kernel, width);
+    const { divisor, count, dx, dy, weight, reach } = taps;
     for (let y = 0; y < height; y++) {
-      const reverse = serpentine && y % 2 === 1;
+      const reverse = method.serpentine && y % 2 === 1;
       const dir = reverse ? -1 : 1;
+      const offsets = reverse ? taps.backward : taps.forward;
+      const inner = y + taps.depth < height;
       for (let s = 0; s < width; s++) {
         const x = reverse ? width - 1 - s : s;
         const p = y * width + x;
-        if (transparent?.[p]) continue;
-        const index = quantize(gray[p]);
-        const unit = ((gray[p] - index * step) / kernel.divisor) * diffusion;
+        if (transparent !== null && transparent[p]) continue;
+        const v = gray[p];
+        const index = quantize(v);
+        const unit = ((v - index * step) / divisor) * diffusion;
         out[p] = index;
-        for (const [dx, dy, weight] of kernel.taps) {
-          const nx = x + dx * dir;
-          const ny = y + dy;
+        if (inner && x >= reach && x < width - reach) {
+          for (let k = 0; k < count; k++) {
+            gray[p + offsets[k]] += unit * weight[k];
+          }
+          continue;
+        }
+        for (let k = 0; k < count; k++) {
+          const nx = x + dx[k] * dir;
+          const ny = y + dy[k];
           if (nx >= 0 && nx < width && ny < height) {
-            gray[ny * width + nx] += unit * weight;
+            gray[ny * width + nx] += unit * weight[k];
           }
         }
       }
@@ -129,17 +140,20 @@ function ditherColor(
       buffer[p * 3 + 1] = data[p * 4 + 1];
       buffer[p * 3 + 2] = data[p * 4 + 2];
     }
-    const { kernel, serpentine } = method;
     const transparent = transparentMask(src);
     const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
+    const taps = kernelTaps(method.kernel, width);
+    const { divisor, count, dx, dy, weight, reach } = taps;
 
     for (let y = 0; y < height; y++) {
-      const reverse = serpentine && y % 2 === 1;
+      const reverse = method.serpentine && y % 2 === 1;
       const dir = reverse ? -1 : 1;
+      const offsets = reverse ? taps.backward : taps.forward;
+      const inner = y + taps.depth < height;
       for (let s = 0; s < width; s++) {
         const x = reverse ? width - 1 - s : s;
         const p = y * width + x;
-        if (transparent?.[p]) continue;
+        if (transparent !== null && transparent[p]) continue;
         // Clamping before matching keeps accumulated error from running away
         // when the palette can't reach a color (e.g. no pure white).
         const r = clamp(buffer[p * 3]);
@@ -148,17 +162,26 @@ function ditherColor(
         const index = nearest(r, g, b);
         const [pr, pg, pb] = palette[index];
         out[p] = index;
-        const er = ((r - pr) / kernel.divisor) * diffusion;
-        const eg = ((g - pg) / kernel.divisor) * diffusion;
-        const eb = ((b - pb) / kernel.divisor) * diffusion;
-        for (const [dx, dy, weight] of kernel.taps) {
-          const nx = x + dx * dir;
-          const ny = y + dy;
+        const er = ((r - pr) / divisor) * diffusion;
+        const eg = ((g - pg) / divisor) * diffusion;
+        const eb = ((b - pb) / divisor) * diffusion;
+        if (inner && x >= reach && x < width - reach) {
+          for (let k = 0; k < count; k++) {
+            const q = (p + offsets[k]) * 3;
+            buffer[q] += er * weight[k];
+            buffer[q + 1] += eg * weight[k];
+            buffer[q + 2] += eb * weight[k];
+          }
+          continue;
+        }
+        for (let k = 0; k < count; k++) {
+          const nx = x + dx[k] * dir;
+          const ny = y + dy[k];
           if (nx >= 0 && nx < width && ny < height) {
             const q = (ny * width + nx) * 3;
-            buffer[q] += er * weight;
-            buffer[q + 1] += eg * weight;
-            buffer[q + 2] += eb * weight;
+            buffer[q] += er * weight[k];
+            buffer[q + 1] += eg * weight[k];
+            buffer[q + 2] += eb * weight[k];
           }
         }
       }
@@ -221,7 +244,7 @@ function thresholdOffsets(
  * of RGB. Results are cached on a 5-bit-per-channel grid, which is exact
  * enough for matching and makes large images fast.
  */
-function createNearest(palette: Rgb[]) {
+export function createNearest(palette: Rgb[]) {
   const cache = new Int16Array(32 * 32 * 32).fill(-1);
   const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
 

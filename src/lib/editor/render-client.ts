@@ -94,6 +94,14 @@ export class RenderClient {
     this.post({ type: "source", frames });
   }
 
+  /**
+   * Lets go of the source here and in the worker (up to 100 MB for an
+   * animation). A render still running there stops, as with a new source.
+   */
+  clear() {
+    this.setSource([]);
+  }
+
   /** Renders one frame (the only one of a still image). */
   async render(settings: EditorSettings, frame = 0): Promise<RenderResult> {
     let result: RenderResult | null = null;
