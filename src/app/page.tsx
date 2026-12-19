@@ -3,6 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { FaqList } from "@/components/faq-list";
 import { AnimatedGifDemo } from "@/components/landing/animated-gif-demo";
+import { DiffusionDemo } from "@/components/landing/diffusion-demo";
+import { DitheredWords } from "@/components/landing/dithered-words";
+import { HeroStrip } from "@/components/landing/hero-strip";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import {
   HeroInstrument,
@@ -26,10 +29,10 @@ import {
 } from "@/lib/algorithms";
 import { MAX_ANIMATION_FRAMES } from "@/lib/editor/animation-limits";
 import { EXPORT_FACTORS } from "@/lib/editor/export";
-import { SUPPORTED_IMAGE_TYPES } from "@/lib/editor/load-image";
 import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
 import extractedColors from "@/data/sample-extracted-palette.json";
 import { faqStructuredData } from "@/lib/faq";
+import { BUG_REPORT_URL, FEATURE_IDEA_URL } from "@/lib/feedback";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { paletteHref } from "@/lib/palette-guides";
 import {
@@ -47,9 +50,12 @@ import {
   HERO_VARIANT_PATTERN,
   HERO_SIZE,
   heroVariant,
+  PALETTE_PREVIEW_SIZE,
+  palettePreview,
   PIXEL_ART_PREVIEW,
 } from "@/lib/samples";
 import { absoluteUrl, siteConfig } from "@/lib/site";
+import { cn } from "@/lib/utils";
 
 const SAMPLE_LINK = "/editor?sample=1";
 const ANIMATED_SAMPLE_LINK = "/editor?sample=animated";
@@ -70,21 +76,49 @@ const HERO_PALETTE_LIST = HERO_PALETTES.map((id): HeroPaletteInfo => {
 });
 
 const MAX_EXPORT_FACTOR = EXPORT_FACTORS.at(-1);
-const INPUT_FORMATS = SUPPORTED_IMAGE_TYPES.map((type) =>
-  type.replace("image/", "").replace("jpeg", "JPEG").toUpperCase(),
-)
-  .join(", ")
-  .replace("WEBP", "WebP");
 
-/** The equipment plate: the practical answers before the FAQ. */
-const SPECS: { label: string; value: string; numeric?: boolean }[] = [
-  { label: "Algorithms", value: String(ALGORITHMS.length), numeric: true },
-  { label: "Palettes", value: String(PALETTE_PRESETS.length), numeric: true },
-  { label: "Uploads", value: "0", numeric: true },
-  { label: "PNG export", value: `×1 to ×${MAX_EXPORT_FACTOR}` },
-  { label: "Animated GIF", value: `Up to ${MAX_ANIMATION_FRAMES} frames` },
-  { label: "Opens", value: INPUT_FORMATS },
+/** The numbers row under the strip; plain numbers count up as it scrolls in. */
+const STATS: { value: string; count?: boolean; label: string }[] = [
+  {
+    value: String(ALGORITHMS.length),
+    count: true,
+    label: "dithering algorithms, from Floyd–Steinberg to halftone screens",
+  },
+  {
+    value: String(PALETTE_PRESETS.length),
+    count: true,
+    label: "retro palettes, plus colors from your image or your own",
+  },
+  {
+    value: "0",
+    count: true,
+    label: "bytes uploaded. Every pixel stays on your device",
+  },
+  {
+    value: `×${MAX_EXPORT_FACTOR}`,
+    label: "PNG export, every pixel a crisp block",
+  },
+  {
+    value: String(MAX_ANIMATION_FRAMES),
+    count: true,
+    label: "GIF frames, all dithered with one shared palette",
+  },
 ];
+
+/** Hairlines between the stats: two columns on phones, one row from lg. */
+const statCell = (index: number) =>
+  cn(
+    "border-line flex flex-col gap-3 py-8 sm:py-10",
+    index % 2 === 0 ? "border-r pr-4" : "pl-4",
+    index < STATS.length - 1 && "border-b",
+    index === STATS.length - 1 && "col-span-2 border-r-0",
+    "lg:col-span-1 lg:border-r lg:border-b-0 lg:px-6",
+    index === 0 && "lg:pl-0",
+    index === STATS.length - 1 && "lg:border-r-0 lg:pr-0",
+  );
+
+/** Space between the landing's sections, and the hairline above each. */
+const band = "border-line px-page border-t py-20 lg:py-28";
 
 const homeStructuredData = [
   {
@@ -142,224 +176,262 @@ export default function HomePage() {
 
       <SiteHeader />
 
-      <div className="mx-auto flex max-w-6xl flex-col px-4 sm:px-8">
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="flex flex-1 flex-col focus:outline-hidden"
-        >
-          <section className="grid items-center gap-12 pt-12 pb-16 lg:pt-20 lg:pb-20 xl:grid-cols-2">
-            <div className="flex max-w-xl flex-col gap-7">
-              <h1
-                tabIndex={-1}
-                className="font-display text-display focus:outline-hidden"
-              >
-                <span className="text-accent mb-4 block font-sans text-base font-semibold tracking-normal">
-                  Online dithering & pixel art converter
-                </span>
-                <span className="block">Smooth in.</span>
-                <span className="block">Dither out.</span>
-              </h1>
-
-              <p className="text-fg-muted max-w-md text-lg leading-relaxed">
-                Turn photos and animated GIFs into{" "}
-                <span className="whitespace-nowrap">1-bit</span>, halftone or
-                pixel art for album covers, game sprites, posters and laser
-                engraving. Every pixel is processed on your device.
-              </p>
-
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button asChild size="lg">
-                    <Link href="/editor">Dither your image</Link>
-                  </Button>
-                  <Button asChild size="lg" variant="outline">
-                    <Link href={SAMPLE_LINK}>Try the sample</Link>
-                  </Button>
-                </div>
-                <p className="text-section text-fg-muted">
-                  No account · No watermark · No upload
-                </p>
-              </div>
-
-              <ol
-                aria-label="How it works"
-                className="text-section text-fg flex flex-wrap items-center gap-x-3 gap-y-1"
-              >
-                {["Load", "Tune", "Export"].map((step, index) => (
-                  <li key={step} className="flex items-center gap-3">
-                    {index > 0 && (
-                      <span aria-hidden="true" className="text-fg-muted">
-                        →
-                      </span>
-                    )}
-                    {step}
-                  </li>
-                ))}
-              </ol>
-            </div>
-
-            <HeroInstrument
-              algorithms={HERO_ALGORITHM_LIST}
-              palettes={HERO_PALETTE_LIST}
-              variantPattern={HERO_VARIANT_PATTERN}
-              size={HERO_SIZE}
-              original={HERO_ORIGINAL}
-            />
-          </section>
-
-          <section aria-label="Specifications" className="pb-20">
-            {/* Cells on a 1 px gap over the line color: one hairline between
-                cells at every column count, none doubled against the frame. */}
-            <dl
-              data-reveal
-              className="border-line-strong bg-line grid grid-cols-2 gap-px overflow-hidden rounded-lg border sm:grid-cols-3 lg:grid-cols-6"
-            >
-              {SPECS.map((spec) => (
-                <div
-                  key={spec.label}
-                  className="bg-raised flex flex-col gap-2 p-4"
-                >
-                  <dt className="text-section text-fg-muted order-2">
-                    {spec.label}
-                  </dt>
-                  <dd
-                    className={
-                      spec.numeric
-                        ? "order-1 font-mono text-2xl tabular-nums"
-                        : "order-1 text-sm leading-snug"
-                    }
-                  >
-                    {spec.numeric ? (
-                      <>
-                        {/* The visible copy counts up as it scrolls in. */}
-                        <span aria-hidden="true" data-count={spec.value}>
-                          {spec.value}
-                        </span>
-                        <span className="sr-only">{spec.value}</span>
-                      </>
-                    ) : (
-                      spec.value
-                    )}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-
-          <section aria-labelledby="algorithms-heading" className="pb-20">
-            <SectionHead
-              id="algorithms-heading"
-              title={`${ALGORITHMS.length} dithering algorithms, four families`}
-              link={{
-                label: `Compare all ${ALGORITHMS.length}`,
-                href: "/algorithms",
-              }}
-            >
-              The same terminal through one algorithm from each family. Every
-              algorithm has its own page with a before and after.
-            </SectionHead>
-            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {ALGORITHM_CATEGORIES.map((category) => (
-                <FamilyCard key={category.id} category={category.id} />
-              ))}
-            </ul>
-          </section>
-
-          <section aria-labelledby="palettes-heading" className="pb-20">
-            <SectionHead
-              id="palettes-heading"
-              title="Retro palettes: Game Boy, NES, PICO-8, CGA"
-              link={{
-                label: `All ${PALETTE_PRESETS.length} palettes`,
-                href: "/palettes",
-              }}
-            >
-              Dither straight to the colors of a console, a print process or
-              your own image. Each palette matches by color or by brightness.
-            </SectionHead>
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {FEATURED_PALETTES.map((id) => {
-                const palette = getPalettePreset(id);
-                return (
-                  palette && (
-                    <Cartridge
-                      key={id}
-                      name={palette.name}
-                      href={paletteHref(id)}
-                      colors={palette.colors}
-                      detail={`Matches by ${palette.match}`}
-                    />
-                  )
-                );
-              })}
-              <Cartridge
-                name="Your colors"
-                href="/palettes#group-dynamic"
-                colors={extractedColors}
-                count={`${MIN_PALETTE_COLORS}–${MAX_PALETTE_COLORS} colors`}
-                detail="From your image or by hand"
-              />
-            </ul>
-          </section>
-
-          <section
-            aria-labelledby="pixel-art-heading"
-            className="grid items-center gap-8 pb-20 lg:grid-cols-2 lg:gap-12"
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex flex-col focus:outline-hidden"
+      >
+        <section className="px-page grid gap-10 pt-14 pb-14 md:pt-20 lg:grid-cols-12 lg:items-end lg:gap-8 lg:pt-28 lg:pb-20">
+          <h1
+            tabIndex={-1}
+            className="font-display text-hero focus:outline-hidden lg:col-span-8"
           >
-            <figure
-              data-reveal
-              className="border-line-strong bg-well rounded-lg border p-3"
-            >
-              {/* Holds the coarse-to-native "enhance" canvas while it plays. */}
-              <div className="relative">
-                <Image
-                  data-enhance
-                  src={PIXEL_ART_PREVIEW.src}
-                  alt={`The sample image at ${PIXEL_ART_PREVIEW.width} by ${PIXEL_ART_PREVIEW.height} pixels, PICO-8 palette, 2×2 Bayer pattern`}
-                  width={PIXEL_ART_PREVIEW.width}
-                  height={PIXEL_ART_PREVIEW.height}
-                  unoptimized
-                  className="pixelated w-full"
-                />
+            <span className="text-label mb-6 flex items-center gap-2.5 font-sans tracking-normal">
+              <span aria-hidden="true" className="bg-fg size-1.5" />
+              Online dithering & pixel art converter
+            </span>
+            <span className="block">Smooth in.</span>
+            <span className="block whitespace-nowrap">
+              {/* The phrase's box is 4.61 × 0.94 em: 148 × 30 cells. */}
+              <DitheredWords columns={148} rows={30}>
+                Dither out.
+              </DitheredWords>
+              <span aria-hidden="true" className="hero-caret animate-caret" />
+            </span>
+          </h1>
+
+          <div className="flex flex-col gap-7 lg:col-span-4 lg:pb-2">
+            <p className="text-body text-fg-muted">
+              Turn photos and animated GIFs into{" "}
+              <span className="whitespace-nowrap">1-bit</span>, halftone or
+              pixel art for album covers, game sprites, posters and laser
+              engraving.{" "}
+              <span className="text-fg">
+                Every pixel is processed on your device.
+              </span>
+            </p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Button asChild size="lg">
+                <Link href="/editor">Dither your image</Link>
+              </Button>
+              <Button asChild size="lg" variant="outline">
+                <Link href={SAMPLE_LINK}>Try the sample</Link>
+              </Button>
+            </div>
+            <p className="text-readout text-fg-subtle">
+              No account · No watermark · No upload
+            </p>
+          </div>
+        </section>
+
+        <HeroStrip />
+
+        <section aria-label="In numbers">
+          <dl data-reveal className="px-page grid grid-cols-2 lg:grid-cols-5">
+            {STATS.map((stat, index) => (
+              <div key={stat.label} className={statCell(index)}>
+                <dt className="text-fg-muted order-2 max-w-56 text-sm leading-snug">
+                  {stat.label}
+                </dt>
+                <dd className="font-pixel text-title order-1 font-normal tracking-normal">
+                  {stat.count ? (
+                    <>
+                      {/* The visible copy counts up as it scrolls in. */}
+                      <span aria-hidden="true" data-count={stat.value}>
+                        {stat.value}
+                      </span>
+                      <span className="sr-only">{stat.value}</span>
+                    </>
+                  ) : (
+                    stat.value
+                  )}
+                </dd>
               </div>
-              <figcaption className="text-readout text-fg-muted mt-2">
-                {PIXEL_ART_PREVIEW.width} × {PIXEL_ART_PREVIEW.height} px, shown
-                enlarged
-              </figcaption>
-            </figure>
-            <div data-reveal className="flex max-w-lg flex-col gap-5">
-              <h2 id="pixel-art-heading" className="font-display text-title">
-                Photo to pixel art in one click
+            ))}
+          </dl>
+        </section>
+
+        <section aria-labelledby="editor-heading" className={band}>
+          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-8">
+            <div
+              data-reveal
+              className="flex flex-col items-start gap-5 lg:col-span-5"
+            >
+              <p className="text-eyebrow text-fg-subtle">The editor</p>
+              <h2
+                id="editor-heading"
+                className="font-display text-title text-balance"
+              >
+                A real editor, not a filter.
               </h2>
-              <p className="text-fg-muted text-lg leading-relaxed">
+              <p className="text-fg-muted max-w-md leading-relaxed">
+                Undo anything, compare with the original, save looks of your own
+                and share the exact settings as a link. Try it here: every
+                algorithm with every palette, on the sample.
+              </p>
+              <Link href="/editor" className={`${textLink} text-sm`}>
+                Open the editor →
+              </Link>
+            </div>
+            <div
+              data-reveal
+              className="flex justify-center lg:col-span-7 lg:justify-end"
+            >
+              <HeroInstrument
+                algorithms={HERO_ALGORITHM_LIST}
+                palettes={HERO_PALETTE_LIST}
+                variantPattern={HERO_VARIANT_PATTERN}
+                size={HERO_SIZE}
+                original={HERO_ORIGINAL}
+              />
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="diffusion-heading" className={band}>
+          <DiffusionDemo>
+            <div data-reveal className="flex flex-col gap-4">
+              <p className="text-eyebrow text-fg-subtle">How dithering works</p>
+              <h2 id="diffusion-heading" className="font-display text-title">
+                One pixel at a time.
+              </h2>
+              <p className="text-body text-fg-muted">
+                Each pixel is rounded to black or white, and what was lost is
+                pushed onto the neighbors still waiting. Floyd–Steinberg splits
+                it four ways, so the average tone survives: a 25% gray comes out
+                as one lit pixel in four.
+              </p>
+            </div>
+          </DiffusionDemo>
+        </section>
+
+        <section aria-labelledby="algorithms-heading" className={band}>
+          <SectionHead
+            id="algorithms-heading"
+            eyebrow="Algorithms"
+            title={`${ALGORITHMS.length} algorithms, four families.`}
+            link={{
+              label: `Compare all ${ALGORITHMS.length}`,
+              href: "/algorithms",
+            }}
+          >
+            The same terminal through one algorithm from each family. Every
+            algorithm has its own page with a before and after.
+          </SectionHead>
+          <ul className="grid gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-4">
+            {ALGORITHM_CATEGORIES.map((category) => (
+              <FamilyCard key={category.id} category={category.id} />
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="palettes-heading" className={band}>
+          <SectionHead
+            id="palettes-heading"
+            eyebrow="Palettes"
+            title={
+              <>
+                Game Boy, NES, <span className="whitespace-nowrap">PICO-8</span>
+                , CGA. And yours.
+              </>
+            }
+            link={{
+              label: `All ${PALETTE_PRESETS.length} palettes`,
+              href: "/palettes",
+            }}
+          >
+            Dither straight to the colors of a console, a print process or your
+            own image. Each palette matches by color or by brightness.
+          </SectionHead>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
+            {FEATURED_PALETTES.map((id) => {
+              const palette = getPalettePreset(id);
+              return (
+                palette && (
+                  <PaletteCard
+                    key={id}
+                    name={palette.name}
+                    href={paletteHref(id)}
+                    image={palettePreview(id)}
+                    colors={palette.colors}
+                    detail={`by ${palette.match}`}
+                  />
+                )
+              );
+            })}
+            <PaletteCard
+              name="Your colors"
+              href="/palettes#group-dynamic"
+              image={palettePreview("extracted")}
+              colors={extractedColors}
+              count={`${MIN_PALETTE_COLORS}–${MAX_PALETTE_COLORS}`}
+              detail="from your image"
+            />
+          </ul>
+        </section>
+
+        <section aria-label="Pixel art and animated GIFs" className={band}>
+          <div className="grid gap-16 lg:grid-cols-2 lg:gap-8">
+            <article
+              aria-labelledby="pixel-art-heading"
+              className="flex flex-col gap-5"
+            >
+              <figure
+                data-reveal
+                className="bg-well mb-3 flex flex-col gap-4 rounded-xl p-5 sm:p-8"
+              >
+                {/* Holds the coarse-to-native "enhance" canvas while it plays. */}
+                <div className="relative">
+                  <Image
+                    data-enhance
+                    src={PIXEL_ART_PREVIEW.src}
+                    alt={`The sample image at ${PIXEL_ART_PREVIEW.width} by ${PIXEL_ART_PREVIEW.height} pixels, PICO-8 palette, 2×2 Bayer pattern`}
+                    width={PIXEL_ART_PREVIEW.width}
+                    height={PIXEL_ART_PREVIEW.height}
+                    unoptimized
+                    className="pixelated w-full"
+                  />
+                </div>
+                <figcaption className="text-readout text-fg-muted">
+                  {PIXEL_ART_PREVIEW.width} × {PIXEL_ART_PREVIEW.height} px ·
+                  PICO-8 · Bayer 2×2 · shown enlarged
+                </figcaption>
+              </figure>
+              <h2 id="pixel-art-heading" className="font-display text-heading">
+                Photo to pixel art in one click.
+              </h2>
+              <p className="text-fg-muted max-w-xl leading-relaxed">
                 The pixel art preset shrinks any image to about 128 × 96 pixels’
                 worth of detail, whatever its shape, snaps it to PICO-8 with a
                 2×2 Bayer pattern and exports crisp at ×4 or ×8. For sprites and
                 game assets, save at ×1: dithered images export as indexed PNGs.
               </p>
-              <Button asChild size="lg" className="self-start">
+              <Button asChild variant="outline" className="self-start">
                 <Link href={PIXEL_ART_LINK}>Try the pixel art preset</Link>
               </Button>
-            </div>
-          </section>
+            </article>
 
-          <section
-            aria-labelledby="gif-heading"
-            className="grid items-center gap-8 pb-20 lg:grid-cols-2 lg:gap-12"
-          >
-            <div
-              data-reveal
-              className="flex max-w-lg flex-col gap-5 lg:order-2"
+            <article
+              aria-labelledby="gif-heading"
+              className="flex flex-col gap-5"
             >
-              <h2 id="gif-heading" className="font-display text-title">
-                Dither animated GIFs
+              <div data-reveal className="mb-3 min-w-0">
+                <AnimatedGifDemo
+                  src={ANIMATED_DITHER.src}
+                  still={ANIMATED_DITHER.still}
+                  width={ANIMATED_DITHER.width}
+                  height={ANIMATED_DITHER.height}
+                  alt={`The animated sample, a neon grid rolling toward a striped sun, dithered with ${algorithmName(ANIMATED_DITHER.algorithm)} and the ${paletteName(ANIMATED_DITHER.palette)} palette`}
+                  caption={`${ANIMATED_SAMPLE.frames} frames · ${ANIMATED_SAMPLE.delay} ms · ${algorithmName(ANIMATED_DITHER.algorithm)} · ${paletteName(ANIMATED_DITHER.palette)}`}
+                />
+              </div>
+              <h2 id="gif-heading" className="font-display text-heading">
+                Animated GIFs, frame by frame.
               </h2>
-              <p className="text-fg-muted text-lg leading-relaxed">
-                Open a GIF and every frame is dithered with one shared palette,
-                so colors hold still from frame to frame. Up to{" "}
-                {MAX_ANIMATION_FRAMES} frames, exported as a GIF that loops like
-                the original. Ordered patterns like{" "}
+              <p className="text-fg-muted max-w-xl leading-relaxed">
+                Every frame is dithered with one shared palette, so colors hold
+                still. Up to {MAX_ANIMATION_FRAMES} frames, saved as a GIF that
+                loops like the original. Ordered patterns like{" "}
                 <Link href="/algorithms/bayer-8-8" className={textLink}>
                   Bayer
                 </Link>{" "}
@@ -371,50 +443,51 @@ export default function HomePage() {
               </p>
               <Link
                 href={ANIMATED_SAMPLE_LINK}
-                className={`${textLink} self-start`}
+                className={`${textLink} self-start text-sm`}
               >
-                Open the animated sample
+                Open the animated sample →
               </Link>
-            </div>
-            <div data-reveal className="min-w-0">
-              <AnimatedGifDemo
-                src={ANIMATED_DITHER.src}
-                still={ANIMATED_DITHER.still}
-                width={ANIMATED_DITHER.width}
-                height={ANIMATED_DITHER.height}
-                alt={`The animated sample, a neon grid rolling toward a striped sun, dithered with ${algorithmName(ANIMATED_DITHER.algorithm)} and the ${paletteName(ANIMATED_DITHER.palette)} palette`}
-                caption={`${ANIMATED_SAMPLE.frames} frames · ${ANIMATED_SAMPLE.delay} ms · ${algorithmName(ANIMATED_DITHER.algorithm)} · ${paletteName(ANIMATED_DITHER.palette)}`}
-              />
-            </div>
-          </section>
+            </article>
+          </div>
+        </section>
 
-          <section data-reveal aria-labelledby="faq-heading" className="pb-20">
-            <h2 id="faq-heading" className="font-display text-title mb-8">
-              Frequently asked questions
-            </h2>
-            <FaqList faq={HOME_FAQ} />
-          </section>
-
-          <section
-            data-reveal
-            aria-labelledby="cta-heading"
-            className="border-line-strong bg-raised mb-16 flex flex-col items-start gap-6 rounded-xl border px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10"
-          >
-            <p id="cta-heading" className="text-heading max-w-md font-semibold">
-              Load an image. Pick an algorithm.{" "}
-              <span className="text-fg-muted">Export.</span>
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Button asChild size="lg">
-                <Link href="/editor">Dither your image</Link>
-              </Button>
-              <Button asChild size="lg" variant="outline">
-                <Link href={SAMPLE_LINK}>Try the sample</Link>
-              </Button>
+        <section aria-labelledby="faq-heading" className={cn(band, "mb-8")}>
+          <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
+            <div data-reveal className="flex flex-col gap-4 lg:col-span-4">
+              <p className="text-eyebrow text-fg-subtle">FAQ</p>
+              <h2 id="faq-heading" className="font-display text-title">
+                Questions, answered.
+              </h2>
+              <p className="text-hint text-fg-muted">
+                Something missing?{" "}
+                <a
+                  href={FEATURE_IDEA_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={textLink}
+                >
+                  Suggest a feature
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>{" "}
+                or{" "}
+                <a
+                  href={BUG_REPORT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={textLink}
+                >
+                  report a bug
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>{" "}
+                on GitHub.
+              </p>
             </div>
-          </section>
-        </main>
-      </div>
+            <div data-reveal className="lg:col-span-7 lg:col-start-6">
+              <FaqList faq={HOME_FAQ} className="max-w-none" />
+            </div>
+          </div>
+        </section>
+      </main>
       <SiteFooter />
     </div>
   );
@@ -422,33 +495,36 @@ export default function HomePage() {
 
 function SectionHead({
   id,
+  eyebrow,
   title,
   link,
   children,
 }: {
   id: string;
-  title: string;
+  eyebrow: string;
+  title: React.ReactNode;
   link?: { label: string; href: string };
   children: React.ReactNode;
 }) {
   return (
     <div
       data-reveal
-      className="mb-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-4"
+      className="mb-12 grid gap-x-8 gap-y-5 lg:mb-16 lg:grid-cols-12 lg:items-end"
     >
-      <div className="flex max-w-4xl flex-col gap-4">
-        <h2 id={id} className="font-display text-title">
+      <div className="flex flex-col gap-4 lg:col-span-7">
+        <p className="text-eyebrow text-fg-subtle">{eyebrow}</p>
+        <h2 id={id} className="font-display text-title text-balance">
           {title}
         </h2>
-        <p className="text-fg-muted max-w-2xl text-lg leading-relaxed">
-          {children}
-        </p>
       </div>
-      {link && (
-        <Link href={link.href} className={`${textLink} text-sm`}>
-          {link.label}
-        </Link>
-      )}
+      <div className="flex flex-col items-start gap-4 lg:col-span-4 lg:col-start-9">
+        <p className="text-fg-muted leading-relaxed">{children}</p>
+        {link && (
+          <Link href={link.href} className={`${textLink} text-sm`}>
+            {link.label} →
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
@@ -474,50 +550,52 @@ function FamilyCard({ category }: { category: AlgorithmCategory }) {
     <li
       data-reveal
       data-reveal-group="families"
-      className="group border-line-strong bg-raised hover:border-fg relative flex flex-col overflow-hidden rounded-lg border transition-colors"
+      className="group relative flex flex-col gap-4"
     >
-      <h3 className="text-section text-fg border-line truncate border-b px-4 py-3">
-        {family.name}
-      </h3>
-      {/* Neutral well. The card is narrower than the 400 px preview, so it is
-          scaled down smoothly (nearest-neighbor would add moiré). */}
-      <div className="bg-well border-line border-b">
-        <Image
-          src={lead.preview}
-          alt={previewAlt(lead)}
-          width={PREVIEW_SIZE}
-          height={PREVIEW_SIZE}
-          unoptimized
-          className="w-full"
-        />
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="flex flex-col gap-1">
+      {/* Narrower than the 400 px preview, so scaled down smoothly
+          (nearest-neighbor would add moiré). */}
+      <Image
+        src={lead.preview}
+        alt={previewAlt(lead)}
+        width={PREVIEW_SIZE}
+        height={PREVIEW_SIZE}
+        unoptimized
+        className="bg-well w-full"
+      />
+      <div className="flex flex-col gap-1">
+        <p className="text-hint text-fg-muted flex justify-between gap-2">
+          {family.name}
+          <span aria-hidden="true" className="text-readout">
+            {members.length}
+          </span>
+        </p>
+        <h3 className="font-display text-heading">
           {/* Stretched over the whole card. */}
           <Link
             href={`/algorithms/${lead.slug}`}
-            className={`text-heading group-hover:text-fg-strong font-semibold after:absolute after:inset-0 ${focusRing}`}
+            className={`group-hover:text-fg-strong after:absolute after:inset-0 ${focusRing}`}
           >
             {lead.shortName}
           </Link>
-          <p className="text-readout text-fg-muted">
-            {[lead.author, lead.year].filter(Boolean).join(" · ")}
-          </p>
-        </div>
-        <div className="border-line mt-auto border-t pt-3">
-          <Link
-            href={`/algorithms#family-${category}`}
-            className={`${textLink} relative z-10 text-sm`}
-          >
-            +{others.length} more
-            <span className="sr-only">
-              {" "}
-              {family.name.toLowerCase()}{" "}
-              {others.length === 1 ? "algorithm" : "algorithms"}
-            </span>
-          </Link>
-        </div>
+        </h3>
+        <p className="text-readout text-fg-subtle">
+          {[lead.author, lead.year].filter(Boolean).join(" · ")}
+        </p>
       </div>
+      <p className="text-fg-muted text-sm leading-relaxed">
+        {family.description}
+      </p>
+      <Link
+        href={`/algorithms#family-${category}`}
+        className={`${textLink} relative z-10 self-start text-sm`}
+      >
+        +{others.length} more
+        <span className="sr-only">
+          {" "}
+          {family.name.toLowerCase()}{" "}
+          {others.length === 1 ? "algorithm" : "algorithms"}
+        </span>
+      </Link>
     </li>
   );
 }
@@ -533,15 +611,17 @@ const FEATURED_PALETTES = [
   "cyanotype",
 ];
 
-function Cartridge({
+function PaletteCard({
   name,
   href,
+  image,
   colors,
-  count = `${colors.length} colors`,
+  count = String(colors.length),
   detail,
 }: {
   name: string;
   href: string;
+  image: string;
   colors: readonly string[];
   count?: string;
   detail: string;
@@ -550,37 +630,49 @@ function Cartridge({
     <li
       data-reveal
       data-reveal-group="palettes"
-      className="group border-line-strong bg-raised hover:border-fg relative flex flex-col overflow-hidden rounded-lg border transition-colors"
+      className="group relative flex min-w-0 flex-col gap-3"
     >
-      {/* Loads one color at a time as it scrolls in: 360 ms per strip. */}
-      <div
-        aria-hidden="true"
-        data-strip
-        className="flex h-10"
-        style={{ "--swatch-step": `${360 / colors.length}ms` } as CSSProperties}
-      >
-        {colors.map((color, index) => (
-          <span
-            key={index}
-            className="flex-1"
-            style={{ backgroundColor: color, "--i": index } as CSSProperties}
-          />
-        ))}
-      </div>
-      <div className="border-line flex flex-1 flex-col gap-2 border-t p-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="min-w-0 truncate text-sm font-semibold">
-            {/* Stretched over the whole cartridge. */}
-            <Link
-              href={href}
-              className={`group-hover:text-fg-strong after:absolute after:inset-0 ${focusRing}`}
-            >
-              {name}
-            </Link>
-          </h3>
-          <span className="text-section text-fg-muted shrink-0">{count}</span>
+      <div className="bg-well">
+        {/* Narrower than the preview: scaled down smoothly. */}
+        <Image
+          src={image}
+          alt=""
+          width={PALETTE_PREVIEW_SIZE.width}
+          height={PALETTE_PREVIEW_SIZE.height}
+          unoptimized
+          className="w-full"
+        />
+        {/* Loads one color at a time as it scrolls in: 360 ms per strip. */}
+        <div
+          aria-hidden="true"
+          data-strip
+          className="flex h-2"
+          style={
+            { "--swatch-step": `${360 / colors.length}ms` } as CSSProperties
+          }
+        >
+          {colors.map((color, index) => (
+            <span
+              key={index}
+              className="flex-1"
+              style={{ backgroundColor: color, "--i": index } as CSSProperties}
+            />
+          ))}
         </div>
-        <p className="text-readout text-fg-muted truncate">{detail}</p>
+      </div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <h3 className="text-label min-w-0 truncate">
+          {/* Stretched over the whole card. */}
+          <Link
+            href={href}
+            className={`group-hover:text-fg-strong after:absolute after:inset-0 ${focusRing}`}
+          >
+            {name}
+          </Link>
+        </h3>
+        <span className="text-readout text-fg-muted">
+          {count} · {detail}
+        </span>
       </div>
     </li>
   );

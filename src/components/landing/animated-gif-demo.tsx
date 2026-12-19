@@ -46,8 +46,8 @@ export function AnimatedGifDemo({
   );
 
   return (
-    <figure className="flex flex-col gap-3">
-      <div className="bg-well border-line-strong rounded-lg border p-3">
+    <figure className="bg-well flex flex-col gap-4 rounded-xl p-5 sm:p-8">
+      <div>
         {choice === null ? (
           <>
             {image(src, "motion-reduce:hidden")}
@@ -57,16 +57,16 @@ export function AnimatedGifDemo({
           image(playing ? src : still)
         )}
       </div>
-      <figcaption className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-readout text-fg-muted">{caption}</span>
+      <figcaption className="flex items-center gap-3">
         <Button
-          variant="outline"
+          variant="quiet"
           size="icon-sm"
           aria-label={playing ? "Pause GIF" : "Play GIF"}
           onClick={() => setChoice(!playing)}
         >
           {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
         </Button>
+        <span className="text-readout text-fg-muted">{caption}</span>
       </figcaption>
     </figure>
   );

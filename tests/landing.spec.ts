@@ -33,7 +33,7 @@ test("a palette cartridge opens that palette's page", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   await page
-    .getByRole("region", { name: "Retro palettes: Game Boy, NES, PICO-8, CGA" })
+    .getByRole("region", { name: "Game Boy, NES, PICO-8, CGA. And yours." })
     .getByRole("link", { name: "PICO-8" })
     .click();
 
@@ -49,7 +49,7 @@ test("a cartridge without a page opens its card in the gallery", async ({
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   await page
-    .getByRole("region", { name: "Retro palettes: Game Boy, NES, PICO-8, CGA" })
+    .getByRole("region", { name: "Game Boy, NES, PICO-8, CGA. And yours." })
     .getByRole("link", { name: "Your colors" })
     .click();
 
