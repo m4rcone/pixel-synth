@@ -1,17 +1,19 @@
 "use client";
 
-import { useId, useState } from "react";
-import { ChevronDown, Sparkles, X } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import { Bookmark, Plus, X } from "lucide-react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useSavedPresets } from "@/hooks/use-saved-presets";
+import { sameValue } from "@/lib/editor/history";
 import {
   MAX_PRESET_NAME,
   presetCode,
   PRESETS,
   presetSettings,
   savedPresetSettings,
-  type Preset,
 } from "@/lib/editor/presets";
+import type { EditorSettings } from "@/lib/editor/settings";
+import { lookThumbnail } from "@/lib/samples";
 import { track } from "@/lib/track";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -21,119 +23,225 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useToast } from "@/components/ui/toast";
 
-const option = cn(
-  "hover:bg-hover flex w-full flex-col items-start gap-0.5 rounded-md px-2.5 py-2 text-left transition-colors",
-  focusRing,
-);
+type StatusProps = {
+  onStatusChange?: (message: string) => void;
+};
+
+type Look = {
+  id: string;
+  name: string;
+  /** Read by screen readers after the name. */
+  description: string;
+  /** The sample in this look; the visitor's own looks have none. */
+  thumbnail: string | null;
+  /** The settings it gives from the current ones; null if unreadable. */
+  apply: (current: EditorSettings) => EditorSettings | null;
+  /** For analytics: the curated look's id, or "saved". */
+  kind: string;
+};
 
 /**
- * Finished looks to start from, and the visitor's own, saved in this
- * browser. Each applies as one step, so undo takes it back.
+ * The looks as a grid of thumbnails: the curated ones (the sample in each
+ * look), then the visitor's own. One click applies one, as one step that
+ * undo takes back; the look the settings match is marked.
  */
-export function PresetsMenu({
-  onStatusChange,
-}: {
-  onStatusChange?: (message: string) => void;
-}) {
-  const { status } = useEditorState();
-  const [open, setOpen] = useState(false);
+export function LooksStrip({ onStatusChange }: StatusProps) {
+  const { status, committed, source } = useEditorState();
+  const { commit } = useEditorActions();
+  const { presets: saved } = useSavedPresets();
+  const toast = useToast();
+  const descriptionId = useId();
+
+  const looks = useMemo<Look[]>(() => {
+    const size = source && {
+      width: source.pixels.width,
+      height: source.pixels.height,
+    };
+    return [
+      ...PRESETS.map((preset) => ({
+        id: preset.id,
+        name: preset.name,
+        description: preset.description,
+        thumbnail: lookThumbnail(preset.id),
+        apply: (current: EditorSettings) =>
+          presetSettings(preset, current, size),
+        kind: preset.id,
+      })),
+      ...saved.map((preset) => ({
+        id: preset.id,
+        name: preset.name,
+        description: "Saved in this browser",
+        thumbnail: null,
+        apply: (current: EditorSettings) =>
+          savedPresetSettings(preset, current),
+        kind: "saved",
+      })),
+    ];
+  }, [saved, source]);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <ul className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-4">
+      {looks.map((look, index) => {
+        const next = look.apply(committed);
+        const current = next !== null && sameValue(next, committed);
+        return (
+          <li key={look.id} className="min-w-0">
+            <button
+              type="button"
+              disabled={status === "empty"}
+              aria-pressed={current}
+              aria-describedby={`${descriptionId}-${index}`}
+              onClick={() => {
+                if (!look.apply(committed)) {
+                  toast({ message: `${look.name} can’t be read any more.` });
+                  return;
+                }
+                commit((settings) => look.apply(settings) ?? settings);
+                track("preset_applied", { preset: look.kind });
+                onStatusChange?.(`${look.name} applied.`);
+              }}
+              className={cn(
+                "group flex w-full flex-col gap-1.5 rounded-xs text-left disabled:opacity-40",
+                focusRing,
+              )}
+            >
+              {look.thumbnail ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={look.thumbnail}
+                  alt=""
+                  width={72}
+                  height={48}
+                  className={cn(
+                    "bg-well aspect-3/2 h-auto w-full object-cover",
+                    current
+                      ? "ring-fg ring-offset-surface ring-2 ring-offset-2"
+                      : "group-hover:ring-line-strong group-hover:ring-1",
+                  )}
+                />
+              ) : (
+                <span
+                  className={cn(
+                    "bg-well text-fg-muted grid aspect-3/2 w-full place-items-center",
+                    current
+                      ? "ring-fg ring-offset-surface ring-2 ring-offset-2"
+                      : "ring-line group-hover:ring-line-strong ring-1",
+                  )}
+                >
+                  <Bookmark className="size-4" aria-hidden="true" />
+                </span>
+              )}
+              <span
+                className={cn(
+                  "text-hint w-full truncate",
+                  current ? "text-fg" : "text-fg-muted group-hover:text-fg",
+                )}
+              >
+                {look.name}
+              </span>
+            </button>
+            <span id={`${descriptionId}-${index}`} className="sr-only">
+              {look.description}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Saves the current settings as a look of the visitor's own (kept in this
+ * browser, shown with the others) and deletes the saved ones.
+ */
+export function PresetsMenu() {
+  const { status } = useEditorState();
+
+  return (
+    <Popover>
       <PopoverTrigger asChild>
         <Button
-          variant="outline"
+          variant="ghost"
+          size="sm"
           disabled={status === "empty"}
-          className="flex-1 justify-between"
+          className="-mr-2 px-2"
         >
-          <span className="flex items-center gap-2">
-            <Sparkles aria-hidden="true" />
-            Presets
-          </span>
-          <ChevronDown aria-hidden="true" className="text-fg-muted" />
+          <Plus aria-hidden="true" />
+          Save look
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        align="start"
-        aria-label="Presets"
+        align="end"
+        aria-label="Save look"
         collisionPadding={16}
-        className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col overflow-y-auto p-1.5"
+        className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col gap-3 overflow-y-auto"
       >
-        <PresetList
-          onApplied={(name) => {
-            setOpen(false);
-            onStatusChange?.(`${name} applied.`);
-          }}
-        />
+        <SaveLookForm />
       </PopoverContent>
     </Popover>
   );
 }
 
 /** Rendered only while the menu is open. */
-function PresetList({ onApplied }: { onApplied: (name: string) => void }) {
-  const { settings, source } = useEditorState();
-  const { commit } = useEditorActions();
+function SaveLookForm() {
+  const { settings } = useEditorState();
   const { presets: saved, save, remove } = useSavedPresets();
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const nameId = useId();
-  const size = source && {
-    width: source.pixels.width,
-    height: source.pixels.height,
-  };
-
-  function apply(preset: Preset) {
-    commit((current) => presetSettings(preset, current, size));
-    track("preset_applied", { preset: preset.id });
-    onApplied(preset.name);
-  }
 
   return (
     <>
-      <p className="text-section text-fg-muted px-2.5 pt-1.5 pb-1">Looks</p>
-      <ul>
-        {PRESETS.map((preset) => (
-          <li key={preset.id}>
-            <button
-              type="button"
-              className={option}
-              onClick={() => apply(preset)}
-            >
-              <span className="text-ui font-medium">{preset.name}</span>
-              <span className="text-hint text-fg-muted">
-                {preset.description}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="flex flex-col gap-2">
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const trimmed = name.trim();
+            if (!trimmed) return;
+            if (save(trimmed, presetCode(settings))) {
+              setName("");
+              setMessage(`${trimmed} saved.`);
+            } else {
+              setMessage("This browser won’t store looks right now.");
+            }
+          }}
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <label htmlFor={nameId} className="text-label text-fg-muted">
+              Look name
+            </label>
+            <input
+              id={nameId}
+              value={name}
+              maxLength={MAX_PRESET_NAME}
+              onChange={(event) => setName(event.target.value)}
+              autoComplete="off"
+              className="border-input text-ui focus-visible:outline-focus h-9 w-full rounded-full border bg-transparent px-3.5 outline-none focus-visible:outline-2"
+            />
+          </div>
+          <Button type="submit" variant="quiet" disabled={!name.trim()}>
+            Save
+          </Button>
+        </form>
+        {/* Always rendered, so screen readers track it before a message. */}
+        <p role="status" className="text-hint text-fg-muted">
+          {message}
+        </p>
+      </div>
 
-      <div className="border-line mt-1.5 border-t pt-1.5">
-        <p className="text-section text-fg-muted px-2.5 pt-1.5 pb-1">Yours</p>
+      <div className="border-line flex flex-col gap-1 border-t pt-3">
+        <p className="text-section text-fg">Saved in this browser</p>
         {saved.length > 0 ? (
           <ul>
             {saved.map((preset) => (
-              <li key={preset.id} className="flex items-center gap-1">
-                <button
-                  type="button"
-                  className={cn(option, "min-w-0 flex-1")}
-                  onClick={() => {
-                    const next = savedPresetSettings(preset, settings);
-                    if (!next) {
-                      setMessage(`${preset.name} can’t be read any more.`);
-                      return;
-                    }
-                    commit(next);
-                    track("preset_applied", { preset: "saved" });
-                    onApplied(preset.name);
-                  }}
-                >
-                  <span className="text-ui w-full truncate font-medium">
-                    {preset.name}
-                  </span>
-                </button>
+              <li
+                key={preset.id}
+                className="text-ui flex items-center justify-between gap-2"
+              >
+                <span className="min-w-0 truncate">{preset.name}</span>
                 <button
                   type="button"
                   aria-label={`Delete ${preset.name}`}
@@ -142,7 +250,7 @@ function PresetList({ onApplied }: { onApplied: (name: string) => void }) {
                     setMessage(`${preset.name} deleted.`);
                   }}
                   className={cn(
-                    "text-fg-muted hover:text-fg-strong hover:bg-hover grid size-8 shrink-0 place-items-center rounded-md transition-colors",
+                    "text-fg-muted hover:text-fg-strong hover:bg-hover grid size-8 shrink-0 place-items-center rounded-full transition-colors",
                     focusRing,
                   )}
                 >
@@ -152,46 +260,11 @@ function PresetList({ onApplied }: { onApplied: (name: string) => void }) {
             ))}
           </ul>
         ) : (
-          <p className="text-hint text-fg-muted px-2.5 pb-1">
-            Save these settings to use them on any image. They stay in this
-            browser.
+          <p className="text-hint text-fg-muted">
+            Looks you save join the others, ready for any image. They stay in
+            this browser.
           </p>
         )}
-        <form
-          className="flex items-end gap-2 px-2.5 pt-2 pb-1.5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const trimmed = name.trim();
-            if (!trimmed) return;
-            if (save(trimmed, presetCode(settings))) {
-              setName("");
-              setMessage(`${trimmed} saved.`);
-            } else {
-              setMessage("This browser won’t store presets right now.");
-            }
-          }}
-        >
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <label htmlFor={nameId} className="text-label text-fg-muted">
-              Preset name
-            </label>
-            <input
-              id={nameId}
-              value={name}
-              maxLength={MAX_PRESET_NAME}
-              onChange={(event) => setName(event.target.value)}
-              autoComplete="off"
-              className="border-input text-ui focus-visible:outline-focus h-9 w-full rounded-md border bg-transparent px-2.5 outline-none focus-visible:outline-2"
-            />
-          </div>
-          <Button type="submit" variant="outline" disabled={!name.trim()}>
-            Save preset
-          </Button>
-        </form>
-        {/* Always rendered, so screen readers track it before a message. */}
-        <p role="status" className="text-hint text-fg-muted px-2.5">
-          {message}
-        </p>
       </div>
     </>
   );

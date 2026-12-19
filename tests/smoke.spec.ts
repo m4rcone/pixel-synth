@@ -58,7 +58,7 @@ test("a still image renders, takes a palette and saves a PNG", async ({
   await expect(page.getByText("4 colors")).toBeVisible();
   await expect(live(page)).toContainText("Rendered image is ready");
 
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
@@ -82,7 +82,7 @@ test("an animated GIF renders every frame and saves a GIF", async ({
   await expect(live(page)).toContainText("Animation ready.", {
     timeout: 30_000,
   });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save animation" });
   await dialog.getByRole("button", { name: "Animated GIF" }).click();
   await dialog.getByRole("button", { name: /^1x,/ }).click();
@@ -129,7 +129,7 @@ test("a large photo taken sideways opens upright, scaled down", async ({
   });
   await expect(live(page)).toContainText("Rendered image is ready");
 
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   await expect(
     page
       .getByRole("dialog", { name: "Save image" })

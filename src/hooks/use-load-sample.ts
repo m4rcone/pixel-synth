@@ -12,7 +12,7 @@ const SAMPLES = { still: SAMPLE_IMAGE, animated: ANIMATED_SAMPLE };
 
 /**
  * Loads a bundled sample through the same path as an upload. Shared by the
- * dropzone's "Try a sample image" and "Try an animated sample" buttons and
+ * dropzone's sample cards (Synthwave sunset, Animated sample) and
  * the `?sample=1` and `?sample=animated` links.
  */
 export function useLoadSample() {

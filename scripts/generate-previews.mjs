@@ -7,6 +7,8 @@
 //   public/samples/        sample image (a synthwave sunset, scripts/sample-scene.mjs)
 //                          and its animated version (GIF)
 //   public/palettes/       palette previews of the sample, pixel art preset
+//   public/looks/          the sample in each of the editor's curated looks
+//                          (and public/samples/…-thumb.png, the sample cards')
 //   public/landing/        hero variants (algorithm × palette), the dithered
 //                          animated sample
 //   src/data/sample-extracted-palette.json  colors of the "From image" preview
@@ -15,6 +17,7 @@
 //
 //   node scripts/generate-previews.mjs           everything
 //   node scripts/generate-previews.mjs --icons   the app icons only
+//   node scripts/generate-previews.mjs --thumbnails   the editor's thumbnails only
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
@@ -115,7 +118,55 @@ const server = await createServer({
   appType: "custom",
 });
 
+/**
+ * The editor's thumbnails: the undithered sample for the empty editor's
+ * sample cards, and the Looks strip, the sample in each curated look as the
+ * preset would apply it from the defaults. Both twice the size shown.
+ */
+async function renderEditorThumbnails(sample) {
+  const { LOOK_THUMB_SIZE, SAMPLE_IMAGE, SAMPLE_THUMB, lookThumbnail } =
+    await server.ssrLoadModule("/src/lib/samples.ts");
+  writeFileSync(
+    join(root, "public", SAMPLE_THUMB.src.slice(1)),
+    encodePng(
+      makeSampleScene(SAMPLE_THUMB.width, SAMPLE_THUMB.height, { samples: 3 }),
+    ),
+  );
+  console.log(`→ ${SAMPLE_THUMB.src}`);
+
+  const { PRESETS, presetSettings } = await server.ssrLoadModule(
+    "/src/lib/editor/presets.ts",
+  );
+  const { DEFAULT_SETTINGS } = await server.ssrLoadModule(
+    "/src/lib/editor/settings.ts",
+  );
+  const { renderPixels } = await server.ssrLoadModule(
+    "/src/lib/editor/pipeline.ts",
+  );
+  const scene =
+    sample ?? makeSampleScene(SAMPLE_IMAGE.width, SAMPLE_IMAGE.height);
+  const size = { width: SAMPLE_IMAGE.width, height: SAMPLE_IMAGE.height };
+  const start = {
+    ...DEFAULT_SETTINGS,
+    scale: LOOK_THUMB_SIZE.width / SAMPLE_IMAGE.width,
+  };
+  rmSync(join(root, "public", "looks"), { recursive: true, force: true });
+  mkdirSync(join(root, "public", "looks"), { recursive: true });
+  for (const preset of PRESETS) {
+    const settings = presetSettings(preset, start, size);
+    const { pixels } = renderPixels(scene, settings, { dither: true });
+    const path = lookThumbnail(preset.id);
+    writeFileSync(join(root, "public", path.slice(1)), encodePng(pixels));
+    console.log(`→ ${path}`);
+  }
+}
+
 try {
+  if (process.argv.includes("--thumbnails")) {
+    await renderEditorThumbnails();
+    process.exit(0);
+  }
+
   // App icons. Sizes keep the mark on whole pixels; the 512 px icon leaves
   // the margin maskable icons need.
   const { MARK_CELLS, BRAND_COLORS } =
@@ -236,6 +287,7 @@ try {
     console.log(`→ ${path}`);
   };
   write(SAMPLE_IMAGE.src, sample);
+  await renderEditorThumbnails(sample);
 
   // Animated sample: the grid rolls and the sun's stripes move once per
   // loop. One 256-color palette for every frame, nearest color only

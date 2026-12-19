@@ -52,6 +52,8 @@ export type EditorState = {
   /** Committed settings to undo and redo, for the image loaded. */
   history: History<EditorSettings>;
   isRendering: boolean;
+  /** How long the last still render took, in ms (null for animations). */
+  renderMs: number | null;
   /** Frames rendered so far while a whole animation renders. */
   renderProgress: { done: number; total: number } | null;
   /** The last render failed; cleared when another starts. */
@@ -120,6 +122,8 @@ export type EditorAction =
       index: number;
       palette: string[] | null;
       settings: EditorSettings;
+      /** Milliseconds the render took. */
+      ms?: number;
     }
   | {
       type: "framesRendered";
@@ -151,6 +155,7 @@ export const initialEditorState: EditorState = {
   committed: DEFAULT_SETTINGS,
   history: EMPTY_HISTORY,
   isRendering: false,
+  renderMs: null,
   renderProgress: null,
   renderFailed: false,
   error: null,
@@ -337,6 +342,7 @@ function transition(state: EditorState, action: EditorAction): EditorState {
       return {
         ...state,
         isRendering: false,
+        renderMs: action.ms ?? null,
         result: action.result,
         resultIndex: action.index,
         resultPalette: action.palette,

@@ -289,6 +289,11 @@
   );
 }
 
+/* The editor's 56 px bar, at every width. */
+@utility compact-header {
+  --header-height: 3.5rem;
+}
+
 /* Fills the viewport below the top bar. */
 @utility h-below-header {
   height: calc(100svh - var(--header-height));

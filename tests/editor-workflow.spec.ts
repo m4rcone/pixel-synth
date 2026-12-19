@@ -75,7 +75,7 @@ test("settings changes undo and redo, from the keyboard and the panel", async ({
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.98");
   await expect(redo).toHaveAttribute("aria-disabled", "true");
   // The undone render is current again: it can be saved.
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   await expect(
     page
       .getByRole("dialog", { name: "Save image" })
@@ -236,7 +236,7 @@ test("the shown frame copies to the clipboard as a PNG", async ({
   test.skip(browserName !== "chromium", "Clipboard images need Chromium");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openSample(page);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   await dialog.getByRole("button", { name: "Copy" }).click();

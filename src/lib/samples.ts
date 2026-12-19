@@ -3,7 +3,7 @@
  * a procedural synthwave sunset in the site's colors: a long sky gradient,
  * lit clouds, a striped yellow sun, mountains and a blue-white grid over a
  * glossy floor, lit in HDR so it spans black to white
- * (scripts/sample-scene.mjs). Used by the editor's "Try a sample image", the
+ * (scripts/sample-scene.mjs). Used by the editor's sample card, the
  * landing and the palette pages.
  */
 
@@ -32,6 +32,27 @@ export const ANIMATED_SAMPLE = {
   /** Milliseconds per frame. */
   delay: 80,
 } as const;
+
+/**
+ * The sample, undithered, on the empty editor's sample cards: 192×128,
+ * shown at half that.
+ */
+export const SAMPLE_THUMB = {
+  src: "/samples/synthwave-sunset-thumb.png",
+  width: 192,
+  height: 128,
+} as const;
+
+/**
+ * The editor's Looks strip: the sample in each curated look
+ * (src/lib/editor/presets.ts), 144 px wide, shown at half that. The pixel
+ * art look keeps its own pixel count, so it comes out a little smaller.
+ */
+export const LOOK_THUMB_SIZE = { width: 144, height: 96 } as const;
+
+export function lookThumbnail(id: string) {
+  return `/looks/${id}.png`;
+}
 
 /** Palette previews: the sample rendered at 480×320. */
 export const PALETTE_PREVIEW_SIZE = { width: 480, height: 320 } as const;

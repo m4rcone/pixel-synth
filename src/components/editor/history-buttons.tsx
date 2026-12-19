@@ -5,7 +5,7 @@ import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 
 /** The top bar's icon buttons. */
 export const iconButton =
-  "text-fg-muted hover:text-fg-strong hover:bg-hover focus-visible:outline-focus grid size-9 shrink-0 place-items-center rounded-lg transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-45 aria-disabled:cursor-default aria-disabled:opacity-45 aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-muted";
+  "text-fg hover:text-fg-strong hover:bg-hover focus-visible:outline-focus grid size-9 shrink-0 place-items-center rounded-full transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-45 aria-disabled:cursor-default aria-disabled:opacity-45 aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-muted";
 
 /**
  * Undo and redo for the settings (also Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z).

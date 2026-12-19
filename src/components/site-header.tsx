@@ -74,7 +74,7 @@ export function SiteHeader({
     <header className="bg-surface border-line sticky top-0 z-30 border-b">
       <div
         className={cn(
-          "flex h-(--header-height) items-center gap-2",
+          "relative flex h-(--header-height) items-center gap-2",
           tools ? "px-3 sm:px-4" : "px-page",
         )}
       >

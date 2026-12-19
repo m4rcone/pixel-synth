@@ -22,7 +22,7 @@ test("renders a dithered image and offers a download", async ({ page }) => {
     "Rendered image is ready",
   );
 
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   // A tiny 4×4 result defaults to the largest factor.
   await expect(dialog.getByRole("button", { name: /^8x,/ })).toHaveAttribute(
@@ -30,7 +30,7 @@ test("renders a dithered image and offers a download", async ({ page }) => {
     "true",
   );
   await expect(
-    dialog.getByRole("link", { name: /Support it on Ko-fi/ }),
+    dialog.getByRole("link", { name: /Buy me a coffee/ }),
   ).toHaveAttribute("href", "https://ko-fi.com/m4rcone");
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
@@ -202,7 +202,7 @@ test("palette mode dithers to a preset and names the export", async ({
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("4 colors")).toBeVisible();
 
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
@@ -238,7 +238,7 @@ test("CMYK mode screens each ink at its angle and names the export", async ({
     "50%",
   );
 
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
@@ -255,8 +255,7 @@ test("pixel art preset targets ~12k pixels with PICO-8 and Bayer 2×2", async ({
   await page.waitForLoadState("networkidle");
   // 250×250 sphere → 111×111 (≈ 128×96 worth of pixels).
   await page.getByLabel(/drop an image/i).setInputFiles(SPHERE);
-  await page.getByRole("button", { name: "Presets" }).click();
-  await page.getByRole("button", { name: /^Pixel art/ }).click();
+  await page.getByRole("button", { name: "Pixel art", exact: true }).click();
 
   await expect(
     page.getByRole("button", { name: "Reset", exact: true }),
@@ -347,7 +346,7 @@ test("'None' is offered as a no-dithering choice", async ({ page }) => {
 test("the empty editor loads the sample image", async ({ page }) => {
   await page.goto("/editor");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Try a sample image" }).click();
+  await page.getByRole("button", { name: /^Synthwave sunset/ }).click();
 
   await expect(
     page.getByRole("application", { name: "Processed image canvas" }),
@@ -360,7 +359,7 @@ test("?palette= switches to palette mode with that palette", async ({
 }) => {
   await page.goto("/editor?palette=gameboy&algorithm=bayer-4-4");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Try a sample image" }).click();
+  await page.getByRole("button", { name: /^Synthwave sunset/ }).click();
 
   await expect(
     page.getByRole("button", { name: "Palette", exact: true }),
@@ -396,7 +395,7 @@ test("palette cards open the editor with that palette", async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/\/editor\?palette=cyanotype$/);
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Try a sample image" }).click();
+  await page.getByRole("button", { name: /^Synthwave sunset/ }).click();
   await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
     "Cyanotype",
   );
@@ -410,7 +409,7 @@ test("the palettes page link applies the full pixel art preset", async ({
   await page.getByRole("link", { name: "Try the pixel art preset" }).click();
   await expect(page).toHaveURL(/\/editor\?preset=pixel-art$/);
   // The visitor picks the image: here, the sample.
-  await page.getByRole("button", { name: "Try a sample image" }).click();
+  await page.getByRole("button", { name: /^Synthwave sunset/ }).click();
 
   // Sample 1800×1200 → 136×91, rendered on arrival.
   await expect(page.getByLabel("Output size")).toHaveValue("136");
@@ -518,7 +517,7 @@ test("a settings link reopens the editor with the same look", async ({
   const { pathname, search } = new URL(link);
   await other.goto(pathname + search);
   await other.waitForLoadState("networkidle");
-  await other.getByRole("button", { name: "Try a sample image" }).click();
+  await other.getByRole("button", { name: /^Synthwave sunset/ }).click();
 
   // Dithered right away, with every shared setting.
   await expect(
@@ -718,7 +717,7 @@ test("editing the NES palette keeps all 54 colors", async ({ page }) => {
 
 test("the save dialog blocks sizes browsers can't draw", async ({ page }) => {
   await page.goto("/editor?sample=1");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
 
   // 1800 × 1200 at ×8 is 14400 × 9600, past Firefox's canvas area limit.
@@ -764,7 +763,7 @@ test("where the worker can't encode a PNG, the canvas saves it", async ({
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
@@ -787,7 +786,7 @@ test("a failed export says so and keeps the dialog open", async ({ page }) => {
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await dialog.getByRole("button", { name: "Save PNG" }).click();
 
@@ -802,7 +801,7 @@ test("a failed export says so and keeps the dialog open", async ({ page }) => {
 test("exports are indexed PNGs at the smallest bit depth", async ({ page }) => {
   await page.goto("/editor?sample=1&palette=gameboy");
   const header = async (factor: string) => {
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Export", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Save image" });
     await dialog
       .getByRole("button", { name: new RegExp(`^${factor}x,`) })
@@ -839,7 +838,7 @@ test("a transparent 1-bit background saves as a PNG with transparency", async ({
     "Rendered image is ready",
   );
 
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
@@ -1156,7 +1155,7 @@ test("an image loaded with a pending preset renders once", async ({ page }) => {
   });
   await page.goto("/editor?preset=pixel-art");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Try a sample image" }).click();
+  await page.getByRole("button", { name: /^Synthwave sunset/ }).click();
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
@@ -1277,7 +1276,7 @@ test("saving waits for the render of the latest settings", async ({ page }) => {
   // not be saved under the new settings.
   await page.getByRole("slider", { name: "Error diffusion" }).focus();
   await page.keyboard.press("ArrowLeft");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await expect(
     dialog.getByRole("button", { name: "Rendering…" }),
@@ -1326,7 +1325,7 @@ test("a failed render leaves nothing to save", async ({ page }) => {
   await expect(
     page.getByRole("alert").filter({ hasText: "Rendering failed" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await expect(
     dialog.getByRole("button", { name: "Render failed" }),
@@ -1335,7 +1334,7 @@ test("a failed render leaves nothing to save", async ({ page }) => {
   // Dismissing the message doesn't make it render.
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Dismiss" }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   await expect(
     dialog.getByRole("button", { name: "Render failed" }),
   ).toBeDisabled();
@@ -1363,7 +1362,7 @@ test("a slider dragged back where it started leaves the result current", async (
   await page.mouse.up();
   await expect(slider).toHaveAttribute("aria-valuenow", "1");
 
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await expect(dialog.getByRole("button", { name: "Save PNG" })).toBeEnabled();
   expect(await asksBeforeLeaving(page)).toBe(false);
@@ -1389,7 +1388,7 @@ test("asks before leaving only with unsaved work", async ({ page }) => {
   await page.getByRole("slider", { name: "Error diffusion" }).focus();
   await page.keyboard.press("ArrowLeft");
   await expect.poll(() => asksBeforeLeaving(page)).toBe(true);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
@@ -1440,8 +1439,9 @@ test("presets apply a look in one step that undo takes back", async ({
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
-  await page.getByRole("button", { name: "Presets" }).click();
-  await page.getByRole("button", { name: /^Game Boy/ }).click();
+  const gameBoy = page.getByRole("button", { name: "Game Boy", exact: true });
+  await gameBoy.click();
+  await expect(gameBoy).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Bayer 4×4",
   );
@@ -1453,10 +1453,11 @@ test("presets apply a look in one step that undo takes back", async ({
     "Floyd–Steinberg",
   );
 
-  // A look of your own, saved in this browser, comes back after a reload.
-  await page.getByRole("button", { name: "Presets" }).click();
-  await page.getByLabel("Preset name").fill("Mine");
-  await page.getByRole("button", { name: "Save preset" }).click();
+  // A look of your own, saved in this browser, joins the others and comes
+  // back after a reload.
+  await page.getByRole("button", { name: "Save look" }).click();
+  await page.getByLabel("Look name").fill("Mine");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Mine saved." }),
   ).toBeVisible();
@@ -1464,9 +1465,9 @@ test("presets apply a look in one step that undo takes back", async ({
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
-  await page.getByRole("button", { name: "Presets" }).click();
   const mine = page.getByRole("button", { name: "Mine", exact: true });
-  await expect(mine).toBeVisible();
+  await expect(mine).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Save look" }).click();
   await page.getByRole("button", { name: "Delete Mine" }).click();
   await expect(mine).toHaveCount(0);
 });

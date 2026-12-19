@@ -6,6 +6,7 @@ import { useEditorState } from "@/contexts/editor-context";
 import { settingsUrl } from "@/lib/editor/share";
 import { track } from "@/lib/track";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { iconButton } from "./history-buttons";
 import {
   Popover,
@@ -24,9 +25,12 @@ export function ShareSettings() {
           type="button"
           aria-label="Share settings"
           disabled={status === "empty"}
-          className={iconButton}
+          className={cn(iconButton, "lg:flex lg:w-auto lg:gap-1.5 lg:px-3")}
         >
           <Link2 className="size-4.5" aria-hidden="true" />
+          <span aria-hidden="true" className="text-label max-lg:hidden">
+            Share
+          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent

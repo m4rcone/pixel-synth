@@ -209,7 +209,7 @@ test.describe("accessibility", () => {
     await page.getByRole("button", { name: "Edit colors" }).click();
     await expectNoAccessibilityViolations(page);
 
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Export", exact: true }).click();
     await expect(
       page.getByRole("dialog", { name: "Save image" }),
     ).toBeVisible();

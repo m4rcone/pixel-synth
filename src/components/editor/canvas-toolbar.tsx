@@ -6,10 +6,10 @@ import {
   Columns2,
   Grid3x3,
   ImageIcon,
+  Minus,
   Pause,
   Play,
-  ZoomIn,
-  ZoomOut,
+  Plus,
 } from "lucide-react";
 import { useCanvasContext, type Compare } from "@/contexts/canvas-context";
 import { useEditorState } from "@/contexts/editor-context";
@@ -33,6 +33,9 @@ import {
 } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
+import { getAlgorithm } from "@/lib/algorithms";
+import type { EditorSettings } from "@/lib/editor/settings";
+import { getPalettePreset } from "@/lib/palettes";
 import { cn } from "@/lib/utils";
 
 type CanvasToolbarProps = {
@@ -52,9 +55,9 @@ export function CanvasToolbar({ onStatusChange }: CanvasToolbarProps) {
   return (
     // Sheets under the image, on its well: the view's controls (and an
     // animation's playback) belong to the image, not to the page.
-    <div className="flex flex-col items-center gap-2 px-2 pt-1 pb-2 sm:px-3 sm:pb-3">
+    <div className="flex flex-col items-center gap-2 px-3 pt-2 pb-3 sm:pb-5">
       <PlaybackBar onStatusChange={onStatusChange} />
-      <div className="bg-raised shadow-panel flex max-w-full items-center gap-1 rounded-full p-1 sm:gap-2">
+      <div className="bg-raised shadow-panel flex max-w-full items-center gap-1 rounded-full p-1 sm:gap-1.5">
         <ZoomControls
           disabled={status === "empty"}
           onStatusChange={onStatusChange}
@@ -129,14 +132,14 @@ function ZoomControls({
         className="max-sm:hidden"
         onClick={() => announce(zoomBy(1 / ZOOM_STEP))}
       >
-        <ZoomOut aria-hidden="true" />
+        <Minus aria-hidden="true" />
       </Button>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
             disabled={disabled}
-            className="text-readout text-fg hover:bg-hover focus-visible:outline-focus h-8 min-w-20 rounded-md px-2 tabular-nums transition-colors outline-none focus-visible:outline-2 disabled:opacity-45"
+            className="text-readout text-fg hover:bg-hover focus-visible:outline-focus h-8 min-w-16 rounded-full px-2 tabular-nums transition-colors outline-none focus-visible:outline-2 disabled:opacity-40"
           >
             <span className="sr-only">Zoom: </span>
             {readout}
@@ -145,7 +148,13 @@ function ZoomControls({
         <PopoverContent align="start" aria-label="Zoom" className="w-44 p-1">
           <ul className="flex flex-col">
             {ZOOM_CHOICES.map((choice) => (
-              <li key={choice.key}>
+              <li
+                key={choice.key}
+                // From md, Fit and 1:1 have their own buttons in the bar.
+                className={cn(
+                  (choice.value === "fit" || choice.value === 1) && "md:hidden",
+                )}
+              >
                 <button
                   type="button"
                   aria-pressed={zoom === choice.value}
@@ -156,7 +165,7 @@ function ZoomControls({
                   className={cn(
                     "focus-visible:outline-focus text-ui flex w-full items-center justify-between rounded-md px-2.5 py-2 transition-colors outline-none focus-visible:outline-2",
                     zoom === choice.value
-                      ? "bg-accent-tint text-accent-fg"
+                      ? "bg-accent-tint text-fg-strong"
                       : "text-fg hover:bg-hover",
                   )}
                 >
@@ -179,8 +188,25 @@ function ZoomControls({
         className="max-sm:hidden"
         onClick={() => announce(zoomBy(ZOOM_STEP))}
       >
-        <ZoomIn aria-hidden="true" />
+        <Plus aria-hidden="true" />
       </Button>
+      <span
+        aria-hidden="true"
+        className="bg-line mx-1 h-5 w-px max-md:hidden"
+      />
+      {(["fit", 1] as const).map((target) => (
+        <Button
+          key={target}
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          aria-pressed={zoom === target}
+          className="aria-pressed:bg-hover px-2.5 max-md:hidden"
+          onClick={() => announce(zoomTo(target))}
+        >
+          {target === "fit" ? "Fit" : "1:1"}
+        </Button>
+      ))}
     </div>
   );
 }
@@ -249,5 +275,67 @@ export function BusyChip() {
       <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
       {opening ? "Opening" : "Processing"}
     </span>
+  );
+}
+
+/** The look's name in a caption: algorithm, then colors. */
+export function lookLabel(settings: EditorSettings): string {
+  const algorithm =
+    settings.algorithm === "none"
+      ? "No dither"
+      : (getAlgorithm(settings.algorithm)?.shortName ?? settings.algorithm);
+  const { mode, palette } = settings.color;
+  const colors =
+    mode === "mono"
+      ? "1-bit"
+      : mode === "cmyk"
+        ? "CMYK"
+        : palette === "custom"
+          ? "Custom palette"
+          : palette === "extracted"
+            ? "Colors from the image"
+            : (getPalettePreset(palette)?.name ?? palette);
+  return `${algorithm} · ${colors}`;
+}
+
+/**
+ * Under the image: what it shows (the look, its processed size, the zoom)
+ * and how the last render went.
+ */
+export function CanvasCaption() {
+  const { settings, result, isRendering, renderMs, preview } = useEditorState();
+  const { current } = useCanvasZoom();
+  // Phones keep the room for the look: just the time.
+  const status = isRendering ? (
+    "Rendering…"
+  ) : preview ? (
+    "Preview"
+  ) : renderMs !== null ? (
+    <>
+      <span className="max-sm:hidden">Rendered in </span>
+      {renderMs} ms
+    </>
+  ) : null;
+  return (
+    <div className="text-readout text-fg-muted flex items-center justify-between gap-4 px-4 pt-2 sm:px-6">
+      <p className="min-w-0 truncate">
+        {lookLabel(settings)}
+        {result && (
+          <span className="max-sm:hidden">
+            {` · ${result.width} × ${result.height} px`}
+          </span>
+        )}
+        {` · ${formatZoom(current)}`}
+      </p>
+      {status && (
+        <p className="flex shrink-0 items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={cn("bg-fg size-1.5", isRendering && "animate-pulse")}
+          />
+          {status}
+        </p>
+      )}
+    </div>
   );
 }

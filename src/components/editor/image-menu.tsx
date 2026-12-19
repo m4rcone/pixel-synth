@@ -2,11 +2,12 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Ellipsis, ImageUp, Trash2 } from "lucide-react";
+import { ChevronDown, Ellipsis, ImageUp, Trash2 } from "lucide-react";
 import { useCanvasContext } from "@/contexts/canvas-context";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useOpenOwnImage } from "@/hooks/use-image-drop";
 import { SUPPORTED_IMAGE_TYPES } from "@/lib/editor/load-image";
+import { processedSize } from "@/lib/editor/settings";
 import { NAV_ITEMS } from "@/components/site-header";
 import {
   AlertDialog,
@@ -37,13 +38,19 @@ const item = cn(
   focusRing,
 );
 
+/** The file pill: the image's name and sizes, centered in the bar from lg. */
+const pill =
+  "md:bg-raised md:hover:bg-hover md:flex md:h-9 md:w-auto md:max-w-md md:min-w-0 md:gap-2 md:px-3.5 md:mr-auto lg:absolute lg:left-1/2 lg:mr-0 lg:-translate-x-1/2";
+
 /**
- * The image's menu: open or replace it (the settings stay), and discard it,
- * which asks first (undo can't bring an image back). Below lg it also
- * carries the site's places, which the top bar leaves to the editor's tools.
+ * The image's menu, behind its file pill (an ellipsis on phones): open or
+ * replace it (the settings stay), and discard it, which asks first (undo
+ * can't bring an image back). Below lg it also carries the site's places,
+ * which the top bar leaves to the editor's tools.
  */
 export function ImageMenu() {
-  const { status } = useEditorState();
+  const { status, source, settings } = useEditorState();
+  const processed = source && processedSize(source.pixels, settings.scale);
   const { discard } = useEditorActions();
   const { resetView, setCompare, setSplit } = useCanvasContext();
   const openOwn = useOpenOwnImage();
@@ -59,14 +66,34 @@ export function ImageMenu() {
           <button
             ref={trigger}
             type="button"
-            aria-label="Image menu"
-            className={iconButton}
+            className={cn(iconButton, source && pill)}
           >
-            <Ellipsis className="size-4.5" aria-hidden="true" />
+            <Ellipsis
+              className={cn("size-4.5", source && "md:hidden")}
+              aria-hidden="true"
+            />
+            <span className="sr-only">Image menu</span>
+            {source && processed && (
+              <>
+                <span className="text-label truncate max-md:hidden">
+                  <span className="sr-only">: </span>
+                  {source.name}
+                </span>
+                <span className="text-readout text-fg-muted shrink-0 max-xl:hidden">
+                  {source.pixels.width} × {source.pixels.height}
+                  {processed.width !== source.pixels.width &&
+                    ` → ${processed.width} × ${processed.height}`}
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="text-fg-muted size-4 shrink-0 max-md:hidden"
+                />
+              </>
+            )}
           </button>
         </PopoverTrigger>
         <PopoverContent
-          align="end"
+          align="center"
           aria-label="Image menu"
           className="flex w-60 flex-col p-1.5"
         >

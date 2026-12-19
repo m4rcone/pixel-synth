@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { RotateCcw } from "lucide-react";
 import {
   resetSettings,
   useEditorActions,
@@ -43,7 +42,9 @@ export function ResetButton({
 
   return (
     <Button
-      variant="outline"
+      variant="ghost"
+      size="sm"
+      className="text-fg-muted -mr-2 px-2"
       onClick={() => {
         const after = resetSettings(settings);
         if (sameValue(settings, after)) {
@@ -70,7 +71,6 @@ export function ResetButton({
         resetToast.current = shown;
       }}
     >
-      <RotateCcw aria-hidden="true" />
       Reset
     </Button>
   );

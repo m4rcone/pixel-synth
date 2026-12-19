@@ -21,6 +21,10 @@ const SWATCH_INDEX = new Map<DitherChoice, number>([
   ["none", ALGORITHMS.length],
 ]);
 
+/** Family heads: an eyebrow, with how many the family holds. */
+const groupLabel =
+  "text-eyebrow text-fg-subtle flex justify-between gap-2 px-2 pt-3 pb-1.5";
+
 const isDitherChoice = (value: string): value is DitherChoice =>
   value === "none" || isAlgorithmId(value);
 
@@ -33,7 +37,7 @@ function Swatch({ choice }: { choice: DitherChoice }) {
   return (
     <span
       aria-hidden="true"
-      className="pixelated ring-line-strong inline-block h-6 w-12 shrink-0 rounded-xs ring-1"
+      className="pixelated ring-line inline-block h-6 w-12 shrink-0 ring-1"
       style={{
         backgroundImage: `url(${ALGORITHM_SWATCHES.src})`,
         backgroundPosition: `0 -${index * ALGORITHM_SWATCHES.height}px`,
@@ -72,9 +76,16 @@ export function AlgorithmPicker({
       <SelectContent>
         {CATEGORIES.map((category) => (
           <SelectGroup key={category.id}>
-            <SelectLabel>{category.name}</SelectLabel>
+            <SelectLabel className={groupLabel}>
+              {category.name}
+              <span aria-hidden="true">{category.algorithms.length}</span>
+            </SelectLabel>
             {category.algorithms.map((algorithm) => (
-              <SelectItem key={algorithm.slug} value={algorithm.slug}>
+              <SelectItem
+                key={algorithm.slug}
+                value={algorithm.slug}
+                aside={algorithm.year}
+              >
                 <span className="flex items-center gap-3">
                   <Swatch choice={algorithm.slug} />
                   {algorithm.shortName}
@@ -84,7 +95,7 @@ export function AlgorithmPicker({
           </SelectGroup>
         ))}
         <SelectGroup>
-          <SelectLabel>No dithering</SelectLabel>
+          <SelectLabel className={groupLabel}>No dithering</SelectLabel>
           <SelectItem value="none">
             <span className="flex items-center gap-3">
               <Swatch choice="none" />

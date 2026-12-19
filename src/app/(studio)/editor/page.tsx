@@ -2,7 +2,11 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { Canvas, CANVAS_ID } from "@/components/editor/canvas";
-import { BusyChip, CanvasToolbar } from "@/components/editor/canvas-toolbar";
+import {
+  BusyChip,
+  CanvasCaption,
+  CanvasToolbar,
+} from "@/components/editor/canvas-toolbar";
 import { ControlPanel } from "@/components/editor/control-panel";
 import { EditorBar } from "@/components/editor/editor-bar";
 import {
@@ -207,7 +211,7 @@ export default function EditorPage() {
   };
 
   return (
-    <>
+    <div className="compact-header">
       <Suspense fallback={null}>
         <SettingsFromUrl />
       </Suspense>
@@ -217,7 +221,7 @@ export default function EditorPage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="lg:h-below-header flex flex-col gap-2 px-2 pb-2 focus:outline-hidden sm:gap-4 sm:px-4 sm:pb-4 lg:flex-row"
+        className="lg:h-below-header flex flex-col focus:outline-hidden lg:flex-row"
       >
         <h1 tabIndex={-1} className="sr-only">
           PixelSynth editor
@@ -230,14 +234,14 @@ export default function EditorPage() {
           aria-label="Image editor workspace"
           // Pinned on phones only once there is an image to keep in view.
           className={cn(
-            "bg-well flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl",
+            "bg-well flex min-w-0 flex-1 flex-col overflow-hidden",
             status === "empty" ? "relative" : "sticky-workspace",
           )}
         >
           {error && (
             <div
               role="alert"
-              className="bg-raised text-fg border-danger m-2 mb-0 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-lg border-l-4 px-4 py-3 text-sm sm:m-3 sm:mb-0"
+              className="bg-raised text-fg border-danger m-3 mb-0 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-xl border-l-4 px-4 py-3 text-sm sm:m-4 sm:mb-0"
             >
               <p className="min-w-0 flex-1 basis-60">{error}</p>
               <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -294,15 +298,16 @@ export default function EditorPage() {
               </div>
             )}
           </div>
-          <CanvasToolbar onStatusChange={announce} />
+          {ready && <CanvasCaption />}
+          {status !== "empty" && <CanvasToolbar onStatusChange={announce} />}
         </section>
 
         <ControlPanel
           onStatusChange={announce}
-          className="lg:w-85 lg:shrink-0"
+          className="border-line lg:w-90 lg:shrink-0 lg:border-l"
         />
       </main>
-    </>
+    </div>
   );
 }
 
@@ -325,7 +330,7 @@ function RenderProgress({ done, total }: { done: number; total: number }) {
         className="bg-fg/15 h-0.5 overflow-hidden"
       >
         <div
-          className="bg-accent h-full origin-left"
+          className="bg-fg h-full origin-left"
           style={{ transform: `scaleX(${done / total})` }}
         />
       </div>

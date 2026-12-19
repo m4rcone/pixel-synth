@@ -103,7 +103,7 @@ test("every frame renders on arrival, then saves as an animated GIF", async ({
 }) => {
   await openSample(page, "&palette=gameboy");
 
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save animation" });
   await expect(
     dialog.getByRole("button", { name: "Animated GIF" }),
@@ -142,7 +142,7 @@ test("every frame renders on arrival, then saves as an animated GIF", async ({
   expect(offPalette).toBe(0);
 
   // The shown frame still saves as a PNG.
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   await dialog.getByRole("button", { name: "PNG (this frame)" }).click();
   const png = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
@@ -197,7 +197,7 @@ for (const viewport of [
     await openSample(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Export", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Animated GIF" }),
     ).toHaveAttribute("aria-pressed", "true");
@@ -212,7 +212,7 @@ test("the animated sample takes a pending pixel art preset", async ({
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/editor?preset=pixel-art");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Try an animated sample" }).click();
+  await page.getByRole("button", { name: /^Animated sample/ }).click();
 
   // 360×240 → 136×91, every frame rendered with the preset.
   await expect(page.locator('[aria-live="polite"]')).toContainText(

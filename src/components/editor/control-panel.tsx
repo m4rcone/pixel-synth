@@ -1,37 +1,64 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { ColorControls } from "./color-controls";
 import { DitherControls } from "./dither-controls";
 import { FilterControls } from "./filter-controls";
 import { OutputControls } from "./output-controls";
-import { PresetsMenu } from "./presets-menu";
+import { LooksStrip, PresetsMenu } from "./presets-menu";
 import { ResetButton } from "./reset-button";
 
-const SECTIONS = [
-  { id: "output", title: "Output", Controls: OutputControls },
-  { id: "dither", title: "Dither", Controls: DitherControls },
-  // Color shapes the look most, so it comes before the fine-tuning filters.
-  { id: "color", title: "Color", Controls: ColorControls },
-  { id: "adjust", title: "Adjust", Controls: FilterControls },
-] as const;
+type StatusProps = {
+  /** Announces what a control did (a look, an undo) through the page. */
+  onStatusChange?: (message: string) => void;
+};
+
+const SECTIONS: {
+  id: "looks" | "dither" | "color" | "output" | "adjust";
+  title: string;
+  /** The tab's name on phones, where room is short. */
+  tab: string;
+  Controls: (props: StatusProps) => ReactNode;
+  /** Beside the section's title. */
+  Aside?: (props: StatusProps) => ReactNode;
+}[] = [
+  {
+    id: "looks",
+    title: "Looks",
+    tab: "Looks",
+    Controls: LooksStrip,
+    Aside: PresetsMenu,
+  },
+  { id: "dither", title: "Dither", tab: "Dither", Controls: DitherControls },
+  // Color shapes the look most, so it comes before size and the filters.
+  { id: "color", title: "Color", tab: "Color", Controls: ColorControls },
+  {
+    id: "output",
+    title: "Resolution",
+    tab: "Size",
+    Controls: OutputControls,
+  },
+  {
+    id: "adjust",
+    title: "Adjust",
+    tab: "Adjust",
+    Controls: FilterControls,
+    Aside: ResetButton,
+  },
+];
 
 type SectionId = (typeof SECTIONS)[number]["id"];
 
 /**
- * The editor's inspector, rendered once and laid out by CSS: a sheet beside
- * the image from lg, every section in a column that scrolls; below lg, under
+ * The editor's inspector, rendered once and laid out by CSS: a column beside
+ * the image from lg, every section in a list that scrolls; below lg, under
  * the image, one section at a time behind tabs, so the image stays in view.
  */
 export function ControlPanel({
   className,
   onStatusChange,
-}: {
-  className?: string;
-  /** Announces what a control did (a preset, an undo) through the page. */
-  onStatusChange?: (message: string) => void;
-}) {
+}: StatusProps & { className?: string }) {
   const [shown, setShown] = useState<SectionId>("dither");
 
   return (
@@ -42,10 +69,6 @@ export function ControlPanel({
       <h2 id="control-panel-heading" className="sr-only">
         Control panel
       </h2>
-      <div className="border-line flex items-center gap-2 border-b p-3">
-        <PresetsMenu onStatusChange={onStatusChange} />
-        <ResetButton onStatusChange={onStatusChange} />
-      </div>
 
       <SectionTabs shown={shown} onShow={setShown} />
 
@@ -53,26 +76,40 @@ export function ControlPanel({
       <div
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
-        className="focus-visible:outline-focus relative flex flex-1 flex-col rounded-b-xl outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 lg:overflow-y-auto"
+        className="focus-visible:outline-focus relative flex flex-1 flex-col outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 lg:overflow-y-auto"
       >
-        {SECTIONS.map(({ id, title, Controls }) => (
+        {SECTIONS.map(({ id, title, Controls, Aside }) => (
           <section
             key={id}
             id={`panel-${id}`}
             role="tabpanel"
             aria-labelledby={`panel-${id}-heading`}
             className={cn(
-              "border-line flex flex-col gap-4 border-b px-4 py-4 last:border-b-0",
+              "border-line flex flex-col gap-4 border-b px-4 py-5 last:border-b-0",
               shown !== id && "max-lg:hidden",
             )}
           >
-            <h3
-              id={`panel-${id}-heading`}
-              className="text-section text-fg max-lg:sr-only"
+            {/* Below lg the tab names the section: the title goes, its
+                action stays. */}
+            <div
+              className={cn(
+                "flex min-h-8 items-center justify-between gap-2",
+                !Aside && "max-lg:hidden",
+              )}
             >
-              {title}
-            </h3>
-            <Controls />
+              <h3
+                id={`panel-${id}-heading`}
+                className="text-section text-fg max-lg:sr-only"
+              >
+                {title}
+              </h3>
+              {Aside && (
+                <div className="ml-auto">
+                  <Aside onStatusChange={onStatusChange} />
+                </div>
+              )}
+            </div>
+            <Controls onStatusChange={onStatusChange} />
           </section>
         ))}
       </div>
@@ -120,9 +157,9 @@ function SectionTabs({
     <div
       role="tablist"
       aria-label="Control panel sections"
-      className="bg-sunken mx-3 mt-3 grid grid-cols-4 gap-0.5 rounded-lg p-0.5 lg:hidden"
+      className="border-line grid grid-cols-5 border-b lg:hidden"
     >
-      {SECTIONS.map(({ id, title }, index) => {
+      {SECTIONS.map(({ id, tab }, index) => {
         const selected = id === shown;
         return (
           <button
@@ -140,13 +177,13 @@ function SectionTabs({
             onClick={() => onShow(id)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "text-ui focus-visible:outline-focus h-8 rounded-md font-medium transition-colors outline-none focus-visible:outline-2",
+              "text-label focus-visible:outline-focus -mb-px h-12 border-b-2 transition-colors outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
               selected
-                ? "bg-raised text-fg-strong shadow-xs"
-                : "text-fg-muted hover:text-fg-strong",
+                ? "border-fg text-fg"
+                : "text-fg-muted hover:text-fg border-transparent",
             )}
           >
-            {title}
+            {tab}
           </button>
         );
       })}

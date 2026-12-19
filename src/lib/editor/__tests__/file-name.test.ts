@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, type EditorSettings } from "../settings";
-import { exportFileName, fileStem } from "../file-name";
+import { exportFileName, fileStem, typedFileName } from "../file-name";
 
 describe("fileStem", () => {
   it.each([
@@ -32,6 +32,35 @@ describe("fileStem", () => {
     expect(stem).toBe("a".repeat(47));
     expect(fileStem(`${"word ".repeat(30)}.png`).length).toBeLessThanOrEqual(
       48,
+    );
+  });
+});
+
+describe("typedFileName", () => {
+  it("keeps the name as typed and adds the extension", () => {
+    expect(typedFileName("My Art 2", "png")).toBe("My Art 2.png");
+    expect(typedFileName("ぶどう", "gif")).toBe("ぶどう.gif");
+  });
+
+  it("drops what file systems refuse", () => {
+    expect(typedFileName('a/b:c*d?"e"<f>|g', "png")).toBe("a-b-c-d-e-f-g.png");
+    expect(typedFileName("  ..hidden. ", "png")).toBe("hidden.png");
+  });
+
+  it("doesn't double a typed extension", () => {
+    expect(typedFileName("sunset.PNG", "png")).toBe("sunset.png");
+    expect(typedFileName("sunset.png", "gif")).toBe("sunset.png.gif");
+  });
+
+  it("gives null when nothing usable is left", () => {
+    expect(typedFileName("", "png")).toBeNull();
+    expect(typedFileName(" . . ", "png")).toBeNull();
+    expect(typedFileName(".png", "png")).toBeNull();
+  });
+
+  it("keeps long names short", () => {
+    expect(typedFileName("a".repeat(300), "png")).toBe(
+      `${"a".repeat(120)}.png`,
     );
   });
 });

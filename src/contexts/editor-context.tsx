@@ -432,6 +432,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "renderStart" });
 
     if (!animation) {
+      const started = performance.now();
       client
         .render(settings)
         .then(({ bitmap, palette }) => {
@@ -442,6 +443,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
               index: shown,
               palette,
               settings,
+              ms: Math.round(performance.now() - started),
             });
           } else {
             bitmap.close();

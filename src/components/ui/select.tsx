@@ -103,8 +103,12 @@ function SelectLabel({
 function SelectItem({
   className,
   children,
+  aside,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Item>) {
+}: React.ComponentProps<typeof SelectPrimitive.Item> & {
+  /** Shown at the end of the row only, not in the trigger or the name. */
+  aside?: React.ReactNode;
+}) {
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
@@ -120,6 +124,14 @@ function SelectItem({
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      {aside && (
+        <span
+          aria-hidden="true"
+          className="text-readout text-fg-subtle ml-auto shrink-0 pl-3"
+        >
+          {aside}
+        </span>
+      )}
     </SelectPrimitive.Item>
   );
 }

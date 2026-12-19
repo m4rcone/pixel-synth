@@ -33,6 +33,32 @@ export function fileStem(name: string): string {
   );
 }
 
+/** Longest name kept from one the visitor types, in characters. */
+const MAX_TYPED = 120;
+
+/**
+ * A file name the visitor typed for an export, with the extension added.
+ * Kept as typed (case, spaces, any script) minus what file systems refuse:
+ * slashes, colons, quotes and the like become hyphens, dots and spaces go
+ * from the ends, and so does the extension if they typed it. Null when
+ * nothing usable is left.
+ */
+export function typedFileName(name: string, extension: string): string | null {
+  const stem = name
+    .replace(/[\\/:*?"<>|\p{Cc}]+/gu, "-")
+    .trim()
+    .replace(new RegExp(`\\.${extension}$`, "i"), "")
+    .replace(/^[\s.]+|[\s.]+$/g, "");
+  const characters = [...new Intl.Segmenter().segment(stem)].map(
+    ({ segment }) => segment,
+  );
+  const kept = characters
+    .slice(0, MAX_TYPED)
+    .join("")
+    .replace(/[\s.]+$/, "");
+  return kept ? `${kept}.${extension}` : null;
+}
+
 /**
  * An export's file name: the source's stem, then what made the look
  * (algorithm, palette or CMYK) and the enlargement, so saves of the same

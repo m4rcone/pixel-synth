@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Copy, Download } from "lucide-react";
 import { useCanvasContext } from "@/contexts/canvas-context";
 import {
@@ -12,7 +12,8 @@ import {
 } from "@/contexts/editor-context";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { exportFileName } from "@/lib/editor/file-name";
+import { exportFileName, typedFileName } from "@/lib/editor/file-name";
+import { useCommandKey } from "@/hooks/use-command-key";
 import { track } from "@/lib/track";
 import {
   Popover,
@@ -67,6 +68,10 @@ export function SaveButton() {
   const [progress, setProgress] = useState<number | null>(null);
   // Known only in the browser, once the dialog has opened.
   const [copyable, setCopyable] = useState(false);
+  // The file name the visitor typed; null follows the suggested one.
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const nameId = useId();
+  const command = useCommandKey();
 
   const animation = source?.animation;
   const frameCount = animation?.frames.length ?? 1;
@@ -97,6 +102,16 @@ export function SaveButton() {
     saveGif
       ? gifExportFits(width, height, frameCount, k)
       : exportFits(width, height, k);
+  const suggested = saveGif
+    ? defaultGifFactor(width, height, frameCount)
+    : defaultExportFactor(width, height);
+  const extension: Format = saveGif ? "gif" : "png";
+  const suggestedName = source
+    ? exportFileName(source.name, settings, factor, extension).slice(
+        0,
+        -extension.length - 1,
+      )
+    : "";
 
   /**
    * A PNG of the shown frame at the chosen size, made by the render worker
@@ -138,6 +153,7 @@ export function SaveButton() {
     // What this save writes, whatever changes while it runs.
     const saved = { source, settings };
     const fileName = (extension: string) =>
+      (typedName !== null && typedFileName(typedName, extension)) ||
       exportFileName(source.name, settings, factor, extension);
     setError(null);
     setSaving(true);
@@ -219,33 +235,40 @@ export function SaveButton() {
               : defaultExportFactor(width, height),
           );
           setError(null);
+          setTypedName(null);
         }
         setOpen(next);
       }}
     >
       <PopoverTrigger asChild>
-        {/* The top bar's primary action. An icon on phones, where the
-            bar is tight; from sm up a label too. */}
+        {/* The top bar's primary action, with its label even on phones. */}
         <Button
           id={SAVE_TRIGGER_ID}
           disabled={!result}
-          size="icon"
+          size="sm"
           aria-keyshortcuts="Meta+S Control+S"
-          className="ml-1 sm:w-auto sm:px-3.5"
+          className="ml-1 h-9 px-3.5 sm:px-4"
         >
           <Download aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">Save</span>
+          Export
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
         collisionPadding={16}
         aria-labelledby="save-title"
-        className="flex w-80 flex-col gap-4"
+        className="flex w-88 flex-col gap-4"
       >
-        <h2 id="save-title" className="text-heading font-semibold">
-          {animation ? "Save animation" : "Save image"}
-        </h2>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 id="save-title" className="text-section text-fg">
+            {animation ? "Save animation" : "Save image"}
+          </h2>
+          {command && (
+            <span aria-hidden="true" className="text-readout text-fg-subtle">
+              {command}S
+            </span>
+          )}
+        </div>
         {animation && (
           <div className="flex flex-col gap-2">
             <Segmented
@@ -271,55 +294,90 @@ export function SaveButton() {
         <div
           role="group"
           aria-label="Size"
-          className="grid grid-cols-2 gap-1.5"
+          className="border-line divide-line flex flex-col divide-y overflow-hidden rounded-xl border"
         >
-          {EXPORT_FACTORS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={k === factor}
-              aria-label={`${k}x, ${width * k} by ${height * k} pixels`}
-              disabled={tooLarge.includes(k)}
-              onClick={() => {
-                setFactor(k);
-                setError(null);
+          {EXPORT_FACTORS.map((k) => {
+            const selected = k === factor;
+            return (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={selected}
+                aria-label={`${k}x, ${width * k} by ${height * k} pixels${k === suggested ? ", suggested" : ""}`}
+                disabled={tooLarge.includes(k)}
+                onClick={() => {
+                  setFactor(k);
+                  setError(null);
+                }}
+                className={cn(
+                  "focus-visible:outline-focus flex h-10 items-center gap-3 px-3 text-left transition-colors outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40",
+                  selected ? "bg-accent-tint" : "hover:bg-hover",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "grid size-3.5 shrink-0 place-items-center rounded-full border",
+                    selected ? "border-fg" : "border-input",
+                  )}
+                >
+                  {selected && <span className="bg-fg size-1.5 rounded-full" />}
+                </span>
+                <span className="text-label text-fg w-6">×{k}</span>
+                <span className="text-readout text-fg-muted">
+                  {width * k} × {height * k}
+                </span>
+                {k === suggested && (
+                  <span className="text-readout text-fg-muted ml-auto">
+                    Suggested
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={nameId} className="text-label text-fg-muted">
+            File name<span className="sr-only">, saved as .{extension}</span>
+          </label>
+          <div className="border-input has-focus-visible:outline-focus flex h-9 items-center gap-1 rounded-full border px-3.5 has-focus-visible:outline-2">
+            <input
+              id={nameId}
+              value={typedName ?? suggestedName}
+              onChange={(event) => setTypedName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void save();
               }}
-              className={cn(
-                "disabled:cursor-not-allowed disabled:opacity-45",
-                "focus-visible:ring-focus flex items-baseline justify-between gap-2 border px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none",
-                k === factor
-                  ? "border-accent bg-accent-tint text-accent-fg"
-                  : "border-input text-fg-muted hover:text-fg-strong",
-              )}
-            >
-              ×{k}
-              <span className="text-readout">
-                {width * k}×{height * k}
-              </span>
-            </button>
-          ))}
+              autoComplete="off"
+              spellCheck={false}
+              className="text-readout text-fg min-w-0 flex-1 bg-transparent outline-none"
+            />
+            <span aria-hidden="true" className="text-readout text-fg-subtle">
+              .{extension}
+            </span>
+          </div>
         </div>
         <p className="text-fg-muted text-hint">
-          {saveGif &&
-            `${frameCount} frames at ${width * factor} × ${height * factor} px. `}
-          Enlarged without smoothing, so every pixel stays a crisp block. ×1 is
-          the size the image was processed at.
+          {saveGif
+            ? `${frameCount} frames at ${width * factor} × ${height * factor} px. `
+            : "Lossless PNG. "}
+          Enlarged without smoothing, so every pixel stays a crisp block.
           {tooLarge.length > 0 &&
             ` ×${tooLarge.join(", ×")} ${tooLarge.length > 1 ? "are" : "is"} too large ${saveGif ? "for a GIF this long" : "for browsers to draw"}.`}
         </p>
         {error && (
-          <p role="alert" className="text-danger text-xs leading-relaxed">
+          <p role="alert" className="text-danger text-hint">
             {error}
           </p>
         )}
         <div className="border-line flex flex-col gap-3 border-t pt-4">
-          <div className="flex justify-end gap-2">
+          <div className="flex gap-2">
             {copyable && !saveGif && (
               <Button
-                variant="outline"
+                variant="quiet"
                 onClick={copy}
                 aria-disabled={saving || !ready}
-                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-45"
+                className="shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
               >
                 <Copy aria-hidden="true" />
                 Copy
@@ -329,30 +387,45 @@ export function SaveButton() {
               id={SAVE_ACTION_ID}
               onClick={save}
               aria-disabled={saving || !ready}
-              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-45"
+              className="min-w-0 flex-1 aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
             >
-              {saving
-                ? progress === null
-                  ? "Saving…"
-                  : `Saving… ${Math.round(progress * 100)}%`
-                : !ready
-                  ? renderFailed
-                    ? "Render failed"
-                    : "Rendering…"
-                  : saveGif
-                    ? "Save GIF"
-                    : "Save PNG"}
+              {saving ? (
+                progress === null ? (
+                  "Saving…"
+                ) : (
+                  `Saving… ${Math.round(progress * 100)}%`
+                )
+              ) : !ready ? (
+                renderFailed ? (
+                  "Render failed"
+                ) : (
+                  "Rendering…"
+                )
+              ) : (
+                <>
+                  <Download aria-hidden="true" />
+                  <span>
+                    {saveGif ? "Save GIF" : "Save PNG"}
+                    <span aria-hidden="true">
+                      {` · ${width * factor} × ${height * factor}`}
+                    </span>
+                    <span className="sr-only">
+                      {`, ${width * factor} by ${height * factor} pixels`}
+                    </span>
+                  </span>
+                </>
+              )}
             </Button>
           </div>
           <p className="text-fg-muted text-hint">
-            Free to use.{" "}
+            Made something nice?{" "}
             <a
               href={siteConfig.links.support}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-fg hover:text-fg-strong focus-visible:ring-focus underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              className="text-fg hover:text-fg-strong focus-visible:outline-focus underline underline-offset-4 transition-colors focus-visible:outline-2"
             >
-              Support it on Ko-fi
+              Buy me a coffee
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           </p>
