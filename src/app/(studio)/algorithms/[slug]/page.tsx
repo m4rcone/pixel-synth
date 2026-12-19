@@ -406,9 +406,7 @@ export default async function AlgorithmPage({
           </Link>
         </nav>
       </article>
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">
-        <SiteFooter />
-      </div>
+      <SiteFooter />
     </>
   );
 }

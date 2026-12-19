@@ -46,7 +46,7 @@ function Slider({
       <SliderPrimitive.Track
         data-slot="slider-track"
         className={cn(
-          "bg-line-strong relative grow overflow-hidden rounded-full data-[orientation=horizontal]:h-1 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1",
+          "bg-line-strong relative grow overflow-hidden data-[orientation=horizontal]:h-0.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-0.5",
         )}
       >
         <SliderPrimitive.Range
@@ -65,7 +65,7 @@ function Slider({
           aria-valuetext={ariaValueText}
           // A round knob; blue while the slider is pressed (the active
           // state) and as the focus ring.
-          className="bg-raised border-fg group-active/slider:border-accent focus-visible:outline-focus hover:border-fg-strong relative block size-4 shrink-0 rounded-full border-[1.5px] transition-[border-color] after:absolute after:-inset-2 after:rounded-full after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50"
+          className="bg-fg hover:bg-fg-strong group-active/slider:bg-fg-strong focus-visible:outline-focus relative block size-3 shrink-0 transition-colors after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50"
         />
       ))}
     </SliderPrimitive.Root>

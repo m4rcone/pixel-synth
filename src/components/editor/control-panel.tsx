@@ -37,10 +37,7 @@ export function ControlPanel({
   return (
     <section
       aria-labelledby="control-panel-heading"
-      className={cn(
-        "sheet shadow-panel flex flex-col rounded-xl lg:overflow-hidden",
-        className,
-      )}
+      className={cn("bg-surface flex flex-col lg:overflow-hidden", className)}
     >
       <h2 id="control-panel-heading" className="sr-only">
         Control panel

@@ -2,125 +2,123 @@
 @import "tw-animate-css";
 
 /* ----------------------------------------------------------------------------
-   Contact Sheet — PixelSynth's identity.
-   Two materials. The board is a neutral dark surface: every page, and the
-   editor's work area, where images are judged against a gray that tints
-   nothing. The sheet is light paper: the chrome laid over the board (the top
-   bar, the inspector, menus, dialogs, toasts). One blue marks selection, focus
-   and the primary action; nothing else in the chrome has color, so the image
-   is the only color on screen.
-   Semantic tokens (surface, fg, line, accent, focus, danger) follow the
-   material they sit on: the `sheet` and `board` utilities switch them.
+   1-bit gallery — PixelSynth's identity.
+   One dark material, like a gallery wall at night: the page, the bars and the
+   inspector are the same near-black paper, divided by hairlines, never by
+   shadows. Light ink for text and for the one filled control in each view.
+   No hue anywhere in the chrome: color comes only from the images and the
+   palettes, which sit on a deeper mat. Grays that need texture are drawn as
+   real Bayer patterns. Popovers, menus and dialogs are the only raised
+   surfaces. The light slab (`inverse`) swaps paper and ink for one call to
+   action per page.
 ---------------------------------------------------------------------------- */
 
 :root {
   color-scheme: dark;
 
-  /* Materials. */
-  --board: #1b1b1b;
-  --board-raised: #262626;
-  --board-sunken: #121212;
-  --sheet: #f4f4f1;
-  --sheet-raised: #ffffff;
-  --sheet-sunken: #e6e6e1;
-  /* Image wells: neutral, a step below the board. */
-  --well: #0b0b0b;
+  /* Paper: every page, bar and panel. */
+  --surface: #151515;
+  /* Popovers, menus, dialogs and toasts: one step up, with a hairline ring. */
+  --raised: #1c1c1c;
+  /* The mat: image wells, the editor's canvas, code, segmented tracks. */
+  --sunken: #0e0e0e;
+  --well: #0e0e0e;
 
-  /* The primary action, alike on both materials (white text 5.2:1). */
-  --primary: #2f5bff;
-  --primary-hover: #1c3fd1;
-  --on-primary: #ffffff;
-  /* Destructive confirms, alike on both materials (white text 5.5:1). */
-  --danger-solid: #c4321f;
+  /* Ink. */
+  --fg: #f2f2f2; /* 16.3:1 on paper */
+  --fg-strong: #ffffff;
+  --fg-muted: #a6a6a6; /* 7.5:1 */
+  --fg-subtle: #8a8a8a; /* 5.3:1 on paper, 4.9:1 raised */
+  --line: #2a2a2a;
+  --line-strong: #3a3a3a;
+  --input: #707070; /* field borders ≥ 3:1 (WCAG 1.4.11): 3.7:1 */
+  --hover: rgb(255 255 255 / 0.06);
+  /* Selection, links and focus are ink too: no hue in the chrome. */
+  --accent: #f2f2f2;
+  --accent-tint: rgb(255 255 255 / 0.1);
+  --accent-fg: #ffffff;
+  /* The one filled control per view: ink on paper. */
+  --primary: #f2f2f2;
+  --primary-hover: #ffffff;
+  --on-primary: #151515;
+  --danger: #ff5c4d; /* 6:1 */
+  --danger-tint: rgb(255 92 77 / 0.12);
+  --danger-solid: #ff5c4d; /* paper text 6:1 */
 
-  /* Height of the top bar with the margin it floats in: 3rem + 0.5rem
-     above and below on phones, 3.25rem + 1rem from sm. */
-  --header-height: 4rem;
-  @media (width >= 40rem) {
-    --header-height: 5.25rem;
+  /* Height of the sticky top bar: 56 px on phones, 64 from md, 72 from lg. */
+  --header-height: 3.5rem;
+  /* Side margin of the page column: 16, 40, then 80 px; the column itself
+     stops at 1280 px. */
+  --gutter: 1rem;
+  @media (width >= 48rem) {
+    --header-height: 4rem;
+    --gutter: 2.5rem;
   }
-
-  /* Semantic tokens on the board (the default material). */
-  --surface: var(--board);
-  --raised: var(--board-raised);
-  --sunken: var(--board-sunken);
-  --fg: #e8e8e8; /* 13.4:1 on the board */
-  --fg-muted: #a8a8a8; /* 7.3:1 */
-  --fg-strong: #ffffff;
-  --line: rgb(255 255 255 / 0.12);
-  --line-strong: rgb(255 255 255 / 0.24);
-  --input: rgb(255 255 255 / 0.42); /* control borders ≥ 3:1 (WCAG 1.4.11) */
-  --hover: rgb(255 255 255 / 0.08);
-  --accent: #7c95ff; /* selection, links and focus: 6.3:1 */
-  --accent-tint: rgb(124 149 255 / 0.18);
-  --accent-fg: #b4c2ff; /* text on accent-tint: 7.4:1 */
-  --danger: #ff8a7a; /* 7.6:1 */
-  --danger-tint: rgb(255 138 122 / 0.12);
+  @media (width >= 64rem) {
+    --header-height: 4.5rem;
+  }
+  @media (width >= 90rem) {
+    --gutter: 5rem;
+  }
 }
 
-/* Light paper: chrome laid over the board. */
-@utility sheet {
+/* The page column inside a full-width band: the gutter, or whatever centers
+   a 1280 px column, whichever is wider. */
+@utility px-page {
+  padding-inline: max(var(--gutter), calc((100% - 80rem) / 2));
+}
+
+/* The light slab: paper and ink swapped, for one call to action per page. */
+@utility inverse {
   color-scheme: light;
-  background-color: var(--sheet);
+  background-color: var(--surface);
   color: var(--fg);
-  --surface: var(--sheet);
-  --raised: var(--sheet-raised);
-  --sunken: var(--sheet-sunken);
-  --fg: #111111;
-  --fg-muted: #5c5c5c; /* 6.1:1 on the sheet, 6.7:1 on white */
+  --surface: #f2f2f2;
+  --raised: #ffffff;
+  --sunken: #e4e4e4;
+  --fg: #151515;
   --fg-strong: #000000;
-  --line: #dadad4;
-  --line-strong: #c4c4bd;
-  --input: #8c8c86; /* 3:1 */
+  --fg-muted: #5c5c5c; /* 6:1 */
+  --fg-subtle: #666666;
+  --line: #d4d4d4;
+  --line-strong: #bdbdbd;
+  --input: #8a8a8a;
   --hover: rgb(0 0 0 / 0.05);
-  --accent: #2f5bff; /* 4.7:1 */
-  --accent-tint: #e3e9ff;
-  --accent-fg: #1c3fd1; /* 6.5:1 on accent-tint */
-  --danger: #c4321f; /* 5.0:1 */
+  --accent: #151515;
+  --accent-tint: rgb(0 0 0 / 0.06);
+  --accent-fg: #000000;
+  --primary: #151515;
+  --primary-hover: #000000;
+  --on-primary: #f2f2f2;
+  --danger: #c4321f;
   --danger-tint: #fbe9e6;
+  --danger-solid: #c4321f;
 }
 
-/* Back to the board inside a sheet. */
-@utility board {
-  color-scheme: dark;
-  background-color: var(--board);
-  color: var(--fg);
-  --surface: var(--board);
-  --raised: var(--board-raised);
-  --sunken: var(--board-sunken);
-  --fg: #e8e8e8;
-  --fg-muted: #a8a8a8;
-  --fg-strong: #ffffff;
-  --line: rgb(255 255 255 / 0.12);
-  --line-strong: rgb(255 255 255 / 0.24);
-  --input: rgb(255 255 255 / 0.42);
-  --hover: rgb(255 255 255 / 0.08);
-  --accent: #7c95ff;
-  --accent-tint: rgb(124 149 255 / 0.18);
-  --accent-fg: #b4c2ff;
-  --danger: #ff8a7a;
-  --danger-tint: rgb(255 138 122 / 0.12);
+@theme {
+  /* The three raw materials, fixed whatever scope they sit in: for seams
+     between materials (DitherBand). Everything else uses the semantic
+     tokens below. */
+  --color-paper: #151515;
+  --color-ink: #f2f2f2;
+  --color-mat: #0e0e0e;
 }
 
 @theme inline {
-  --font-sans: var(--font-mona-sans);
+  --font-sans: var(--font-geist);
   --font-mono: var(--font-geist-mono);
-  /* Titles: Mona Sans, a little expanded. */
-  --font-display: var(--font-mona-sans);
-  --font-display--font-variation-settings: "wdth" 112;
+  --font-display: var(--font-geist);
+  /* Accent numerals and the footer's wordmark only. */
+  --font-pixel: var(--font-geist-pixel);
 
-  --color-board: var(--board);
-  --color-board-raised: var(--board-raised);
-  --color-sheet: var(--sheet);
-  --color-sheet-raised: var(--sheet-raised);
   --color-well: var(--well);
-
   --color-surface: var(--surface);
   --color-raised: var(--raised);
   --color-sunken: var(--sunken);
   --color-fg: var(--fg);
-  --color-fg-muted: var(--fg-muted);
   --color-fg-strong: var(--fg-strong);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-input: var(--input);
@@ -136,25 +134,41 @@
   --color-danger-tint: var(--danger-tint);
   --color-danger-solid: var(--danger-solid);
 
-  /* Chrome floating over the board. */
-  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.28);
+  /* Popovers, menus, dialogs and toasts: a hairline ring and a deep shadow. */
+  --shadow-panel:
+    0 0 0 1px rgb(255 255 255 / 0.09), 0 2px 6px rgb(0 0 0 / 0.4),
+    0 16px 40px rgb(0 0 0 / 0.55);
 
-  /* Type scale. Titles are Mona Sans Bold, a little expanded (font-display);
-     everything else is Mona Sans, numbers and readouts Geist Mono. */
-  --text-display: clamp(2.25rem, 5vw, 3.75rem);
-  --text-display--line-height: 1.04;
-  --text-display--letter-spacing: -0.025em;
+  /* Type. Titles are Geist Bold with tight tracking; everything people read
+     is Geist; numbers, captions and eyebrows Geist Mono. Fluid between a
+     390 px phone and a 1440 px desktop. */
+  --text-hero: clamp(3.25rem, 8.9vw, 8rem);
+  --text-hero--line-height: 0.94;
+  --text-hero--letter-spacing: -0.05em;
+  --text-hero--font-weight: 700;
+  --text-display: clamp(2.75rem, 1.5rem + 5vw, 6rem);
+  --text-display--line-height: 0.96;
+  --text-display--letter-spacing: -0.05em;
   --text-display--font-weight: 700;
-  --text-title: clamp(1.75rem, 3vw, 2.5rem);
-  --text-title--line-height: 1.1;
-  --text-title--letter-spacing: -0.02em;
+  --text-title: clamp(2rem, 1.1rem + 3.1vw, 3.5rem);
+  --text-title--line-height: 1;
+  --text-title--letter-spacing: -0.045em;
   --text-title--font-weight: 700;
-  --text-heading: 1.25rem;
-  --text-heading--line-height: 1.3;
-  --text-heading--letter-spacing: -0.01em;
+  --text-heading: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+  --text-heading--line-height: 1.15;
+  --text-heading--letter-spacing: -0.035em;
+  --text-heading--font-weight: 700;
+  /* Running text: 17/28 on a page, 16/26 on phones. */
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.75rem;
   /* Controls and menus. */
   --text-ui: 0.8125rem;
   --text-ui--line-height: 1.25rem;
+  /* The wordmark and small bold titles. */
+  --tracking-wordmark: -0.035em;
+  /* Large call-to-action buttons. */
+  --text-cta: 0.9375rem;
+  --text-cta--line-height: 1.25rem;
 }
 
 /* Control names and captions. Sentence case. */
@@ -173,14 +187,21 @@
   line-height: 1.5;
 }
 
-/* Section heads, card meta, column titles: small and semibold. Sentence
-   case; give it a muted color where it labels rather than titles. */
+/* Section heads in panels, card meta, column titles. Sentence case. */
 @utility text-section {
   font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+}
+
+/* Above a title: what kind of thing it is. Mono, small caps. */
+@utility text-eyebrow {
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   line-height: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 /* Technical readout: values, dimensions, years, frame numbers. */
@@ -210,7 +231,8 @@
     scroll-padding-top: var(--header-height);
   }
   body {
-    @apply bg-board text-fg;
+    @apply bg-surface text-fg;
+    font-synthesis: none;
   }
   /* Summaries draw their own disclosure mark (Safari keeps its triangle
      otherwise, even with list-style: none). */
@@ -218,8 +240,34 @@
     display: none;
   }
   ::selection {
-    background: var(--primary);
-    color: var(--on-primary);
+    background: var(--fg);
+    color: var(--surface);
+  }
+}
+
+/* The footer's wordmark: Geist Pixel across the whole column of its
+   `@container` parent ("PixelSynth" is 5.09 em wide). */
+@utility text-wordmark-fill {
+  font-family: var(--font-pixel);
+  font-size: calc(100cqw / 5.1);
+  line-height: 0.8;
+  letter-spacing: 0;
+}
+
+/* A dithered ramp between two materials: a Bayer 4×4 screen on 4 px cells,
+   empty at the top and full at the bottom, 64, 72 or 96 px tall. Put it on
+   a layer filled with the lower color, over the upper one. */
+@utility dither-ramp {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 16' shape-rendering='crispEdges'%3E%3Cpath d='M2 2h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM1 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM3 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM0 13h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM0 14h1v1h-1zM1 14h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM1 15h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1z'/%3E%3C/svg%3E");
+  mask-size: 16px 64px;
+  mask-repeat: repeat-x;
+  @media (width >= 48rem) {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 18' shape-rendering='crispEdges'%3E%3Cpath d='M2 2h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM1 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM3 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM0 14h1v1h-1zM1 14h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM1 15h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM0 17h1v1h-1zM1 17h1v1h-1zM2 17h1v1h-1zM3 17h1v1h-1z'/%3E%3C/svg%3E");
+    mask-size: 16px 72px;
+  }
+  @media (width >= 64rem) {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 24' shape-rendering='crispEdges'%3E%3Cpath d='M2 2h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1zM0 12h1v1h-1zM2 12h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM0 14h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM1 15h1v1h-1zM3 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM1 17h1v1h-1zM3 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM2 18h1v1h-1zM3 18h1v1h-1zM1 19h1v1h-1zM3 19h1v1h-1zM0 20h1v1h-1zM1 20h1v1h-1zM2 20h1v1h-1zM3 20h1v1h-1zM0 21h1v1h-1zM1 21h1v1h-1zM3 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM0 23h1v1h-1zM1 23h1v1h-1zM2 23h1v1h-1zM3 23h1v1h-1z'/%3E%3C/svg%3E");
+    mask-size: 16px 96px;
   }
 }
 
@@ -281,10 +329,10 @@
   animation: none;
 }
 
-/* The board fill covers pages without a background of their own, so the
+/* The surface fill covers pages without a background of their own, so the
    previous page never shows through. */
 ::view-transition-new(.dither-in) {
-  background-color: var(--board);
+  background-color: var(--surface);
   animation: dither-in 240ms linear both;
   mask-size: 16px 16px;
   mask-repeat: repeat;

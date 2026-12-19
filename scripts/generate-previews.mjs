@@ -86,8 +86,8 @@ const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 function renderMark(cells, colors, cell, margin) {
   const size = cell * 4 + margin * 2;
   const data = new Uint8ClampedArray(size * size * 4);
-  const board = hexRgb(colors.board);
-  const sheet = hexRgb(colors.sheet);
+  const paper = hexRgb(colors.surface);
+  const ink = hexRgb(colors.fg);
   const lit = new Set(cells.map(([x, y]) => `${x},${y}`));
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -99,7 +99,7 @@ function renderMark(cells, colors, cell, margin) {
         gx < 4 &&
         gy < 4 &&
         lit.has(`${gx},${gy}`);
-      data.set([...(on ? sheet : board), 255], (y * size + x) * 4);
+      data.set([...(on ? ink : paper), 255], (y * size + x) * 4);
     }
   }
   return { data, width: size, height: size };
@@ -124,7 +124,7 @@ try {
     encodePng(renderMark(MARK_CELLS, BRAND_COLORS, cell, margin));
   writeFileSync(
     join(root, "src/app/icon.svg"),
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="${BRAND_COLORS.board}"/><g fill="${BRAND_COLORS.sheet}">${MARK_CELLS.map(([x, y]) => `<rect x="${4 + x * 6}" y="${4 + y * 6}" width="6" height="6"/>`).join("")}</g></svg>\n`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="${BRAND_COLORS.surface}"/><g fill="${BRAND_COLORS.fg}">${MARK_CELLS.map(([x, y]) => `<rect x="${4 + x * 6}" y="${4 + y * 6}" width="6" height="6"/>`).join("")}</g></svg>\n`,
   );
   writeFileSync(
     join(root, "src/app/favicon.ico"),

@@ -72,17 +72,17 @@ test.describe("accessibility", () => {
     await expectNoAccessibilityViolations(page);
   });
 
-  test("keyboard focus draws the accent outline", async ({ page }) => {
+  test("keyboard focus draws the ink outline", async ({ page }) => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    // Skip link, logo, then the first header link, on the top bar's sheet:
-    // the sheet's accent, the primary blue.
+    // Skip link, logo, then the first header link: no hue in the chrome,
+    // focus is drawn in ink.
     for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
     const style = await page.evaluate(() => {
       const css = getComputedStyle(document.activeElement!);
       return { style: css.outlineStyle, color: css.outlineColor };
     });
-    expect(style).toEqual({ style: "solid", color: "rgb(47, 91, 255)" });
+    expect(style).toEqual({ style: "solid", color: "rgb(242, 242, 242)" });
   });
 
   test("skip link moves focus to main content", async ({ page }) => {

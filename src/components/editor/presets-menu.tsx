@@ -181,7 +181,7 @@ function PresetList({ onApplied }: { onApplied: (name: string) => void }) {
               maxLength={MAX_PRESET_NAME}
               onChange={(event) => setName(event.target.value)}
               autoComplete="off"
-              className="border-input bg-sheet-raised text-ui focus-visible:outline-focus h-9 w-full rounded-md border px-2.5 outline-none focus-visible:outline-2"
+              className="border-input text-ui focus-visible:outline-focus h-9 w-full rounded-md border bg-transparent px-2.5 outline-none focus-visible:outline-2"
             />
           </div>
           <Button type="submit" variant="outline" disabled={!name.trim()}>

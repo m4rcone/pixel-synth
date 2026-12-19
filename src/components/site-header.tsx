@@ -1,25 +1,18 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/logo";
+import { MobileNav } from "@/components/mobile-nav";
 import { Button } from "@/components/ui/button";
 import { focusRing } from "@/components/ui/link-styles";
+import { NAV_ITEMS, type NavId } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
-/** The site's three places, in the order every page lists them. */
-export const NAV_ITEMS = [
-  { id: "editor", label: "Editor", href: "/editor" },
-  { id: "algorithms", label: "Algorithms", href: "/algorithms" },
-  { id: "palettes", label: "Palettes", href: "/palettes" },
-] as const;
+export { NAV_ITEMS, type NavId };
 
-export type NavId = (typeof NAV_ITEMS)[number]["id"];
-
-const navLink = cn(
-  "text-ui flex h-9 items-center rounded-md px-2.5 font-medium transition-colors sm:px-3",
-  focusRing,
-);
-
-/** The three places as links; the current one is marked for everyone. */
+/**
+ * The three places as links. The current one is in ink, after a small
+ * square; the others are graphite.
+ */
 export function NavLinks({
   current,
   className,
@@ -29,7 +22,7 @@ export function NavLinks({
 }) {
   return (
     <nav aria-label="Primary" className={className}>
-      <ul className="flex items-center gap-0.5">
+      <ul className="flex items-center gap-1 lg:gap-4">
         {NAV_ITEMS.map((item) => {
           const active = item.id === current;
           return (
@@ -38,12 +31,14 @@ export function NavLinks({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  navLink,
-                  active
-                    ? "bg-sunken text-fg-strong"
-                    : "text-fg-muted hover:bg-hover hover:text-fg-strong",
+                  "flex h-9 items-center gap-2 rounded-md px-2 text-sm font-medium transition-colors",
+                  focusRing,
+                  active ? "text-fg" : "text-fg-muted hover:text-fg",
                 )}
               >
+                {active && (
+                  <span aria-hidden="true" className="bg-fg size-1.25" />
+                )}
                 {item.label}
               </Link>
             </li>
@@ -55,9 +50,10 @@ export function NavLinks({
 }
 
 /**
- * The top bar of every page: a sheet laid over the board, sticky. The logo
- * and the three places on the left; the page's tools (the editor's file,
- * history and Export) or the way into the editor on the right.
+ * The top bar of every page: paper, a hairline below, sticky. The logo and
+ * the three places on the left; the page's tools (the editor's file, history
+ * and Export) or the way into the editor on the right. Phones swap the
+ * links for a menu.
  */
 export function SiteHeader({
   current,
@@ -66,45 +62,57 @@ export function SiteHeader({
 }: {
   current?: NavId;
   /**
-   * Where the links show: always, or from `lg` only (the editor's tools
-   * take a phone's bar, and its menu carries the links there).
+   * Where the links show: from `md`, or from `lg` only (the editor's tools
+   * take a smaller bar, and its own menu carries the links there).
    */
   nav?: "always" | "lg";
   /** The page's own tools, in place of the editor link. */
   children?: ReactNode;
 }) {
+  const tools = children !== undefined;
   return (
-    // As tall as --header-height: the bar and the board around it, which
-    // covers what scrolls beneath.
-    <header className="bg-board sticky top-0 z-30 p-2 sm:p-4">
-      <div className="sheet shadow-panel flex h-12 items-center gap-1 rounded-xl pr-1.5 pl-3 sm:h-13 sm:gap-2 sm:pr-2 sm:pl-4">
+    <header className="bg-surface border-line sticky top-0 z-30 border-b">
+      <div
+        className={cn(
+          "flex h-(--header-height) items-center gap-2",
+          tools ? "px-3 sm:px-4" : "px-page",
+        )}
+      >
         <Link
           href="/"
           aria-label="PixelSynth home"
-          className={cn("-ml-1 rounded-md p-1", focusRing)}
+          className={cn("-ml-1 shrink-0 rounded-md p-1", focusRing)}
         >
-          <Logo wordmarkClassName="max-md:sr-only" />
+          <Logo wordmarkClassName={cn(tools && "max-md:sr-only")} />
         </Link>
-        <span
-          aria-hidden="true"
-          className={cn(
-            "bg-line mx-1 h-5 w-px sm:mx-2",
-            nav === "lg" && "max-lg:hidden",
-          )}
-        />
+        {tools && (
+          <span
+            aria-hidden="true"
+            className="bg-line mx-2 h-5 w-px max-lg:hidden"
+          />
+        )}
         <NavLinks
           current={current}
-          className={cn(nav === "lg" && "max-lg:hidden")}
+          className={cn(
+            "max-md:hidden",
+            !tools && "md:ml-4 lg:ml-8",
+            nav === "lg" && "max-lg:hidden",
+          )}
         />
         <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
           {children ?? (
             <>
-              <p className="text-fg-muted text-ui mr-2 max-xl:hidden">
+              <p className="text-fg-muted text-readout mr-4 max-xl:hidden">
                 Runs in your browser · nothing is uploaded
               </p>
-              <Button asChild className="max-sm:hidden">
+              <Button
+                asChild
+                size="sm"
+                className="lg:h-10 lg:px-4.5 lg:text-sm"
+              >
                 <Link href="/editor">Open editor</Link>
               </Button>
+              <MobileNav current={current} className="md:hidden" />
             </>
           )}
         </div>

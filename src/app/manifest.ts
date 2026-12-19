@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: siteConfig.description,
     start_url: "/editor",
     display: "standalone",
-    background_color: BRAND_COLORS.board,
-    theme_color: BRAND_COLORS.board,
+    background_color: BRAND_COLORS.surface,
+    theme_color: BRAND_COLORS.surface,
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

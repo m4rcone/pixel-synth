@@ -26,7 +26,7 @@ import {
   ZOOM_STEP,
 } from "@/lib/editor/zoom";
 
-const chip = "bg-board/85 text-section text-fg px-2 py-1";
+const chip = "bg-surface/85 text-section text-fg px-2 py-1";
 
 /** The canvas element's id, to move focus to it. */
 export const CANVAS_ID = "editor-canvas";
@@ -237,11 +237,11 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       draw(original);
       ctx.restore();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // A sheet-white divider with a round grip, edged in the board's dark
-      // so both show on black and on white.
+      // An ink divider with a round grip, edged in paper so both show on
+      // black and on white.
       const styles = getComputedStyle(canvas);
-      const sheet = styles.getPropertyValue("--sheet");
-      const board = styles.getPropertyValue("--board");
+      const sheet = styles.getPropertyValue("--fg");
+      const board = styles.getPropertyValue("--surface");
       const x = dividerX / dpr;
       ctx.save();
       ctx.globalAlpha = 0.9;

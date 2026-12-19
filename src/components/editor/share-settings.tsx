@@ -79,7 +79,7 @@ function ShareLink() {
         readOnly
         value={url}
         onFocus={(event) => event.currentTarget.select()}
-        className="border-input bg-sheet-raised text-readout text-fg focus-visible:outline-focus h-9 w-full rounded-md border px-2 outline-none focus-visible:outline-2"
+        className="border-input text-readout text-fg focus-visible:outline-focus h-9 w-full rounded-md border bg-transparent px-2 outline-none focus-visible:outline-2"
       />
       <Button id="share-settings-copy" onClick={copy} className="w-full">
         {copied === "yes" ? "Link copied" : "Copy link"}

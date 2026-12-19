@@ -29,10 +29,10 @@ export function Logo({
 }) {
   return (
     <span className={cn("flex items-center gap-2.5", className)}>
-      <LogoMark />
+      <LogoMark className="max-md:size-4.5" />
       <span
         className={cn(
-          "text-sm leading-none font-bold tracking-tight",
+          "font-display text-body tracking-wordmark leading-5 font-bold md:text-lg md:leading-5",
           wordmarkClassName,
         )}
       >

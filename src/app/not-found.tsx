@@ -45,9 +45,8 @@ export default function NotFound() {
             </Button>
           </div>
         </main>
-
-        <SiteFooter />
       </div>
+      <SiteFooter />
     </div>
   );
 }

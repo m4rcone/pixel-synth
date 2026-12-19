@@ -89,7 +89,7 @@ export async function renderOgImage({
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        background: C.board,
+        background: C.surface,
         color: C.fg,
         fontFamily: "Mona Sans",
         padding: `28px ${PADDING - 24}px ${PADDING - 8}px`,
@@ -104,8 +104,8 @@ export async function renderOgImage({
           height: 72,
           padding: "0 28px",
           borderRadius: 16,
-          background: C.sheet,
-          color: C.ink,
+          background: C.surface,
+          color: C.fg,
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
@@ -126,7 +126,7 @@ export async function renderOgImage({
                   top: y * 7,
                   width: 7,
                   height: 7,
-                  background: C.ink,
+                  background: C.fg,
                 }}
               />
             ))}
@@ -135,7 +135,7 @@ export async function renderOgImage({
             PixelSynth
           </div>
         </div>
-        <div style={{ fontSize: 20, fontWeight: 500, color: C.inkMuted }}>
+        <div style={{ fontSize: 20, fontWeight: 500, color: C.fgMuted }}>
           Runs in your browser · nothing uploaded
         </div>
       </div>
@@ -157,7 +157,7 @@ export async function renderOgImage({
             gap: 20,
           }}
         >
-          <div style={{ fontSize: 24, fontWeight: 700, color: C.accent }}>
+          <div style={{ fontSize: 24, fontWeight: 700, color: C.fg }}>
             {eyebrow}
           </div>
           <div
@@ -194,7 +194,7 @@ export async function renderOgImage({
               display: "flex",
               padding: 6,
               borderRadius: 6,
-              border: `3px solid ${C.accent}`,
+              border: `3px solid ${C.fg}`,
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
@@ -202,7 +202,7 @@ export async function renderOgImage({
               src={src}
               width={drawn.width}
               height={drawn.height}
-              style={{ background: C.well, imageRendering: "pixelated" }}
+              style={{ background: C.sunken, imageRendering: "pixelated" }}
             />
           </div>
           <div
@@ -214,7 +214,7 @@ export async function renderOgImage({
               fontSize: 20,
             }}
           >
-            <div style={{ fontWeight: 700, color: C.accent }}>A</div>
+            <div style={{ fontWeight: 700, color: C.fg }}>A</div>
             <div style={{ fontFamily: "Geist Mono", color: C.fgMuted }}>
               {caption}
             </div>

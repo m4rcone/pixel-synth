@@ -237,7 +237,7 @@ export default function EditorPage() {
           {error && (
             <div
               role="alert"
-              className="sheet text-fg border-danger m-2 mb-0 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-lg border-l-4 px-4 py-3 text-sm sm:m-3 sm:mb-0"
+              className="bg-raised text-fg border-danger m-2 mb-0 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-lg border-l-4 px-4 py-3 text-sm sm:m-3 sm:mb-0"
             >
               <p className="min-w-0 flex-1 basis-60">{error}</p>
               <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -285,7 +285,7 @@ export default function EditorPage() {
             {ready && drop.isDragging && (
               <div
                 aria-hidden="true"
-                className="bg-board/80 pointer-events-none absolute inset-0 grid place-items-center p-6"
+                className="bg-surface/80 pointer-events-none absolute inset-0 grid place-items-center p-6"
               >
                 <span className="border-accent absolute inset-3 rounded-lg border-2 border-dashed" />
                 <p className="text-fg-strong text-center text-sm font-medium">
@@ -313,7 +313,7 @@ const alertAction =
 function RenderProgress({ done, total }: { done: number; total: number }) {
   const label = `Rendering frame ${Math.min(total, done + 1)} of ${total}`;
   return (
-    <div className="bg-board/85 pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1.5 px-4 pt-2 pb-2.5">
+    <div className="bg-surface/85 pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1.5 px-4 pt-2 pb-2.5">
       <span className="text-label text-fg">{label}</span>
       <div
         role="progressbar"

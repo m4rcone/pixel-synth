@@ -54,7 +54,7 @@ export function CanvasToolbar({ onStatusChange }: CanvasToolbarProps) {
     // animation's playback) belong to the image, not to the page.
     <div className="flex flex-col items-center gap-2 px-2 pt-1 pb-2 sm:px-3 sm:pb-3">
       <PlaybackBar onStatusChange={onStatusChange} />
-      <div className="sheet shadow-panel flex max-w-full items-center gap-1 rounded-xl p-1 sm:gap-2">
+      <div className="bg-raised shadow-panel flex max-w-full items-center gap-1 rounded-full p-1 sm:gap-2">
         <ZoomControls
           disabled={status === "empty"}
           onStatusChange={onStatusChange}
@@ -199,7 +199,7 @@ function PlaybackBar({ onStatusChange }: CanvasToolbarProps) {
   if (!animation) return null;
 
   return (
-    <div className="sheet shadow-panel flex w-full max-w-md items-center gap-3 rounded-xl p-1 pr-3">
+    <div className="bg-raised shadow-panel flex w-full max-w-md items-center gap-3 rounded-full p-1 pr-3">
       <Button
         variant="ghost"
         size="icon-sm"
@@ -244,7 +244,7 @@ export function BusyChip() {
   return (
     <span
       aria-hidden="true"
-      className="sheet shadow-panel text-label text-accent-fg pointer-events-none absolute top-3 right-3 flex items-center gap-1.5 rounded-full py-1 pr-2.5 pl-2"
+      className="bg-raised shadow-panel text-label text-fg pointer-events-none absolute top-3 right-3 flex items-center gap-1.5 rounded-full py-1 pr-2.5 pl-2"
     >
       <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
       {opening ? "Opening" : "Processing"}

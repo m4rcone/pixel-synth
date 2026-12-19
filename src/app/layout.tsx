@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Mona_Sans } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { PageTransition } from "@/components/page-transition";
 import { RouteFocusManager } from "@/components/route-focus-manager";
 import { BRAND_COLORS } from "@/lib/brand";
@@ -9,12 +10,11 @@ import { Analytics } from "@vercel/analytics/next";
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import { analyticsEnabled } from "@/lib/analytics";
 
-// Everything but numbers: prose, controls and titles (a little expanded,
-// through the width axis). The only preloaded font.
-const monaSans = Mona_Sans({
-  variable: "--font-mona-sans",
+// Everything people read: prose, controls and titles. The only preloaded
+// font.
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin"],
-  axes: ["wdth"],
 });
 
 // Numbers and readouts. Not preloaded: the fallback's size-adjust keeps the
@@ -22,6 +22,16 @@ const monaSans = Mona_Sans({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
+});
+
+// Accent numerals and the footer's wordmark (Google Fonts' Geist Pixel, which
+// next/font/google doesn't list yet; OFL, see src/assets/fonts).
+const geistPixel = localFont({
+  variable: "--font-geist-pixel",
+  src: "../assets/fonts/GeistPixel-Regular.woff2",
+  weight: "400",
+  display: "swap",
   preload: false,
 });
 
@@ -67,8 +77,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // The browser chrome matches the board, the dark page every view sits on.
-  themeColor: BRAND_COLORS.board,
+  // The browser chrome matches the paper every view sits on.
+  themeColor: BRAND_COLORS.surface,
   colorScheme: "dark",
 };
 
@@ -78,11 +88,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${monaSans.variable} ${geistMono.variable}`}>
+    <html
+      lang="en"
+      className={`${geist.variable} ${geistMono.variable} ${geistPixel.variable}`}
+    >
       <body className="font-sans antialiased">
         <a
           href="#main-content"
-          className="sheet shadow-panel text-ui outline-focus fixed top-3 left-3 z-50 -translate-y-20 rounded-lg px-4 py-2 font-medium transition-transform focus:translate-y-0 focus:outline-2"
+          className="bg-primary text-on-primary text-ui outline-focus fixed top-3 left-3 z-50 -translate-y-20 rounded-full px-4 py-2 font-medium transition-transform focus:translate-y-0 focus:outline-2 focus:outline-offset-2"
         >
           Skip to content
         </a>
