@@ -62,7 +62,7 @@ test("?algorithm= preselects the algorithm from the catalog", async ({
 
 test("catalog links open the editor with that algorithm", async ({ page }) => {
   await page.goto("/algorithms/atkinson");
-  await page.getByRole("link", { name: "Use Atkinson in the editor" }).click();
+  await page.getByRole("link", { name: "Try it on your image" }).click();
   await expect(page).toHaveURL(/\/editor\?algorithm=atkinson$/);
   await upload(page);
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(

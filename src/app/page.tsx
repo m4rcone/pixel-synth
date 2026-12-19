@@ -257,7 +257,7 @@ export default function HomePage() {
               data-reveal
               className="flex flex-col items-start gap-5 lg:col-span-5"
             >
-              <p className="text-eyebrow text-fg-subtle">The editor</p>
+              <p className="text-eyebrow text-fg-muted">The editor</p>
               <h2
                 id="editor-heading"
                 className="font-display text-title text-balance"
@@ -291,7 +291,7 @@ export default function HomePage() {
         <section aria-labelledby="diffusion-heading" className={band}>
           <DiffusionDemo>
             <div data-reveal className="flex flex-col gap-4">
-              <p className="text-eyebrow text-fg-subtle">How dithering works</p>
+              <p className="text-eyebrow text-fg-muted">How dithering works</p>
               <h2 id="diffusion-heading" className="font-display text-title">
                 One pixel at a time.
               </h2>
@@ -454,7 +454,7 @@ export default function HomePage() {
         <section aria-labelledby="faq-heading" className={cn(band, "mb-8")}>
           <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
             <div data-reveal className="flex flex-col gap-4 lg:col-span-4">
-              <p className="text-eyebrow text-fg-subtle">FAQ</p>
+              <p className="text-eyebrow text-fg-muted">FAQ</p>
               <h2 id="faq-heading" className="font-display text-title">
                 Questions, answered.
               </h2>
@@ -512,7 +512,7 @@ function SectionHead({
       className="mb-12 grid gap-x-8 gap-y-5 lg:mb-16 lg:grid-cols-12 lg:items-end"
     >
       <div className="flex flex-col gap-4 lg:col-span-7">
-        <p className="text-eyebrow text-fg-subtle">{eyebrow}</p>
+        <p className="text-eyebrow text-fg-muted">{eyebrow}</p>
         <h2 id={id} className="font-display text-title text-balance">
           {title}
         </h2>

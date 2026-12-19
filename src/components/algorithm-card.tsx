@@ -1,19 +1,18 @@
 import Image from "next/image";
 import Link from "next/link";
+import { focusRing } from "@/components/ui/link-styles";
 import {
-  getCategoryName,
+  PREVIEW_FOCUS,
+  PREVIEW_SIZE,
   previewAlt,
   type AlgorithmInfo,
 } from "@/lib/algorithms";
 
 export function AlgorithmCard({
   algorithm,
-  frame,
   preloadPreview = false,
 }: {
   algorithm: AlgorithmInfo;
-  /** Position in the catalog, printed as a two-digit index. */
-  frame: number;
   preloadPreview?: boolean;
 }) {
   const id = `algorithm-${algorithm.slug}`;
@@ -23,60 +22,46 @@ export function AlgorithmCard({
     <article
       id={id}
       aria-labelledby={titleId}
-      // The title link is stretched over the whole card; the editor link sits
-      // above it (z-10) and stays independently clickable.
-      className="group border-line-strong bg-raised hover:border-fg target:border-accent relative flex h-full scroll-mt-20 flex-col overflow-hidden rounded-lg border transition-colors"
+      // The title link is stretched over the whole card.
+      className="group relative flex h-full scroll-mt-24 flex-col gap-4"
     >
-      <p className="text-section text-fg border-line flex items-center justify-between gap-3 truncate border-b px-4 py-3">
-        <span className="text-readout text-fg-muted">
-          {String(frame).padStart(2, "0")}
-        </span>
-        <span className="truncate">
-          {getCategoryName(algorithm.category)},{" "}
-          {algorithm.era === "classic" ? "classic" : "modern"}
-        </span>
-      </p>
-
-      {/* Neutral well. Cards are narrower than the 400 px preview, so it is
-          scaled down smoothly (nearest-neighbor would add moiré). */}
-      <div className="border-line bg-well border-b">
+      {/* On phones, the middle at actual size, so the dots show; wider, the
+          whole specimen scaled down smoothly (nearest-neighbor would add
+          moiré). Outlined when a link points at the card. */}
+      <div className="bg-well group-target:outline-fg aspect-square overflow-hidden outline-offset-4 group-target:outline-2">
         <Image
           src={algorithm.preview}
           alt={previewAlt(algorithm)}
-          width={400}
-          height={400}
-          sizes="(max-width: 640px) 100vw, 280px"
+          width={PREVIEW_SIZE}
+          height={PREVIEW_SIZE}
           unoptimized
           preload={preloadPreview}
-          className="w-full"
+          className="pixelated sm:image-smooth size-full object-none sm:object-cover"
+          style={{
+            objectPosition: `${PREVIEW_FOCUS.x * 100}% ${PREVIEW_FOCUS.y * 100}%`,
+          }}
         />
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="flex flex-col gap-1">
-          <h3 id={titleId} className="text-heading font-semibold">
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+          <h3 id={titleId} className="text-cta font-semibold">
             <Link
               href={`/algorithms/${algorithm.slug}`}
-              className="group-hover:text-fg-strong focus-visible:after:ring-focus transition-colors after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset"
+              className={`group-hover:text-fg-strong transition-colors after:absolute after:inset-0 ${focusRing}`}
             >
-              {algorithm.name}
+              {algorithm.shortName}
             </Link>
           </h3>
-          <p className="text-readout text-fg-muted">
-            {[algorithm.author, algorithm.year].filter(Boolean).join(" · ")}
-          </p>
+          <p className="text-readout text-fg-muted">{algorithm.year ?? "—"}</p>
         </div>
-
-        <div className="border-line mt-auto border-t pt-3">
-          <Link
-            href={`/editor?algorithm=${algorithm.slug}`}
-            className="text-fg hover:text-fg-strong hover:decoration-fg-strong focus-visible:ring-focus decoration-line-strong relative z-10 text-sm font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-          >
-            Use in the editor
-            <span className="sr-only">: {algorithm.name}</span>
-          </Link>
-        </div>
+        <p className="text-readout text-fg-subtle max-sm:hidden">
+          {algorithm.author ?? "Unknown"}
+        </p>
       </div>
+      <p className="text-fg-muted text-sm leading-relaxed max-sm:hidden">
+        {algorithm.description}
+      </p>
     </article>
   );
 }

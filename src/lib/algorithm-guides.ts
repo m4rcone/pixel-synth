@@ -9,6 +9,7 @@ import {
   ditheringName,
   getAlgorithm,
   type Algorithm,
+  type AlgorithmCategory,
   type AlgorithmId,
 } from "@/lib/algorithms";
 import type { FaqEntry, FaqPart } from "@/lib/faq";
@@ -34,6 +35,29 @@ export type AlgorithmGuide = {
   faq: FaqEntry[];
   /** Last meaningful update (YYYY-MM-DD), when newer than the site's. */
   updated?: string;
+};
+
+/** Titles of the "How it works" and "When to use it" sections, by family. */
+export const FAMILY_HEADLINES: Record<
+  AlgorithmCategory,
+  { method: string; use: string }
+> = {
+  "error-diffusion": {
+    method: "Round the pixel, pass the error on.",
+    use: "Detail first, steadiness second.",
+  },
+  ordered: {
+    method: "A threshold for every position.",
+    use: "Steadiness first, pattern on purpose.",
+  },
+  noise: {
+    method: "Thresholds drawn from noise.",
+    use: "Grain instead of a grid.",
+  },
+  screen: {
+    method: "Ink that grows with the tone.",
+    use: "The look of a printed page.",
+  },
 };
 
 const algo = (slug: AlgorithmId, text?: string): FaqPart => ({

@@ -320,6 +320,25 @@
   image-rendering: auto;
 }
 
+/* Pixel art drawn at the smallest whole scale (1×, 2×, …) that covers its
+   container's width, at most --crisp-max: every pixel stays the same size,
+   centered and cropped. Set --crisp-width (and --crisp-max) to px values;
+   the container needs `@container` and the image's aspect ratio. Without
+   round() it simply fits. */
+@utility crisp-cover {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  translate: -50% -50%;
+  image-rendering: pixelated;
+  @supports (width: round(up, 1px, 1px)) {
+    width: min(var(--crisp-max), round(up, 100cqw, var(--crisp-width)));
+  }
+}
+
 /* ----------------------------------------------------------------------------
    Page transitions (<PageTransition>, React <ViewTransition>).
    The next page dissolves in over the previous one through a 4×4 Bayer

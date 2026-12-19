@@ -23,7 +23,7 @@ const SWATCH_INDEX = new Map<DitherChoice, number>([
 
 /** Family heads: an eyebrow, with how many the family holds. */
 const groupLabel =
-  "text-eyebrow text-fg-subtle flex justify-between gap-2 px-2 pt-3 pb-1.5";
+  "text-eyebrow text-fg-muted flex justify-between gap-2 px-2 pt-3 pb-1.5";
 
 const isDitherChoice = (value: string): value is DitherChoice =>
   value === "none" || isAlgorithmId(value);

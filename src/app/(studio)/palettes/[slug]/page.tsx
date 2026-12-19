@@ -138,7 +138,7 @@ export default async function PaletteGuidePage({
         <article className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 pt-6 pb-10 sm:px-8">
           <div className="-mb-10">
             <PageBreadcrumb
-              parent={{ label: "Palettes", href: "/palettes" }}
+              trail={[{ label: "Palettes", href: "/palettes" }]}
               page={guide.name}
             />
           </div>

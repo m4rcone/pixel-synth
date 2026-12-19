@@ -112,7 +112,7 @@ export function ImageDropzone() {
           )}
         </div>
 
-        <p id="dropzone-samples" className="text-eyebrow text-fg-subtle mt-14">
+        <p id="dropzone-samples" className="text-eyebrow text-fg-muted mt-14">
           No image handy? Try one
         </p>
         <ul

@@ -378,6 +378,8 @@ export type AlgorithmId = (typeof ALGORITHMS)[number]["slug"];
  */
 export const PREVIEW_SOURCE = "/specimens/terminal.png";
 export const PREVIEW_SIZE = 400;
+/** Where crops of the specimen center (fractions of its size): the screen. */
+export const PREVIEW_FOCUS = { x: 0.42, y: 0.52 } as const;
 
 export type Algorithm = (typeof ALGORITHMS)[number];
 

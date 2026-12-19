@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AlgorithmId } from "@/lib/algorithms";
 import { RIEMERSMA_QUEUE, RIEMERSMA_WEIGHTS } from "@/lib/editor/diffuse";
 import { getMethod } from "@/lib/editor/dither";
@@ -9,37 +10,297 @@ import {
   type ThresholdMatrix,
 } from "@/lib/editor/matrices";
 import { screenThreshold } from "@/lib/editor/screen";
-import { DEFAULT_SETTINGS, SCREEN_LIMITS } from "@/lib/editor/settings";
+import { DEFAULT_SETTINGS } from "@/lib/editor/settings";
+import { cn } from "@/lib/utils";
+
+type Method = ReturnType<typeof getMethod>;
 
 /** Largest matrix shown in full; bigger ones show their top-left corner. */
 const MAX_MATRIX = 8;
 
-/** Explains how an algorithm decides each pixel, drawn from the engine's own data. */
-export function AlgorithmMethod({ algorithm }: { algorithm: AlgorithmId }) {
-  const method = getMethod(algorithm);
+/** Distinct gray levels an 8-bit image can show. */
+const INPUT_LEVELS = 256;
 
+/** Rows of the fact sheet that come from the engine's own data. */
+export function methodFacts(
+  algorithm: AlgorithmId,
+): { label: string; value: string }[] {
+  const method = getMethod(algorithm);
+  return [...methodRows(method), { label: "Scan", value: scanOrder(method) }];
+}
+
+function methodRows(method: Method): { label: string; value: string }[] {
   if (method.kind === "diffusion" && method.variable) {
-    return <VariableDiagram />;
+    return [
+      { label: "Neighbors", value: String(method.kernel.taps.length) },
+      { label: "Weights", value: "By gray level" },
+    ];
   }
   if (method.kind === "diffusion") {
-    return (
-      <KernelDiagram kernel={method.kernel} serpentine={method.serpentine} />
-    );
+    const { taps, divisor } = method.kernel;
+    const carried = taps.reduce((sum, [, , weight]) => sum + weight, 0);
+    return [
+      { label: "Neighbors", value: String(taps.length) },
+      {
+        label: "Error carried",
+        value: carried === divisor ? "All" : `${carried}/${divisor}`,
+      },
+    ];
   }
-  if (method.kind === "curve") return <CurveDiagram />;
-  if (method.kind === "dots") return <DotsDiagram />;
+  if (method.kind === "curve") {
+    return [{ label: "Error memory", value: `${RIEMERSMA_QUEUE} pixels` }];
+  }
+  if (method.kind === "dots") {
+    return [
+      {
+        label: "Class matrix",
+        value: `${DOT_CLASSES.size}×${DOT_CLASSES.size}`,
+      },
+    ];
+  }
   if (method.kind === "ordered") {
-    return <MatrixDiagram matrix={method.matrix()} mix={method.mix} />;
+    const { size } = method.matrix();
+    return [
+      { label: "Matrix", value: `${size}×${size}` },
+      {
+        label: "Gray levels",
+        value: String(Math.min(size * size + 1, INPUT_LEVELS)),
+      },
+      ...(method.mix
+        ? [
+            {
+              label: "Color mix",
+              value:
+                method.mix === "knoll"
+                  ? `${size * size} palette colors`
+                  : "2 palette colors",
+            },
+          ]
+        : []),
+    ];
   }
   if (method.kind === "screen") {
-    return <ScreenDiagram lines={method.lines} />;
+    const { size, angle } = DEFAULT_SETTINGS.screen;
+    return [
+      {
+        label: method.lines ? "Default lines" : "Default screen",
+        value: `${size} px at ${angle}°`,
+      },
+    ];
   }
+  return [{ label: "Thresholds", value: "Random, seeded" }];
+}
+
+function scanOrder(method: Method) {
+  if (method.kind === "diffusion") {
+    return method.serpentine ? "Serpentine" : "Left to right";
+  }
+  if (method.kind === "curve") return "Hilbert curve";
+  if (method.kind === "dots") return "Class by class";
+  return "Any order";
+}
+
+/** The rule that decides each pixel, as a small diagram with a note. */
+export function MethodDiagram({ algorithm }: { algorithm: AlgorithmId }) {
+  const { title, diagram, note } = describe(getMethod(algorithm));
   return (
-    <p className="text-fg-muted max-w-prose leading-relaxed">
-      Every pixel is compared with its own random threshold between 0 and 255.
-      PixelSynth seeds the generator, so the grain stays put while you adjust
-      other settings; Reroll in the editor draws a new grain.
-    </p>
+    <figure className="flex flex-col gap-3.5">
+      <figcaption className="text-label">{title}</figcaption>
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+        {diagram}
+        <p className="text-readout text-fg-muted min-w-40 flex-1 basis-40">
+          {note}
+        </p>
+      </div>
+    </figure>
+  );
+}
+
+function describe(method: Method): {
+  title: string;
+  diagram: ReactNode;
+  note: string;
+} {
+  if (method.kind === "diffusion" && method.variable) {
+    return {
+      title: "Weights by gray level",
+      diagram: <VariableTable />,
+      note: `Shares of the error at a few of ${OSTROMOUKHOV.length} levels from black to mid-gray; lighter grays mirror darker ones.`,
+    };
+  }
+  if (method.kind === "diffusion") {
+    const { taps, divisor } = method.kernel;
+    const carried = taps.reduce((sum, [, , weight]) => sum + weight, 0);
+    return {
+      title: "Error weights",
+      diagram: <KernelGrid kernel={method.kernel} />,
+      note: [
+        `Shares of the rounding error, in ${parts(divisor)}.`,
+        carried < divisor &&
+          `The other ${divisor - carried}/${divisor} is dropped.`,
+        method.serpentine && "Mirrored on right-to-left rows.",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    };
+  }
+  if (method.kind === "curve") {
+    const side = 8;
+    const order = hilbertOrder(side, side);
+    const ranks = new Uint16Array(side * side);
+    order.forEach((p, step) => (ranks[p] = step));
+    return {
+      title: "Visiting order",
+      diagram: (
+        <MatrixTable
+          matrix={{ size: side, ranks }}
+          shown={side}
+          caption={`Visiting order of a Hilbert curve over ${side}×${side} pixels`}
+        />
+      ),
+      note: `How a Hilbert curve walks ${side}×${side} pixels. Each pixel gets the weighted errors of the last ${RIEMERSMA_QUEUE}, the newest ${RIEMERSMA_WEIGHTS[RIEMERSMA_QUEUE - 1]} times the oldest.`,
+    };
+  }
+  if (method.kind === "dots") {
+    return {
+      title: "Class matrix",
+      diagram: (
+        <MatrixTable
+          matrix={DOT_CLASSES}
+          shown={DOT_CLASSES.size}
+          caption="Knuth’s class matrix: the order pixels are settled in"
+        />
+      ),
+      note: `The order pixels are settled in, class 0 first, in every ${DOT_CLASSES.size}×${DOT_CLASSES.size} tile. Error only flows to higher classes.`,
+    };
+  }
+  if (method.kind === "ordered") {
+    const matrix = method.matrix();
+    const shown = Math.min(matrix.size, MAX_MATRIX);
+    const corner =
+      shown < matrix.size
+        ? ` Top-left ${shown}×${shown} of ${matrix.size}×${matrix.size}.`
+        : "";
+    return {
+      title: "Threshold matrix",
+      diagram: (
+        <MatrixTable
+          matrix={matrix}
+          shown={shown}
+          caption={`Threshold ranks${corner ? `, top-left ${shown}×${shown} of ${matrix.size}×${matrix.size}` : ""}`}
+        />
+      ),
+      note: `Ranks 0 to ${matrix.size * matrix.size - 1}, tiled across the image: a pixel turns white once its brightness passes its rank.${corner}`,
+    };
+  }
+  if (method.kind === "screen") {
+    const { size, shape } = DEFAULT_SETTINGS.screen;
+    const threshold = screenThreshold(
+      { size, angle: 0 },
+      method.lines ? "line" : shape,
+      false,
+    );
+    const values = Array.from({ length: size * size }, (_, p) =>
+      threshold(p % size, Math.floor(p / size)),
+    );
+    // Rank = pixels that turn white before this one; ties share a rank.
+    const ranks = Uint16Array.from(values, (v) =>
+      values.reduce((count, other) => count + (other < v ? 1 : 0), 0),
+    );
+    return {
+      title: method.lines ? "Line cell" : "Screen cell",
+      diagram: (
+        <MatrixTable
+          matrix={{ size, ranks }}
+          shown={size}
+          caption={`Threshold ranks of one ${size}×${size} ${method.lines ? "line" : "dot"} cell at 0°`}
+        />
+      ),
+      note: method.lines
+        ? `Ranks across one ${size}-pixel line spacing at 0°: the middle inks first, and the line widens as the tone darkens.`
+        : `Ranks in one ${size}×${size} cell at 0°: the center inks first, and the dot grows as the tone darkens.`,
+    };
+  }
+  return {
+    title: "Thresholds",
+    diagram: null,
+    note: "A random threshold for every pixel, from a seeded generator: the grain holds still while you edit, and Reroll draws a new one.",
+  };
+}
+
+/** "sixteenths", "42nds": what a kernel's weights are counted in. */
+function parts(divisor: number) {
+  const words: Record<number, string> = {
+    2: "halves",
+    3: "thirds",
+    4: "quarters",
+    5: "fifths",
+    6: "sixths",
+    8: "eighths",
+    16: "sixteenths",
+  };
+  if (words[divisor]) return words[divisor];
+  const last = divisor % 10;
+  const teen = divisor % 100 >= 11 && divisor % 100 <= 13;
+  const suffix =
+    !teen && last === 1 ? "sts" : !teen && last === 2 ? "nds" : "ths";
+  return `${divisor}${suffix}`;
+}
+
+/** The kernel's footprint: done pixels, the current one, and the shares. */
+function KernelGrid({ kernel }: { kernel: ErrorKernel }) {
+  const xs = kernel.taps.map(([dx]) => dx);
+  const minX = Math.min(0, ...xs);
+  const maxX = Math.max(...xs);
+  const maxY = Math.max(...kernel.taps.map(([, dy]) => dy));
+  const columns = maxX - minX + 1;
+  const weightAt = (dx: number, dy: number) =>
+    kernel.taps.find(([x, y]) => x === dx && y === dy)?.[2];
+  // Wide kernels get smaller cells, so they keep beside their note.
+  const cell = cn(
+    "text-center font-mono",
+    columns <= 3 ? "size-14 text-sm" : "size-11 text-readout",
+  );
+
+  return (
+    <table className="-m-1 shrink-0 border-separate border-spacing-1">
+      <caption className="sr-only">
+        Error diffusion weights, as a fraction of {kernel.divisor}, by position
+        relative to the current pixel
+      </caption>
+      <tbody>
+        {Array.from({ length: maxY + 1 }, (_, dy) => (
+          <tr key={dy}>
+            {Array.from({ length: columns }, (_, i) => {
+              const dx = minX + i;
+              const weight = weightAt(dx, dy);
+              if (dx === 0 && dy === 0) {
+                return (
+                  <td key={dx} className={cn(cell, "bg-fg text-on-primary")}>
+                    <span aria-hidden="true">pixel</span>
+                    <span className="sr-only">Current pixel</span>
+                  </td>
+                );
+              }
+              if (weight) {
+                return (
+                  <td key={dx} className={cn(cell, "border-fg text-fg border")}>
+                    {weight}/{kernel.divisor}
+                  </td>
+                );
+              }
+              // Pixels already processed sit on the mat; the rest are blank.
+              return (
+                <td
+                  key={dx}
+                  className={cn(cell, dy === 0 && dx < 0 && "bg-well")}
+                />
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -47,335 +308,58 @@ export function AlgorithmMethod({ algorithm }: { algorithm: AlgorithmId }) {
 const VARIABLE_LEVELS = [0, 16, 32, 64, 96, 127];
 
 /** Ostromoukhov's three taps and their weights at a few gray levels. */
-function VariableDiagram() {
+function VariableTable() {
   const percent = (part: number, sum: number) =>
     `${Math.round((part / sum) * 100)}%`;
+  const columns = [
+    ["→", "Next pixel"],
+    ["↙", "Below, behind"],
+    ["↓", "Below"],
+  ];
 
   return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-8">
-      <table className="border-line shrink-0 border-collapse border text-sm">
-        <caption className="sr-only">
-          Share of the error each neighbor receives, by gray level
-        </caption>
-        <thead>
-          <tr className="border-line border-b">
-            {["Gray", "Next →", "Below behind ↙", "Below ↓"].map((col) => (
-              <th
-                key={col}
-                scope="col"
-                className="text-section text-fg-muted px-3 py-2 text-left font-normal"
-              >
-                {col}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {VARIABLE_LEVELS.map((level) => {
-            const [right, downLeft, down, sum] = OSTROMOUKHOV[level];
-            return (
-              <tr key={level} className="border-line border-b">
-                <th
-                  scope="row"
-                  className="text-readout text-fg px-3 py-2 text-left font-normal"
-                >
-                  {level}
-                </th>
-                {[right, downLeft, down].map((part, k) => (
-                  <td key={k} className="text-readout text-fg px-3 py-2">
-                    {percent(part, sum)}
-                  </td>
-                ))}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
-        <li>
-          The error of the current pixel goes to 3 neighbors: the next pixel in
-          the row, the one below and behind, and the one below. All of it is
-          carried forward.
-        </li>
-        <li>
-          Their shares change with the gray level: {OSTROMOUKHOV.length} entries
-          from black to mid-gray, mirrored for the lighter half (gray level 200
-          uses the weights of 55).
-        </li>
-        <li>
-          Rows are scanned in alternating directions (serpentine); Scan order in
-          the editor can switch to raster, every row left to right.
-        </li>
-      </ul>
-    </div>
-  );
-}
-
-/** Side of the Hilbert curve drawn as an example. */
-const CURVE_SIDE = 8;
-
-/** The visiting order of an 8×8 Hilbert curve, and the error queue. */
-function CurveDiagram() {
-  const order = hilbertOrder(CURVE_SIDE, CURVE_SIDE);
-  const ranks = new Uint16Array(CURVE_SIDE * CURVE_SIDE);
-  order.forEach((p, step) => (ranks[p] = step));
-
-  return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-8">
-      <MatrixTable
-        matrix={{ size: CURVE_SIDE, ranks }}
-        shown={CURVE_SIDE}
-        caption={`Visiting order of a Hilbert curve over ${CURVE_SIDE}×${CURVE_SIDE} pixels`}
-      />
-      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
-        <li>
-          Pixels are visited along a Hilbert curve, numbered here over an{" "}
-          {CURVE_SIDE}×{CURVE_SIDE} square: each step goes to a neighbor, and
-          every small square is finished before the next.
-        </li>
-        <li>
-          The errors of the last {RIEMERSMA_QUEUE} pixels are kept, weighted{" "}
-          {Array.from(RIEMERSMA_WEIGHTS).join(", ")} from oldest to newest, and
-          their sum over {RIEMERSMA_WEIGHTS[RIEMERSMA_QUEUE - 1]} is added to
-          each pixel before it is rounded.
-        </li>
-        <li>
-          With no rows, the error spreads in every direction, so there are no
-          row streaks.
-        </li>
-      </ul>
-    </div>
-  );
-}
-
-/** Knuth's class matrix and how dot diffusion uses it. */
-function DotsDiagram() {
-  return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-8">
-      <MatrixTable
-        matrix={DOT_CLASSES}
-        shown={DOT_CLASSES.size}
-        caption="Knuth’s class matrix: the order pixels are settled in"
-      />
-      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
-        <li>
-          The {DOT_CLASSES.size}×{DOT_CLASSES.size} class matrix is tiled across
-          the image, and pixels are settled class by class, 0 first, in every
-          tile at once.
-        </li>
-        <li>
-          Each pixel’s error goes to its neighbors of a higher class: 2 parts to
-          each one beside, above or below it, 1 part to each corner. A pixel
-          with no such neighbor drops its error.
-        </li>
-        <li>
-          Error never travels far, so the texture is even, without worms, and a
-          change only affects the pixels around it.
-        </li>
-      </ul>
-    </div>
-  );
-}
-
-function KernelDiagram({
-  kernel,
-  serpentine,
-}: {
-  kernel: ErrorKernel;
-  serpentine: boolean;
-}) {
-  const xs = kernel.taps.map(([dx]) => dx);
-  const minX = Math.min(0, ...xs);
-  const maxX = Math.max(...xs);
-  const maxY = Math.max(...kernel.taps.map(([, dy]) => dy));
-  const weightAt = (dx: number, dy: number) =>
-    kernel.taps.find(([x, y]) => x === dx && y === dy)?.[2];
-  const diffused = kernel.taps.reduce((sum, [, , w]) => sum + w, 0);
-
-  const rows = Array.from({ length: maxY + 1 }, (_, dy) =>
-    Array.from({ length: maxX - minX + 1 }, (_, i) => minX + i).map((dx) => ({
-      dx,
-      dy,
-      weight: weightAt(dx, dy),
-      current: dx === 0 && dy === 0,
-      done: dy === 0 && dx < 0,
-    })),
-  );
-
-  return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-8">
-      <table className="border-line shrink-0 border-collapse border">
-        <caption className="sr-only">
-          Error diffusion weights, as a fraction of {kernel.divisor}, by
-          position relative to the current pixel
-        </caption>
-        <tbody>
-          {rows.map((row, dy) => (
-            <tr key={dy}>
-              {row.map((cell) =>
-                cell.current ? (
-                  <td
-                    key={cell.dx}
-                    className="border-line bg-primary text-on-primary size-14 border text-center text-sm font-semibold"
-                  >
-                    <span aria-hidden="true">✱</span>
-                    <span className="sr-only">Current pixel</span>
-                  </td>
-                ) : (
-                  <td
-                    key={cell.dx}
-                    className="border-line text-readout size-14 border text-center"
-                  >
-                    {cell.weight ? (
-                      <span className="text-fg">
-                        {cell.weight}
-                        <span className="text-fg-muted">/{kernel.divisor}</span>
-                      </span>
-                    ) : (
-                      <span className="text-fg-muted/50" aria-hidden="true">
-                        {cell.done ? "·" : ""}
-                      </span>
-                    )}
-                  </td>
-                ),
-              )}
-            </tr>
+    <table className="text-readout shrink-0 border-collapse">
+      <caption className="sr-only">
+        Share of the error each neighbor receives, by gray level
+      </caption>
+      <thead>
+        <tr className="border-line border-b">
+          <th
+            scope="col"
+            className="text-fg-muted py-2 pr-5 text-left font-normal"
+          >
+            Gray
+          </th>
+          {columns.map(([arrow, name]) => (
+            <th
+              key={name}
+              scope="col"
+              className="text-fg-muted px-3 py-2 text-right font-normal"
+            >
+              <span aria-hidden="true">{arrow}</span>
+              <span className="sr-only">{name}</span>
+            </th>
           ))}
-        </tbody>
-      </table>
-      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
-        <li>
-          The error of the current pixel is spread over {kernel.taps.length}{" "}
-          neighbors that haven’t been processed yet.
-        </li>
-        <li>
-          {diffused === kernel.divisor
-            ? "All of the error is carried forward."
-            : `Only ${diffused}/${kernel.divisor} of the error is carried forward — the rest is dropped, which keeps highlights and shadows crisp.`}
-        </li>
-        <li>
-          {serpentine
-            ? "Rows are scanned in alternating directions (serpentine), which avoids diagonal streaks."
-            : "Every row is scanned left to right."}
-        </li>
-      </ul>
-    </div>
-  );
-}
-
-function MatrixDiagram({
-  matrix,
-  mix,
-}: {
-  matrix: ThresholdMatrix;
-  mix?: "knoll" | "yliluoma";
-}) {
-  const shown = Math.min(matrix.size, MAX_MATRIX);
-  const levels = matrix.size * matrix.size;
-
-  return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-8">
-      <MatrixTable
-        matrix={matrix}
-        shown={shown}
-        caption={`Threshold ranks${
-          shown < matrix.size
-            ? `, top-left ${shown}×${shown} of ${matrix.size}×${matrix.size}`
-            : ""
-        }`}
-      />
-      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
-        <li>
-          A {matrix.size}×{matrix.size} matrix of {levels} ranks is tiled across
-          the image; a pixel turns white when its brightness exceeds the
-          threshold at its position.
-        </li>
-        <li>
-          That gives {levels + 1} distinct gray levels, each reproduced by a
-          fixed dot pattern.
-        </li>
-        {shown < matrix.size && (
-          <li>
-            Showing the top-left {shown}×{shown} corner of the full{" "}
-            {matrix.size}×{matrix.size} matrix.
-          </li>
-        )}
-        {mix === "knoll" && (
-          <li>
-            With a palette matched by color, each color gets a mix of {levels}{" "}
-            palette colors that averages to it, sorted dark to light; the rank
-            at each pixel picks one of them.
-          </li>
-        )}
-        {mix === "yliluoma" && (
-          <li>
-            With a palette matched by color, each color gets the two palette
-            colors and the share of the second (out of {levels}) that mix
-            closest to it; a pixel shows the second color when its rank is below
-            the share.
-          </li>
-        )}
-      </ul>
-    </div>
-  );
-}
-
-/** One cell of the default screen at 0°, ranked by the engine itself. */
-function ScreenDiagram({ lines }: { lines: boolean }) {
-  const { size, shape } = DEFAULT_SETTINGS.screen;
-  const threshold = screenThreshold(
-    { size, angle: 0 },
-    lines ? "line" : shape,
-    false,
-  );
-  const values = Array.from({ length: size * size }, (_, p) =>
-    threshold(p % size, Math.floor(p / size)),
-  );
-  // Rank = pixels that turn white before this one; ties share a rank.
-  const ranks = Uint16Array.from(values, (v) =>
-    values.reduce((count, other) => count + (other < v ? 1 : 0), 0),
-  );
-
-  return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-8">
-      <MatrixTable
-        matrix={{ size, ranks }}
-        shown={size}
-        caption={`Threshold ranks of one ${size}×${size} ${
-          lines ? "line" : "dot"
-        } cell at 0°`}
-      />
-      <ul className="text-fg-muted flex max-w-prose list-disc flex-col gap-2 pl-5 leading-relaxed">
-        {lines ? (
-          <li>
-            The image is crossed by parallel lines {size} pixels apart; each
-            line thickens from its middle as the image gets darker, one row of
-            pixels at a time.
-          </li>
-        ) : (
-          <li>
-            The image is covered by a grid of {size}×{size} pixel cells, each
-            holding one dot that grows from its center as the image gets darker.
-            The round dot becomes a checkerboard at 50% gray, then round holes.
-          </li>
-        )}
-        <li>
-          A pixel turns white when its brightness exceeds the threshold at its
-          position; the thresholds rank pixels by their distance to the{" "}
-          {lines ? "line" : "dot"} center. Ranking pixels as they actually fall
-          on the grid keeps every gray level exact.
-        </li>
-        <li>
-          In the editor, set the {lines ? "line spacing" : "screen size"} (
-          {SCREEN_LIMITS.size.min}–{SCREEN_LIMITS.size.max} px) and the angle
-          {lines
-            ? "; displacement lifts the lines where the image is bright, and wave ripples them along their length"
-            : ", and pick round, square or diamond dots"}
-          . With dots lighter than the background, the{" "}
-          {lines ? "lines" : "dots"} mark the light areas instead.
-        </li>
-      </ul>
-    </div>
+        </tr>
+      </thead>
+      <tbody>
+        {VARIABLE_LEVELS.map((level) => {
+          const [right, downLeft, down, sum] = OSTROMOUKHOV[level];
+          return (
+            <tr key={level} className="border-line border-b">
+              <th scope="row" className="py-2 pr-5 text-left font-normal">
+                {level}
+              </th>
+              {[right, downLeft, down].map((part, k) => (
+                <td key={k} className="px-3 py-2 text-right">
+                  {percent(part, sum)}
+                </td>
+              ))}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -391,7 +375,7 @@ function MatrixTable({
   const levels = matrix.size * matrix.size;
 
   return (
-    <table className="border-line shrink-0 border-collapse border">
+    <table className="shrink-0 border-collapse">
       <caption className="sr-only">{caption}</caption>
       <tbody>
         {Array.from({ length: shown }, (_, y) => (
@@ -403,11 +387,11 @@ function MatrixTable({
                 <td
                   key={x}
                   className="text-readout size-10 text-center"
-                  // Heat stays in the dark range so the text keeps ≥ 5:1.
-                  // A light tint as plain rgb(), so axe can measure the
-                  // contrast.
+                  // Ink over the paper, lighter as the rank rises; it stays
+                  // dark enough for the text to keep 5:1. A plain rgb(), so
+                  // axe can measure the contrast.
                   style={{
-                    background: `rgb(207 230 255 / ${(0.04 + t * 0.32).toFixed(3)})`,
+                    background: `rgb(242 242 242 / ${(0.04 + t * 0.32).toFixed(3)})`,
                   }}
                 >
                   {rank}
@@ -579,17 +563,39 @@ export function pseudocode(algorithm: AlgorithmId): string {
 }
 
 export function AlgorithmPseudocode({ algorithm }: { algorithm: AlgorithmId }) {
+  const lines = pseudocode(algorithm).split("\n");
   return (
-    <figure className="flex max-w-full flex-col gap-2">
-      <figcaption className="text-section text-fg-muted">Pseudocode</figcaption>
+    <figure className="flex min-w-0 flex-col gap-3.5">
       <pre
         // Long lines scroll on phones; focusable so keyboards can too.
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
-        className="border-line bg-well text-fg focus-visible:ring-focus overflow-x-auto rounded-lg border p-4 text-xs leading-relaxed focus-visible:ring-2 focus-visible:outline-none sm:text-sm"
+        className="bg-well text-fg focus-visible:ring-focus text-ui overflow-x-auto rounded-xl p-5 font-mono leading-5.5 focus-visible:ring-2 focus-visible:outline-none sm:p-7"
       >
-        <code>{pseudocode(algorithm)}</code>
+        <code>
+          {lines.map((line, index) => {
+            const at = line.indexOf("#");
+            const code = at < 0 ? line : line.slice(0, at);
+            return (
+              <span key={index} className="block">
+                <span
+                  aria-hidden="true"
+                  className="text-fg-subtle mr-5 inline-block w-5 text-right select-none"
+                >
+                  {index + 1}
+                </span>
+                {code}
+                {at >= 0 && (
+                  <span className="text-fg-muted">{line.slice(at)}</span>
+                )}
+              </span>
+            );
+          })}
+        </code>
       </pre>
+      <figcaption className="text-readout text-fg-muted">
+        Pseudocode, written from the engine’s own weights and matrices
+      </figcaption>
     </figure>
   );
 }
