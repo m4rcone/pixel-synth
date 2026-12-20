@@ -1476,7 +1476,20 @@ test("presets apply a look in one step that undo takes back", async ({
   );
   const mine = page.getByRole("button", { name: "Mine", exact: true });
   await expect(mine).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Save look" }).click();
+
+  // Deleted from the grid, with Undo in the toast.
   await page.getByRole("button", { name: "Delete Mine" }).click();
+  await expect(mine).toHaveCount(0);
+  const toast = page.getByRole("status").filter({ hasText: "Mine deleted." });
+  await expect(toast).toBeVisible();
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(mine).toHaveAttribute("aria-pressed", "true");
+
+  // Also from the Save look menu.
+  await page.getByRole("button", { name: "Save look" }).click();
+  await page
+    .getByRole("dialog", { name: "Save look" })
+    .getByRole("button", { name: "Delete Mine" })
+    .click();
   await expect(mine).toHaveCount(0);
 });

@@ -68,5 +68,12 @@ export function useSavedPresets() {
     write(read().filter((preset) => preset.id !== id));
   }, []);
 
-  return { presets, save, remove };
+  /** Puts a deleted preset back where it was (Undo). */
+  const restore = useCallback((preset: SavedPreset, index: number) => {
+    const presets = read().filter((other) => other.id !== preset.id);
+    presets.splice(Math.min(index, presets.length), 0, preset);
+    return write(presets.slice(0, MAX_SAVED_PRESETS));
+  }, []);
+
+  return { presets, save, remove, restore };
 }

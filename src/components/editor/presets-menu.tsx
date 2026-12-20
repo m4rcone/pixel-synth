@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Bookmark, Plus, X } from "lucide-react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useSavedPresets } from "@/hooks/use-saved-presets";
@@ -11,6 +11,7 @@ import {
   PRESETS,
   presetSettings,
   savedPresetSettings,
+  type SavedPreset,
 } from "@/lib/editor/presets";
 import type { EditorSettings } from "@/lib/editor/settings";
 import { lookThumbnail } from "@/lib/samples";
@@ -40,19 +41,41 @@ type Look = {
   apply: (current: EditorSettings) => EditorSettings | null;
   /** For analytics: the curated look's id, or "saved". */
   kind: string;
+  /** A look of the visitor's own, which they can delete. */
+  saved?: { preset: SavedPreset; index: number };
 };
 
 /**
  * The looks as a grid of thumbnails: the curated ones (the sample in each
- * look), then the visitor's own. One click applies one, as one step that
- * undo takes back; the look the settings match is marked.
+ * look), then the visitor's own, each with a delete button (Undo in the
+ * toast). One click applies one, as one step that undo takes back; the look
+ * the settings match is marked.
  */
 export function LooksStrip({ onStatusChange }: StatusProps) {
   const { status, committed, source } = useEditorState();
   const { commit } = useEditorActions();
-  const { presets: saved } = useSavedPresets();
+  const { presets: saved, remove, restore } = useSavedPresets();
   const toast = useToast();
   const descriptionId = useId();
+  const list = useRef<HTMLUListElement>(null);
+
+  const deleteLook = (look: Look, position: number) => {
+    if (!look.saved) return;
+    const { preset, index } = look.saved;
+    remove(preset.id);
+    toast({
+      message: `${preset.name} deleted.`,
+      action: { label: "Undo", onClick: () => restore(preset, index) },
+    });
+    // Focus stays in the grid: on the look that took its place, or the one
+    // before when it was the last.
+    requestAnimationFrame(() => {
+      const looks = list.current?.querySelectorAll<HTMLButtonElement>(
+        "button[aria-pressed]",
+      );
+      if (looks?.length) looks[Math.min(position, looks.length - 1)].focus();
+    });
+  };
 
   const looks = useMemo<Look[]>(() => {
     const size = source && {
@@ -69,7 +92,7 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
           presetSettings(preset, current, size),
         kind: preset.id,
       })),
-      ...saved.map((preset) => ({
+      ...saved.map((preset, index) => ({
         id: preset.id,
         name: preset.name,
         description: "Saved in this browser",
@@ -77,17 +100,21 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
         apply: (current: EditorSettings) =>
           savedPresetSettings(preset, current),
         kind: "saved",
+        saved: { preset, index },
       })),
     ];
   }, [saved, source]);
 
   return (
-    <ul className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-4">
+    <ul
+      ref={list}
+      className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-4"
+    >
       {looks.map((look, index) => {
         const next = look.apply(committed);
         const current = next !== null && sameValue(next, committed);
         return (
-          <li key={look.id} className="min-w-0">
+          <li key={look.id} className="relative min-w-0">
             <button
               type="button"
               disabled={status === "empty"}
@@ -142,6 +169,20 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
                 {look.name}
               </span>
             </button>
+            {look.saved && (
+              <button
+                type="button"
+                disabled={status === "empty"}
+                aria-label={`Delete ${look.name}`}
+                onClick={() => deleteLook(look, index)}
+                className={cn(
+                  "bg-surface border-line text-fg-muted hover:text-fg absolute top-1 right-1 grid size-6 place-items-center rounded-full border transition-colors disabled:opacity-40",
+                  focusRing,
+                )}
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
             <span id={`${descriptionId}-${index}`} className="sr-only">
               {look.description}
             </span>
