@@ -1,6 +1,7 @@
 import type { Animation } from "./animation";
 import { GifLimitError, TooManyColorsError } from "./gif/errors";
 import type { Pixels } from "./pixels";
+import type { PlatesOptions } from "./export-plates";
 import type {
   RenderedImage,
   WorkerError,
@@ -268,6 +269,7 @@ export class RenderClient {
     settings: EditorSettings,
     frame: number,
     factor: number,
+    pixelsPerMeter?: number,
   ): Promise<Blob> {
     return this.run((id) => ({
       type: "export-png",
@@ -275,6 +277,28 @@ export class RenderClient {
       settings,
       frame,
       factor,
+      pixelsPerMeter,
+    }));
+  }
+
+  /**
+   * A frame as a ZIP of PNGs, enlarged `factor` times: one plate per ink, in
+   * register, and the image they print. Throws an
+   * {@link ExportUnsupportedError} where the browser can't encode them.
+   */
+  exportPlates(
+    settings: EditorSettings,
+    frame: number,
+    factor: number,
+    options: PlatesOptions,
+  ): Promise<Blob> {
+    return this.run((id) => ({
+      type: "export-plates",
+      id,
+      settings,
+      frame,
+      factor,
+      options,
     }));
   }
 

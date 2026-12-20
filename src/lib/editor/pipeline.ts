@@ -1,5 +1,5 @@
 import { getPalettePreset } from "@/lib/palettes";
-import { ditherCmyk } from "./cmyk";
+import { ditherCmyk, inkMasks } from "./cmyk";
 import { linearLuminance } from "./color";
 import { blueNoiseMatrix, dither } from "./dither";
 import { applyFilters } from "./filters";
@@ -12,6 +12,13 @@ import {
   transparentMask,
   type Pixels,
 } from "./pixels";
+import {
+  inkList,
+  separateBands,
+  separateBits,
+  separatePalette,
+  type Separation,
+} from "./plates";
 import { resizeArea } from "./resize";
 import {
   DEFAULT_SEED,
@@ -20,7 +27,7 @@ import {
   processedSize,
   type EditorSettings,
 } from "./settings";
-import { toneMap } from "./tone-mapping";
+import { toneBands, toneMap } from "./tone-mapping";
 
 export type RenderResult = {
   /**
@@ -122,22 +129,39 @@ export function renderPixels(
 
   if (settings.color.mode === "palette") {
     const palette = fixedPalette ?? resolvePalette(pixels, settings);
-    return {
-      pixels: ditherToPalette(
-        pixels,
-        settings.algorithm,
-        palette,
-        settings.color.match,
-        settings.diffusion,
-        settings.screen,
-        { scan: settings.scan, seed: settings.seed, linear: settings.linear },
-      ),
-      palette,
-    };
+    return { pixels: paletteDither(pixels, settings, palette), palette };
   }
 
-  // Tone bands follow the gray as it looks; the dither, in linear light,
-  // the light itself.
+  const { bits, gray } = monoDither(pixels, settings);
+  const out = createPixels(pixels.width, pixels.height);
+  toneMap(bits, gray, pixels.data, out.data, pixels.width, settings);
+  pixels = out;
+  return { pixels, palette: null };
+}
+
+/** The palette dither of an image the pipeline prepared. */
+function paletteDither(
+  pixels: Pixels,
+  settings: EditorSettings,
+  palette: string[],
+) {
+  return ditherToPalette(
+    pixels,
+    settings.algorithm,
+    palette,
+    settings.color.match,
+    settings.diffusion,
+    settings.screen,
+    { scan: settings.scan, seed: settings.seed, linear: settings.linear },
+  );
+}
+
+/**
+ * The 1-bit dither of an image the pipeline prepared, and the gray the tone
+ * bands follow: the gray as it looks, while the dither, in linear light,
+ * follows the light itself.
+ */
+function monoDither(pixels: Pixels, settings: EditorSettings) {
   const gray = luminance(pixels);
   const bits = dither(
     settings.linear ? linearLuminance(pixels) : gray,
@@ -151,10 +175,66 @@ export function renderPixels(
     transparentMask(pixels),
     { threshold: settings.threshold, scan: settings.scan, seed: settings.seed },
   );
-  const out = createPixels(pixels.width, pixels.height);
-  toneMap(bits, gray, pixels.data, out.data, pixels.width, settings);
-  pixels = out;
-  return { pixels, palette: null };
+  return { bits, gray };
+}
+
+export type SeparationOptions = Pick<RenderOptions, "palette" | "stages"> & {
+  /**
+   * In a palette, every color is an ink and nothing is left to the paper
+   * (see `inkList`).
+   */
+  paperless?: boolean;
+};
+
+/**
+ * The same render as {@link renderPixels}, as the paper and one plate per
+ * ink (see `Separation`): what the plates export writes.
+ */
+export function renderSeparation(
+  source: Pixels,
+  settings: EditorSettings,
+  { palette: fixedPalette, stages, paperless }: SeparationOptions = {},
+): { separation: Separation; palette: string[] | null } {
+  const pixels = prepare(source, settings, true, stages);
+  const { width, height } = pixels;
+  const cutout = transparentMask(pixels);
+
+  if (settings.color.mode === "cmyk") {
+    return {
+      separation: separateBits(
+        inkMasks(pixels, settings),
+        width,
+        height,
+        inkList(settings, null),
+        cutout,
+      ),
+      palette: null,
+    };
+  }
+
+  if (settings.color.mode === "palette") {
+    const palette = fixedPalette ?? resolvePalette(pixels, settings);
+    return {
+      separation: separatePalette(
+        paletteDither(pixels, settings, palette),
+        inkList(settings, palette, paperless),
+        cutout,
+      ),
+      palette,
+    };
+  }
+
+  const { bits, gray } = monoDither(pixels, settings);
+  return {
+    separation: separateBands(
+      toneBands(bits, gray, width, settings),
+      width,
+      height,
+      inkList(settings, null),
+      cutout,
+    ),
+    palette: null,
+  };
 }
 
 /**

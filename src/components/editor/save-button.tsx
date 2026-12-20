@@ -11,10 +11,16 @@ import {
   useEditorState,
 } from "@/contexts/editor-context";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
-import { exportFileName, typedFileName } from "@/lib/editor/file-name";
+import {
+  exportFileName,
+  platesPrefix,
+  typedFileName,
+} from "@/lib/editor/file-name";
 import { useCommandKey } from "@/hooks/use-command-key";
-import { track } from "@/lib/track";
+import { track, type ExportFormat } from "@/lib/track";
 import {
   Popover,
   PopoverContent,
@@ -27,14 +33,32 @@ import {
   EXPORT_FACTORS,
   exportFits,
   gifExportFits,
-  type ExportFactor,
 } from "@/lib/editor/export";
 import { TooManyColorsError } from "@/lib/editor/gif/errors";
+import { inkList } from "@/lib/editor/plates";
+import {
+  defaultPrintFactor,
+  MIN_PRINT_DPI,
+  pixelsPerMeter,
+  printDpi,
+  printFactors,
+  printHeight,
+} from "@/lib/editor/print";
 import { ExportUnsupportedError } from "@/lib/editor/render-client";
 import { processedSize } from "@/lib/editor/settings";
 import { cn } from "@/lib/utils";
 
-type Format = "gif" | "png";
+type Format = ExportFormat;
+
+/** A file's extension, and what its name adds to say what it holds. */
+const FILES: Record<Format, { extension: string; kind?: string }> = {
+  gif: { extension: "gif" },
+  png: { extension: "png" },
+  plates: { extension: "zip", kind: "plates" },
+};
+
+/** Inks listed by name in the dialog; the rest are counted. */
+const INKS_SHOWN = 8;
 
 /** Ids the editor's Cmd/Ctrl+S shortcut presses. */
 export const SAVE_TRIGGER_ID = "save-trigger";
@@ -55,13 +79,17 @@ function canCopyImages() {
 
 export function SaveButton() {
   const state = useEditorState();
-  const { result, settings, source } = state;
-  const { exportPng, exportGif, markSaved } = useEditorActions();
+  const { result, settings, source, print } = state;
+  const { exportPng, exportGif, exportPlates, markSaved } = useEditorActions();
   const { frame } = useCanvasContext();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [format, setFormat] = useState<Format>("png");
-  const [factor, setFactor] = useState<ExportFactor>(1);
+  const [factor, setFactor] = useState(1);
+  // Plates: black for film and masters, or each in its ink's color; and, in
+  // a palette, one for the paper color too.
+  const [plateColors, setPlateColors] = useState<"black" | "ink">("black");
+  const [paperless, setPaperless] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -90,6 +118,8 @@ export function SaveButton() {
         : "Wait for every frame to render to save a GIF."
       : null;
   const saveGif = format === "gif" && !!gifFrames;
+  // A GIF that can't be saved yet leaves the frame's PNG.
+  const kind: Format = saveGif ? "gif" : format === "gif" ? "png" : format;
   const ready = saveGif || stillReady;
 
   // Every result (each frame of an animation) has the size the settings
@@ -97,20 +127,54 @@ export function SaveButton() {
   const { width, height } = source
     ? processedSize(source.pixels, settings.scale)
     : { width: 0, height: 0 };
-  const fits = (k: number) =>
-    saveGif
-      ? gifExportFits(width, height, frameCount, k)
-      : exportFits(width, height, k);
-  const suggested = saveGif
-    ? defaultGifFactor(width, height, frameCount)
-    : defaultExportFactor(width, height);
-  const extension: Format = saveGif ? "gif" : "png";
+  // With a print size, the enlargements that reach print densities (a GIF
+  // carries none); else the usual ones.
+  const sizes = (of: Format) => {
+    const fits = (k: number) =>
+      of === "gif"
+        ? gifExportFits(width, height, frameCount, k)
+        : exportFits(width, height, k);
+    const printed =
+      print && of !== "gif" && width > 0
+        ? printFactors({ width, height }, print)
+        : [];
+    const choices: { factor: number; dpi?: number; fits: boolean }[] =
+      printed.length
+        ? printed.map(({ factor, dpi }) => ({ factor, dpi, fits: true }))
+        : EXPORT_FACTORS.map((k) => ({
+            factor: k,
+            dpi: print && of !== "gif" ? printDpi(width * k, print) : undefined,
+            fits: fits(k),
+          }));
+    const suggested =
+      (printed.length ? defaultPrintFactor(printed) : undefined) ??
+      (of === "gif"
+        ? defaultGifFactor(width, height, frameCount)
+        : defaultExportFactor(width, height));
+    return { choices, suggested };
+  };
+  const { choices, suggested } = sizes(kind);
+  const tooLarge = choices.filter((choice) => !choice.fits);
+  const dpi = print && kind !== "gif" ? printDpi(width * factor, print) : null;
+  const density =
+    print && kind !== "gif" ? pixelsPerMeter(width * factor, print) : undefined;
+  const { extension, kind: holds } = FILES[kind];
   const suggestedName = source
-    ? exportFileName(source.name, settings, factor, extension).slice(
+    ? exportFileName(source.name, settings, factor, extension, holds).slice(
         0,
         -extension.length - 1,
       )
     : "";
+  // What a plates export writes: known from the settings, and for a palette
+  // from the colors the render resolved.
+  const inks =
+    kind === "plates"
+      ? inkList(settings, state.resultPalette, paperless)
+      : null;
+  const paperColor =
+    settings.color.mode === "palette"
+      ? inkList(settings, state.resultPalette).paper
+      : null;
 
   /**
    * A PNG of the shown frame at the chosen size, made by the render worker
@@ -120,7 +184,7 @@ export function SaveButton() {
    */
   async function framePng(bitmap: ImageBitmap) {
     try {
-      return await exportPng(settings, animation ? frame : 0, factor);
+      return await exportPng(settings, animation ? frame : 0, factor, density);
     } catch (error) {
       if (!(error instanceof ExportUnsupportedError)) throw error;
       return canvasPng(bitmap, factor);
@@ -148,12 +212,11 @@ export function SaveButton() {
     // Kept focusable while unavailable (aria-disabled), so focus stays put
     // while an animation's frames go in and out of date.
     if (saving || !ready || !source) return;
-    const kind: Format = saveGif ? "gif" : "png";
     // What this save writes, whatever changes while it runs.
     const saved = { source, settings };
-    const fileName = (extension: string) =>
+    const fileName =
       (typedName !== null && typedFileName(typedName, extension)) ||
-      exportFileName(source.name, settings, factor, extension);
+      exportFileName(source.name, settings, factor, extension, holds);
     setError(null);
     setSaving(true);
     try {
@@ -162,17 +225,25 @@ export function SaveButton() {
         const bytes = await exportGif(settings, factor, (done, total) =>
           setProgress(done / total),
         );
-        download(new Blob([bytes], { type: "image/gif" }), fileName("gif"));
+        download(new Blob([bytes], { type: "image/gif" }), fileName);
         markSaved(saved);
         return track("export", { format: kind, scale: factor });
       }
       if (!still || !stillReady) return;
-      const blob = await framePng(still);
+      const blob =
+        kind === "plates"
+          ? await exportPlates(settings, animation ? frame : 0, factor, {
+              name: platesPrefix(fileName),
+              colors: plateColors,
+              paperless,
+              pixelsPerMeter: density,
+            })
+          : await framePng(still);
       if (!blob) {
         track("export_failed", { format: kind, reason: "canvas" });
         return fail();
       }
-      download(blob, fileName("png"));
+      download(blob, fileName);
       // One frame of an animation doesn't save the animation.
       if (!animation) markSaved(saved);
       track("export", { format: kind, scale: factor });
@@ -181,6 +252,12 @@ export function SaveButton() {
         track("export_failed", { format: kind, reason: "colors" });
         setError(
           "These frames use more than 256 colors, the most a GIF holds.",
+        );
+      } else if (error instanceof ExportUnsupportedError) {
+        // Only a PNG has another way out (the browser's own, from a canvas).
+        track("export_failed", { format: kind, reason: "canvas" });
+        setError(
+          "This browser can’t write these files. Save a PNG instead, or try a current browser.",
         );
       } else {
         console.error(error);
@@ -219,7 +296,15 @@ export function SaveButton() {
       .finally(() => setSaving(false));
   }
 
-  const tooLarge = EXPORT_FACTORS.filter((k) => !fits(k));
+  /** Switches the format, at the size suggested for it. */
+  function choose(next: Format) {
+    setFormat(next);
+    setError(null);
+    setTypedName(null);
+    setFactor(sizes(next === "gif" && !gifFrames ? "png" : next).suggested);
+  }
+
+  const pixels = `${width * factor} × ${height * factor}`;
 
   return (
     <Popover
@@ -227,12 +312,9 @@ export function SaveButton() {
       onOpenChange={(next) => {
         if (next) {
           setCopyable(canCopyImages());
-          setFormat(gifFrames ? "gif" : "png");
-          setFactor(
-            gifFrames
-              ? defaultGifFactor(width, height, frameCount)
-              : defaultExportFactor(width, height),
-          );
+          const first: Format = gifFrames ? "gif" : "png";
+          setFormat(first);
+          setFactor(sizes(first).suggested);
           setError(null);
           setTypedName(null);
         }
@@ -268,26 +350,104 @@ export function SaveButton() {
             </span>
           )}
         </div>
-        {animation && (
-          <div className="flex flex-col gap-2">
-            <Segmented
-              label="Format"
-              options={[
-                { value: "gif", label: "Animated GIF", disabled: !gifFrames },
-                { value: "png", label: "PNG (this frame)" },
-              ]}
-              value={saveGif ? "gif" : "png"}
-              onChange={(next) => {
-                setFormat(next);
-                setError(null);
-                setFactor(
-                  next === "gif"
-                    ? defaultGifFactor(width, height, frameCount)
-                    : defaultExportFactor(width, height),
-                );
-              }}
-            />
-            {gifHint && <p className="text-fg-muted text-hint">{gifHint}</p>}
+        <div className="flex flex-col gap-2">
+          <Segmented
+            label="Format"
+            options={[
+              ...(animation
+                ? [
+                    {
+                      value: "gif" as const,
+                      label: (
+                        <>
+                          <span className="sr-only">Animated </span>GIF
+                        </>
+                      ),
+                      disabled: !gifFrames,
+                    },
+                  ]
+                : []),
+              {
+                value: "png" as const,
+                label: animation ? (
+                  <>
+                    PNG<span className="sr-only"> (this frame)</span>
+                  </>
+                ) : (
+                  "PNG"
+                ),
+              },
+              {
+                value: "plates" as const,
+                label: animation ? (
+                  <>
+                    Plates<span className="sr-only"> (this frame)</span>
+                  </>
+                ) : (
+                  "Plates"
+                ),
+              },
+            ]}
+            value={kind}
+            onChange={choose}
+          />
+          {gifHint && <p className="text-fg-muted text-hint">{gifHint}</p>}
+          {animation && kind !== "gif" && (
+            <p className="text-fg-muted text-hint">Saves the frame shown.</p>
+          )}
+        </div>
+        {inks && (
+          <div className="flex flex-col gap-3">
+            <ul
+              aria-label="Plates"
+              className="flex flex-wrap gap-x-3 gap-y-1.5"
+            >
+              {inks.inks.slice(0, INKS_SHOWN).map((ink) => (
+                <li
+                  key={ink.id}
+                  className="text-readout text-fg flex items-center gap-1.5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="border-line-strong size-3 border"
+                    style={{ backgroundColor: ink.color }}
+                  />
+                  {ink.name}
+                </li>
+              ))}
+              {inks.inks.length > INKS_SHOWN && (
+                <li className="text-readout text-fg-muted">
+                  +{inks.inks.length - INKS_SHOWN} more
+                </li>
+              )}
+            </ul>
+            <div className="flex flex-col gap-2">
+              <span className="text-label text-fg-muted">Plates in</span>
+              <Segmented
+                label="Plates in"
+                options={[
+                  { value: "black", label: "Black" },
+                  { value: "ink", label: "Ink color" },
+                ]}
+                value={plateColors}
+                onChange={setPlateColors}
+              />
+            </div>
+            {paperColor && (
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="plates-paper"
+                  checked={paperless}
+                  onCheckedChange={(checked) => setPaperless(checked === true)}
+                />
+                <Label
+                  htmlFor="plates-paper"
+                  className="text-hint text-fg-muted"
+                >
+                  A plate for the lightest color too ({paperColor})
+                </Label>
+              </div>
+            )}
           </div>
         )}
         <div
@@ -295,15 +455,15 @@ export function SaveButton() {
           aria-label="Size"
           className="border-line divide-line flex flex-col divide-y overflow-hidden rounded-xl border"
         >
-          {EXPORT_FACTORS.map((k) => {
+          {choices.map(({ factor: k, dpi: at, fits }) => {
             const selected = k === factor;
             return (
               <button
                 key={k}
                 type="button"
                 aria-pressed={selected}
-                aria-label={`${k}x, ${width * k} by ${height * k} pixels${k === suggested ? ", suggested" : ""}`}
-                disabled={tooLarge.includes(k)}
+                aria-label={`${k}x, ${width * k} by ${height * k} pixels${at ? `, ${Math.round(at)} dots per inch` : ""}${k === suggested ? ", suggested" : ""}`}
+                disabled={!fits}
                 onClick={() => {
                   setFactor(k);
                   setError(null);
@@ -322,15 +482,18 @@ export function SaveButton() {
                 >
                   {selected && <span className="bg-fg size-1.5 rounded-full" />}
                 </span>
-                <span className="text-label text-fg w-6">×{k}</span>
+                <span className="text-label text-fg w-7">×{k}</span>
                 <span className="text-readout text-fg-muted">
                   {width * k} × {height * k}
                 </span>
-                {k === suggested && (
-                  <span className="text-readout text-fg-muted ml-auto">
-                    Suggested
-                  </span>
-                )}
+                <span className="text-readout text-fg-muted ml-auto">
+                  {[
+                    at ? `${Math.round(at)} DPI` : null,
+                    k === suggested ? "Suggested" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
               </button>
             );
           })}
@@ -357,12 +520,17 @@ export function SaveButton() {
           </div>
         </div>
         <p className="text-fg-muted text-hint">
-          {saveGif
-            ? `${frameCount} frames at ${width * factor} × ${height * factor} px. `
-            : "Lossless PNG. "}
+          {kind === "gif"
+            ? `${frameCount} frames at ${pixels} px. `
+            : kind === "plates"
+              ? `A ZIP with a PNG per ink${plateColors === "black" ? ", black where it prints," : ""} and the image they print, all in register. `
+              : "Lossless PNG. "}
           Enlarged without smoothing, so every pixel stays a crisp block.
           {tooLarge.length > 0 &&
-            ` ×${tooLarge.join(", ×")} ${tooLarge.length > 1 ? "are" : "is"} too large ${saveGif ? "for a GIF this long" : "for browsers to draw"}.`}
+            ` ×${tooLarge.map((choice) => choice.factor).join(", ×")} ${tooLarge.length > 1 ? "are" : "is"} too large ${kind === "gif" ? "for a GIF this long" : "for browsers to draw"}.`}
+          {print &&
+            dpi !== null &&
+            ` Opens at ${print.width} × ${printHeight({ width, height }, print)} ${print.unit}.${dpi < MIN_PRINT_DPI - 0.5 ? ` Under ${MIN_PRINT_DPI} DPI, a printer may soften the pixels’ edges.` : ""}`}
         </p>
         {error && (
           <p role="alert" className="text-danger text-hint">
@@ -371,7 +539,7 @@ export function SaveButton() {
         )}
         <div className="border-line flex flex-col gap-3 border-t pt-4">
           <div className="flex gap-2">
-            {copyable && !saveGif && (
+            {copyable && kind === "png" && (
               <Button
                 variant="quiet"
                 onClick={copy}
@@ -404,10 +572,12 @@ export function SaveButton() {
                 <>
                   <Download aria-hidden="true" />
                   <span>
-                    {saveGif ? "Save GIF" : "Save PNG"}
-                    <span aria-hidden="true">
-                      {` · ${width * factor} × ${height * factor}`}
-                    </span>
+                    {kind === "gif"
+                      ? "Save GIF"
+                      : kind === "plates"
+                        ? "Save plates"
+                        : "Save PNG"}
+                    <span aria-hidden="true">{` · ${pixels}`}</span>
                     <span className="sr-only">
                       {`, ${width * factor} by ${height * factor} pixels`}
                     </span>

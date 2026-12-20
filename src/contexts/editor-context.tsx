@@ -27,7 +27,9 @@ import {
 import { sameValue } from "@/lib/editor/history";
 import { loadImageFile, type SourceImage } from "@/lib/editor/load-image";
 import { HEX_COLOR } from "@/lib/editor/pixels";
+import type { PrintSize } from "@/lib/editor/print";
 import { RenderCancelledError, RenderClient } from "@/lib/editor/render-client";
+import type { PlatesOptions } from "@/lib/editor/export-plates";
 import { DEFAULT_SETTINGS, type EditorSettings } from "@/lib/editor/settings";
 import { track } from "@/lib/track";
 
@@ -82,15 +84,30 @@ type EditorActions = {
    * changed since still count as unsaved.
    */
   markSaved: (saved: SavedWork) => void;
+  /** Sets the size the image prints at, or with null, none. */
+  setPrint: (print: PrintSize | null) => void;
   /**
    * A frame rendered with `settings` as a PNG, enlarged `factor` times,
-   * made in the render worker from the rendered pixels. Throws an
+   * made in the render worker from the rendered pixels; with
+   * `pixelsPerMeter`, it carries that density. Throws an
    * ExportUnsupportedError where the browser can't encode it there.
    */
   exportPng: (
     settings: EditorSettings,
     frame: number,
     factor: number,
+    pixelsPerMeter?: number,
+  ) => Promise<Blob>;
+  /**
+   * A frame rendered with `settings` as a ZIP: a PNG per ink, enlarged
+   * `factor` times, and the image they print. Throws an
+   * ExportUnsupportedError where the browser can't encode them.
+   */
+  exportPlates: (
+    settings: EditorSettings,
+    frame: number,
+    factor: number,
+    options: PlatesOptions,
   ) => Promise<Blob>;
   /**
    * The animation rendered with `settings` as a GIF, enlarged `factor`
@@ -297,8 +314,11 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       },
       setError: (error) => dispatch({ type: "setError", error }),
       markSaved: (saved) => dispatch({ type: "saved", saved }),
-      exportPng: (settings, frame, factor) =>
-        getRenderer().exportPng(settings, frame, factor),
+      setPrint: (print) => dispatch({ type: "print", print }),
+      exportPng: (settings, frame, factor, pixelsPerMeter) =>
+        getRenderer().exportPng(settings, frame, factor, pixelsPerMeter),
+      exportPlates: (settings, frame, factor, options) =>
+        getRenderer().exportPlates(settings, frame, factor, options),
       exportGif: (settings, factor, onProgress) => {
         const animation = sourceRef.current?.animation;
         if (!animation) return Promise.reject(new Error("No animation"));

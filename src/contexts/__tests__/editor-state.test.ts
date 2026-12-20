@@ -242,6 +242,33 @@ it("a loaded image ends the opening state", () => {
   ).toBe(false);
 });
 
+describe("the print size", () => {
+  it("belongs to the document: kept across images, outside undo and unsaved work", () => {
+    let state = loaded(still, false);
+    const print = { width: 200, unit: "mm" } as const;
+    state = reducer(state, { type: "print", print });
+    expect(state.print).toEqual(print);
+    // Not a setting: nothing to undo, nothing unsaved, no render.
+    expect(state.history).toBe(loaded(still, false).history);
+    expect(state.unsaved).toBe(false);
+    expect(state.renderRequest).toBe(loaded(still, false).renderRequest);
+
+    state = reducer(state, { type: "reset" });
+    expect(state.print).toEqual(print);
+    state = reducer(state, {
+      type: "load",
+      source: animated,
+      next: null,
+      own: true,
+    });
+    expect(state.print).toEqual(print);
+    state = reducer(state, { type: "discard" });
+    expect(state.print).toEqual(print);
+    state = reducer(state, { type: "print", print: null });
+    expect(state.print).toBeNull();
+  });
+});
+
 describe("undo and redo", () => {
   const commit = (
     state: ReturnType<typeof loaded>,

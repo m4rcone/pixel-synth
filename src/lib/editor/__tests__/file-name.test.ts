@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, type EditorSettings } from "../settings";
-import { exportFileName, fileStem, typedFileName } from "../file-name";
+import {
+  exportFileName,
+  fileStem,
+  platesPrefix,
+  typedFileName,
+} from "../file-name";
 
 describe("fileStem", () => {
   it.each([
@@ -91,5 +96,20 @@ describe("exportFileName", () => {
         "gif",
       ),
     ).toBe("loop-halftone-cmyk-2x.gif");
+  });
+
+  it("says what a file holds when its extension doesn't", () => {
+    const name = exportFileName(
+      "Holiday.jpg",
+      settings({ mode: "cmyk" }),
+      4,
+      "zip",
+      "plates",
+    );
+    expect(name).toBe("holiday-floyd-steinberg-cmyk-4x-plates.zip");
+    // The plates inside are named after the ZIP, without that word.
+    expect(platesPrefix(name)).toBe("holiday-floyd-steinberg-cmyk-4x");
+    expect(platesPrefix("My poster.zip")).toBe("My poster");
+    expect(platesPrefix("-plates.zip")).toBe("plate");
   });
 });

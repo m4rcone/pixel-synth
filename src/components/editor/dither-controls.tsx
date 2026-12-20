@@ -7,9 +7,11 @@ import {
   unmixedAlgorithm,
 } from "@/lib/algorithms";
 import { isPaletteId } from "@/lib/palettes";
+import { screenLpi } from "@/lib/editor/print";
 import {
   DEFAULT_SETTINGS,
   effectiveScan,
+  processedSize,
   SCAN_DEFAULTS,
   SCREEN_LIMITS,
   THRESHOLD_LIMITS,
@@ -48,11 +50,20 @@ const LINEAR_HINT =
   "Dithers the light itself, so midtones keep their brightness. Off, the classic look: midtones come out lighter.";
 
 export function DitherControls() {
-  const { status, source, settings } = useEditorState();
+  const { status, source, settings, print } = useEditorState();
   const { update, commit } = useEditorActions();
   const disabled = status === "empty";
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
+  // With a print size, a screen's ruling: the number a print shop asks for.
+  const lpi =
+    source && print
+      ? screenLpi(
+          processedSize(source.pixels, settings.scale).width,
+          print,
+          settings.screen.size,
+        )
+      : null;
   const algorithm =
     settings.algorithm !== "none"
       ? getAlgorithm(settings.algorithm)
@@ -210,6 +221,11 @@ export function DitherControls() {
             format={(v) => `${v} px`}
             onChange={(size) => setScreen(update, { size })}
             onCommit={(size) => setScreen(apply, { size })}
+            hint={
+              lpi === null
+                ? undefined
+                : `${Number(lpi.toFixed(1))} LPI at ${print!.width} ${print!.unit} wide`
+            }
           />
           <SliderField
             id="dither-screen-angle"

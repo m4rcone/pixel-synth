@@ -26,6 +26,16 @@ export type Filters = {
 
 export type ToneSlot = "highlights" | "midtones" | "shadows";
 
+/**
+ * The tone bands of a 1-bit dither's dot colors, from the first color on:
+ * the engine numbers them from 1 in this order (0 is no dot).
+ */
+export const TONE_BANDS: readonly ToneSlot[] = [
+  "highlights",
+  "midtones",
+  "shadows",
+];
+
 export type Tone = {
   color: string;
   /** Upper luminance bound (0–255) of the slot. Highlights are fixed at 255. */

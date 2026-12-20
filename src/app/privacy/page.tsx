@@ -60,7 +60,7 @@ const GLANCE: [term: string, value: string][] = [
 // there is a new line here.
 const EDITOR_EVENTS = [
   "an image opened: from a file, a paste, a sample or the gallery, and whether it’s animated",
-  "a PNG or GIF saved, and at what scale, or why saving failed",
+  "a file saved: its format (PNG, GIF or plates) and scale, or why saving failed",
   "an image copied, and at what scale",
   "a look applied: which built-in one, or “saved” for one of yours",
   "a share link copied",

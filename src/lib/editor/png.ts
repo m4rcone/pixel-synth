@@ -50,14 +50,26 @@ export function bitDepthFor(colors: number): 1 | 2 | 4 | 8 {
   return colors <= 2 ? 1 : colors <= 4 ? 2 : colors <= 16 ? 4 : 8;
 }
 
+export type PngOptions = {
+  /**
+   * The density the file says it prints at, in pixels per meter (a pHYs
+   * chunk): programs that lay out for print open it at that physical size.
+   */
+  pixelsPerMeter?: number;
+};
+
 /**
  * Encodes `pixels` enlarged `factor` times (nearest-neighbor) as a PNG:
  * indexed when it has at most 256 colors (any dither), else RGB or RGBA.
  */
-export async function encodePng(pixels: Pixels, factor = 1): Promise<Blob> {
+export async function encodePng(
+  pixels: Pixels,
+  factor = 1,
+  options: PngOptions = {},
+): Promise<Blob> {
   return (
-    (await encodeIndexedPng(pixels, factor)) ??
-    (await encodeTruecolorPng(pixels, factor))
+    (await encodeIndexedPng(pixels, factor, options)) ??
+    (await encodeTruecolorPng(pixels, factor, options))
   );
 }
 
@@ -68,10 +80,59 @@ export async function encodePng(pixels: Pixels, factor = 1): Promise<Blob> {
 export async function encodeIndexedPng(
   pixels: Pixels,
   factor = 1,
+  options: PngOptions = {},
 ): Promise<Blob | null> {
   const indexed = indexColors(pixels);
   if (!indexed) return null;
-  const { palette, indices } = indexed;
+  return encodeIndices(
+    indexed.indices,
+    pixels.width,
+    pixels.height,
+    indexed.palette,
+    factor,
+    options,
+  );
+}
+
+/**
+ * Encodes a mask (1 where it is set, one value per pixel) enlarged `factor`
+ * times as a 1-bit PNG: `set` where the mask is, `clear` elsewhere, or
+ * nothing (transparent) without one. A plate of a separation.
+ */
+export function encodeMaskPng(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  colors: {
+    set: readonly [number, number, number];
+    clear: readonly [number, number, number] | null;
+  },
+  factor = 1,
+  options: PngOptions = {},
+): Promise<Blob> {
+  const rgba = new Uint8Array(8);
+  rgba.set(colors.clear ? [...colors.clear, 255] : [0, 0, 0, 0], 0);
+  rgba.set([...colors.set, 255], 4);
+  return encodeIndices(
+    mask,
+    width,
+    height,
+    { rgba, count: 2 },
+    factor,
+    options,
+  );
+}
+
+/** An indexed PNG from one palette index per pixel. */
+async function encodeIndices(
+  indices: Uint8Array,
+  sourceWidth: number,
+  sourceHeight: number,
+  palette: Palette,
+  factor: number,
+  options: PngOptions,
+): Promise<Blob> {
+  const pixels = { width: sourceWidth, height: sourceHeight };
   const width = pixels.width * factor;
   const depth = bitDepthFor(palette.count);
   const perByte = 8 / depth;
@@ -103,7 +164,11 @@ export async function encodeIndexedPng(
 
   return pngBlob(
     header(width, pixels.height * factor, depth, COLOR_INDEXED),
-    [["PLTE", plte], ...(trns.length ? [["tRNS", trns] as const] : [])],
+    [
+      ...density(options),
+      ["PLTE", plte],
+      ...(trns.length ? [["tRNS", trns] as const] : []),
+    ],
     idat,
   );
 }
@@ -115,6 +180,7 @@ export async function encodeIndexedPng(
 export async function encodeTruecolorPng(
   pixels: Pixels,
   factor = 1,
+  options: PngOptions = {},
 ): Promise<Blob> {
   const { data } = pixels;
   let opaque = true;
@@ -143,9 +209,21 @@ export async function encodeTruecolorPng(
 
   return pngBlob(
     header(width, pixels.height * factor, 8, opaque ? COLOR_RGB : COLOR_RGBA),
-    [],
+    density(options),
     idat,
   );
+}
+
+/** The pHYs chunk of a density: the same on both axes, per meter. */
+function density({ pixelsPerMeter }: PngOptions) {
+  if (!pixelsPerMeter) return [];
+  const data = new Uint8Array(9);
+  const view = new DataView(data.buffer);
+  const perMeter = Math.max(1, Math.round(pixelsPerMeter));
+  view.setUint32(0, perMeter);
+  view.setUint32(4, perMeter);
+  data[8] = 1;
+  return [["pHYs", data] as const];
 }
 
 const COLOR_RGB = 2;
@@ -238,8 +316,11 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
-/** CRC-32 as PNG uses it; pass a previous result to continue it. */
-function crc32(data: Uint8Array, previous?: number) {
+/**
+ * CRC-32 as PNG and ZIP use it; pass a previous result to continue it. The
+ * result is a signed 32-bit integer (`>>> 0` gives the usual unsigned one).
+ */
+export function crc32(data: Uint8Array, previous?: number) {
   let c = previous === undefined ? 0xffffffff : ~previous;
   for (let i = 0; i < data.length; i++) {
     c = CRC_TABLE[(c ^ data[i]) & 0xff] ^ (c >>> 8);

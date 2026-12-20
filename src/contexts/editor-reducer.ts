@@ -7,6 +7,7 @@ import {
   type History,
 } from "@/lib/editor/history";
 import type { SourceImage } from "@/lib/editor/load-image";
+import type { PrintSize } from "@/lib/editor/print";
 import { DEFAULT_SETTINGS, type EditorSettings } from "@/lib/editor/settings";
 
 // The editor's state and its transitions, as pure functions: the provider
@@ -51,6 +52,12 @@ export type EditorState = {
   committed: EditorSettings;
   /** Committed settings to undo and redo, for the image loaded. */
   history: History<EditorSettings>;
+  /**
+   * The size the image prints at, or null for none: exports carry it. Kept
+   * from one image to the next, outside the settings (a look or a settings
+   * link doesn't set a paper size) and their undo history.
+   */
+  print: PrintSize | null;
   isRendering: boolean;
   /** How long the last still render took, in ms (null for animations). */
   renderMs: number | null;
@@ -139,6 +146,7 @@ export type EditorAction =
   | { type: "renderFailed"; error: string }
   | { type: "previewDone"; preview: ImageBitmap; settings: EditorSettings }
   | { type: "setError"; error: string | null }
+  | { type: "print"; print: PrintSize | null }
   | { type: "saved"; saved: SavedWork };
 
 /** What a save wrote: the image and the settings it was rendered with. */
@@ -156,6 +164,7 @@ export const initialEditorState: EditorState = {
   settings: DEFAULT_SETTINGS,
   committed: DEFAULT_SETTINGS,
   history: EMPTY_HISTORY,
+  print: null,
   isRendering: false,
   renderMs: null,
   renderProgress: null,
@@ -267,6 +276,7 @@ function transition(state: EditorState, action: EditorAction): EditorState {
         ...commitSettings(state, settings),
         status: "ready",
         source: action.source,
+        print: state.print,
         savedSettings: settings,
         ownUnsaved: action.own,
         unsaved: action.own,
@@ -282,6 +292,7 @@ function transition(state: EditorState, action: EditorAction): EditorState {
         ...initialEditorState,
         settings,
         committed: settings,
+        print: state.print,
         renderRequest: state.renderRequest,
         previewRequest: state.previewRequest,
       };
@@ -407,6 +418,8 @@ function transition(state: EditorState, action: EditorAction): EditorState {
       };
     case "setError":
       return { ...state, error: action.error };
+    case "print":
+      return { ...state, print: action.print };
     case "saved":
       // A save that finishes after the image changed saved something else;
       // edits made while it ran stay unsaved (they differ from its settings).

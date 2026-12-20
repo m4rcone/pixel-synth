@@ -8,10 +8,12 @@ import { sameValue } from "./history";
 import {
   createStageCache,
   renderPixels,
+  renderSeparation,
   resolveAnimationPalette,
   type StageCache,
 } from "./pipeline";
 import { clonePixels, type Pixels } from "./pixels";
+import type { PlatesOptions } from "./export-plates";
 import { encodePng } from "./png";
 import { processedSize, type EditorSettings } from "./settings";
 
@@ -48,6 +50,19 @@ export type WorkerRequest =
       settings: EditorSettings;
       frame: number;
       factor: number;
+      pixelsPerMeter?: number;
+    }
+  /**
+   * A frame as a ZIP of PNGs, enlarged `factor` times: one plate per ink, in
+   * register, and the image they print.
+   */
+  | {
+      type: "export-plates";
+      id: number;
+      settings: EditorSettings;
+      frame: number;
+      factor: number;
+      options: PlatesOptions;
     }
   /** Every frame as an animated GIF, enlarged `factor` times. */
   | {
@@ -283,13 +298,42 @@ export function createRenderCore(
     settings,
     frame,
     factor,
+    pixelsPerMeter,
   }: Extract<WorkerRequest, { type: "export-png" }>) {
     if (typeof CompressionStream === "undefined") {
       throw new ExportUnsupportedError("No CompressionStream");
     }
     if (!frames[frame]) throw new Error("No source image");
-    const blob = await encodePng(renderedFrame(settings, frame), factor);
+    const blob = await encodePng(renderedFrame(settings, frame), factor, {
+      pixelsPerMeter,
+    });
     post({ type: "exported", id, blob });
+  }
+
+  async function exportPlates({
+    id,
+    settings,
+    frame,
+    factor,
+    options,
+  }: Extract<WorkerRequest, { type: "export-plates" }>) {
+    if (typeof CompressionStream === "undefined") {
+      throw new ExportUnsupportedError("No CompressionStream");
+    }
+    if (!frames[frame]) throw new Error("No source image");
+    const cache = stagesFor(settings);
+    const { separation } = renderSeparation(frames[frame], settings, {
+      palette: sharedPalette(settings, cache),
+      stages: cache,
+      paperless: options.paperless,
+    });
+    // The writers of the less common exports load when one is asked for.
+    const { platesZip } = await import("./export-plates");
+    post({
+      type: "exported",
+      id,
+      blob: await platesZip(separation, factor, options),
+    });
   }
 
   function exportGif({
@@ -378,6 +422,8 @@ export function createRenderCore(
           return await preview(message);
         case "export-png":
           return await exportPng(message);
+        case "export-plates":
+          return await exportPlates(message);
         case "export-gif":
           return exportGif(message);
         case "decode-gif": {

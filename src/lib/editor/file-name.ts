@@ -62,17 +62,28 @@ export function typedFileName(name: string, extension: string): string | null {
 /**
  * An export's file name: the source's stem, then what made the look
  * (algorithm, palette or CMYK) and the enlargement, so saves of the same
- * image with other settings never overwrite each other.
+ * image with other settings never overwrite each other. `kind` names what
+ * the file holds when its extension doesn't ("plates" for their ZIP).
  */
 export function exportFileName(
   sourceName: string,
   settings: EditorSettings,
   factor: number,
   extension: string,
+  kind = "",
 ): string {
   const { mode, palette } = settings.color;
   const look =
     mode === "palette" ? `-${palette}` : mode === "cmyk" ? "-cmyk" : "";
   const size = factor > 1 ? `-${factor}x` : "";
-  return `${fileStem(sourceName)}-${settings.algorithm}${look}${size}.${extension}`;
+  const what = kind ? `-${kind}` : "";
+  return `${fileStem(sourceName)}-${settings.algorithm}${look}${size}${what}.${extension}`;
+}
+
+/**
+ * What the files inside a plates ZIP start with: the ZIP's own name without
+ * its extension or the word that says what it holds.
+ */
+export function platesPrefix(zipName: string) {
+  return zipName.replace(/\.zip$/i, "").replace(/-plates$/i, "") || "plate";
 }
