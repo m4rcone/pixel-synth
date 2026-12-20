@@ -52,6 +52,23 @@ test.describe("accessibility", () => {
     });
   }
 
+  // The site footer is the page's contentinfo landmark only outside <main>.
+  test("pages keep one main and the footer outside it", async ({ page }) => {
+    for (const route of [
+      "/",
+      "/algorithms",
+      "/algorithms/floyd-steinberg",
+      "/palettes",
+      "/palettes/game-boy",
+      "/privacy",
+      "/no-such-page",
+    ]) {
+      await page.goto(route);
+      await expect(page.getByRole("main"), route).toHaveCount(1);
+      await expect(page.getByRole("contentinfo"), route).toHaveCount(1);
+    }
+  });
+
   test("the 404 page keeps the console look and passes axe", async ({
     page,
   }) => {

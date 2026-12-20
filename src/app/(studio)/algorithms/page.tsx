@@ -63,72 +63,78 @@ export default function AlgorithmsPage() {
   return (
     <>
       <StructuredData data={structuredData} />
-      <SectionFilter>
-        <header className="px-page flex flex-col gap-6 pt-14 pb-12 md:pt-20 lg:pb-16">
-          <p className="text-eyebrow text-fg-muted">
-            Library · {ALGORITHMS.length} algorithms
-          </p>
-          <h1
-            tabIndex={-1}
-            className="font-display text-display focus:outline-hidden"
-          >
-            Dithering algorithms.
-          </h1>
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <p className="text-body text-fg-muted max-w-xl">
-              {ALGORITHMS.length} techniques, each shown on the same specimen: a
-              CRT terminal on a checkered table. Compare error diffusion,
-              ordered, noise-based and halftone screen dithering before applying
-              them in the editor.
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative focus:outline-hidden"
+      >
+        <SectionFilter>
+          <header className="px-page flex flex-col gap-6 pt-14 pb-12 md:pt-20 lg:pb-16">
+            <p className="text-eyebrow text-fg-muted">
+              Library · {ALGORITHMS.length} algorithms
             </p>
-            <p className="text-readout text-fg-muted">
-              Same specimen · {PREVIEW_SIZE} × {PREVIEW_SIZE} px
-            </p>
-          </div>
-        </header>
-
-        <SectionFilterBar
-          label="Show algorithms"
-          total={ALGORITHMS.length}
-          options={families.map(({ id, name, algorithms }) => ({
-            id,
-            name,
-            count: algorithms.length,
-            status: `Showing the ${algorithms.length} ${name.toLowerCase()} algorithms`,
-          }))}
-        />
-
-        <div className="px-page flex flex-col gap-20 pt-16 pb-20 lg:gap-28 lg:pt-20 lg:pb-28">
-          {families.map((family, index) => (
-            <FilterSection
-              key={family.id}
-              id={`family-${family.id}`}
-              value={family.id}
-              className="flex scroll-mt-24 flex-col gap-8 lg:gap-10"
+            <h1
+              tabIndex={-1}
+              className="font-display text-display focus:outline-hidden"
             >
-              <LibrarySectionHead
-                id={`family-${family.id}-heading`}
-                number={index + 1}
-                name={family.name}
-                count={family.algorithms.length}
-                noun="algorithms"
+              Dithering algorithms.
+            </h1>
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+              <p className="text-body text-fg-muted max-w-xl">
+                {ALGORITHMS.length} techniques, each shown on the same specimen:
+                a CRT terminal on a checkered table. Compare error diffusion,
+                ordered, noise-based and halftone screen dithering before
+                applying them in the editor.
+              </p>
+              <p className="text-readout text-fg-muted">
+                Same specimen · {PREVIEW_SIZE} × {PREVIEW_SIZE} px
+              </p>
+            </div>
+          </header>
+
+          <SectionFilterBar
+            label="Show algorithms"
+            total={ALGORITHMS.length}
+            options={families.map(({ id, name, algorithms }) => ({
+              id,
+              name,
+              count: algorithms.length,
+              status: `Showing the ${algorithms.length} ${name.toLowerCase()} algorithms`,
+            }))}
+          />
+
+          <div className="px-page flex flex-col gap-20 pt-16 pb-20 lg:gap-28 lg:pt-20 lg:pb-28">
+            {families.map((family, index) => (
+              <FilterSection
+                key={family.id}
+                id={`family-${family.id}`}
+                value={family.id}
+                className="flex scroll-mt-24 flex-col gap-8 lg:gap-10"
               >
-                {family.description}
-              </LibrarySectionHead>
-              <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4 lg:gap-y-14">
-                {family.algorithms.map((algorithm, position) => (
-                  <li key={algorithm.slug}>
-                    <AlgorithmCard
-                      algorithm={algorithm}
-                      preloadPreview={index === 0 && position < 4}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </FilterSection>
-          ))}
-        </div>
-      </SectionFilter>
+                <LibrarySectionHead
+                  id={`family-${family.id}-heading`}
+                  number={index + 1}
+                  name={family.name}
+                  count={family.algorithms.length}
+                  noun="algorithms"
+                >
+                  {family.description}
+                </LibrarySectionHead>
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4 lg:gap-y-14">
+                  {family.algorithms.map((algorithm, position) => (
+                    <li key={algorithm.slug}>
+                      <AlgorithmCard
+                        algorithm={algorithm}
+                        preloadPreview={index === 0 && position < 4}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </FilterSection>
+            ))}
+          </div>
+        </SectionFilter>
+      </main>
       <SiteFooter />
     </>
   );

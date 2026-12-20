@@ -8,13 +8,7 @@ export default function AlgorithmsLayout({
   return (
     <>
       <SiteHeader current="algorithms" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="relative focus:outline-hidden"
-      >
-        {children}
-      </main>
+      {children}
     </>
   );
 }

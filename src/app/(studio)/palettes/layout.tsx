@@ -8,13 +8,7 @@ export default function PalettesLayout({
   return (
     <>
       <SiteHeader current="palettes" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="relative focus:outline-hidden"
-      >
-        {children}
-      </main>
+      {children}
     </>
   );
 }
