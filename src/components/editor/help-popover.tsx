@@ -21,7 +21,7 @@ const TIPS = [
   },
   {
     title: "Halftone screens",
-    body: "Halftone and Line Screen draw a grid of dots or lines that grow with the tone. Screen size is the distance between dots or lines, in processed pixels; angle turns the grid (45° is the classic for one ink). Big screens read best at full processing scale. On Line Screen, displacement lifts the lines where the image is bright (an oscilloscope or CRT look) and wave ripples them; both are measured in line spacings.",
+    body: "Halftone, Line Screen and Cross-Hatch draw a grid of dots or lines that grow with the tone; Halftone’s dots take five shapes. Screen size is the distance between dots or lines, in processed pixels; angle turns the grid (45° is the classic for one ink). Big screens read best at full processing scale. On Line Screen, displacement lifts the lines where the image is bright (an oscilloscope or CRT look) and wave ripples them; both are measured in line spacings.",
   },
   {
     title: "Palette",
@@ -30,6 +30,10 @@ const TIPS = [
   {
     title: "CMYK",
     body: "Separates the image into cyan, magenta, yellow and black, dithers each ink on its own and overprints them on white paper, like a four-color press. With Halftone, the screens take the classic angles and form rosettes. Black ink sets how much of the shared gray prints in black instead of all three colors.",
+  },
+  {
+    title: "Printing",
+    body: "Print size, under Resolution, gives the image a width in millimeters, centimeters or inches: it shows the size of one pixel and a halftone’s ruling in LPI, and PNGs, plates and SVGs carry that size. Export also saves an SVG (a halftone’s dots as outlines, sharp at any size) and Plates: a ZIP with a file per ink, black for film and masters or each in its ink’s color. Misregistration, under Color, slips the inks apart like plates on a risograph; plates and SVGs stay in register.",
   },
   {
     title: "Presets",

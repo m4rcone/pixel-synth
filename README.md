@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/m4rcone/pixel-synth/actions/workflows/ci.yml/badge.svg)](https://github.com/m4rcone/pixel-synth/actions/workflows/ci.yml)
 
-A free online dithering and pixel art tool. Turn any photo into dithered, 1-bit or pixel art images right in your browser: pick one of 17 dithering algorithms, dither to a classic palette like Game Boy, NES or PICO-8, separate it into CMYK inks, tune the look, share it as a link and export a crisp PNG or animated GIF. No uploads, no accounts, no watermark.
+A free online dithering and pixel art tool. Turn any photo into dithered, 1-bit or pixel art images right in your browser: pick one of 25 dithering algorithms, dither to a classic palette like Game Boy, NES or PICO-8, separate it into CMYK inks, tune the look, share it as a link and export a crisp PNG, an animated GIF, an SVG or one file per ink for the press. No uploads, no accounts, no watermark.
 
 **Live:** https://pixelsynth.art
 
@@ -14,23 +14,34 @@ A free online dithering and pixel art tool. Turn any photo into dithered, 1-bit 
 
 ### Dithering
 
-- **17 algorithms**: error diffusion (Floyd–Steinberg, Stucki, Atkinson…), ordered (Bayer, clustered dot, blue noise), noise-based (random, void-and-cluster) and halftone screens (round, square or diamond dots, or lines, at any size and angle; lines can be lifted by the light or waved).
+- **25 algorithms**: error diffusion (Floyd–Steinberg, Stucki, Atkinson…), ordered (Bayer, clustered dot, blue noise), noise-based (random, void-and-cluster), halftone screens (round, ellipse, square, diamond or cross dots, lines or a cross-hatch, at any size and angle; lines can be lifted by the light or waved) and ASCII art (a character per cell from a built-in pixel font, picked by tone, from your own characters or a text, or by the edge that crosses the cell).
 - **Error diffusion strength**: pass on less of each pixel's rounding error for flatter areas with fewer stray dots.
 - **1-bit dot colors**: tint the dots by brightness band (shadows, midtones, highlights) on a background of any color, or a transparent one to lay the dither over other artwork.
-- **Filters**: levels (black point, gamma, white point), contrast, brightness, saturation, sharpen, noise and blur.
+- **Filters**: levels (black point, gamma, white point), contrast, brightness, saturation, sharpen, noise, blur, edges (the image's contours drawn over it before the dither) and a negative.
 
 ### Color
 
 - **Palettes**: 17 classic palettes (Game Boy, PICO-8, NES, CGA, EGA, ZX Spectrum, C64, MSX, Apple II, sepia, cyanotype, riso…), a palette extracted from your image (2 to 64 colors) or your own colors, matched by color or by brightness.
 - **Palette import**: paste hex codes or open a palette file (Lospec's HEX, GPL, PAL or Paint.NET TXT).
 - **CMYK**: each ink dithered on its own and overprinted on white, like a four-color press; halftone screens take the classic angles and form rosettes.
+- **RGB**: red, green and blue lights, each dithered on its own and added on black.
 - **Pixel art preset**: one click shrinks any image to about 128 × 96 pixels' worth of detail and applies PICO-8 with a 2×2 Bayer pattern.
+
+### Print
+
+- **Plates**: a ZIP with one file per ink (the four process inks, each color of a palette, each dot color of a 1-bit look) and the image they print, all in register; black for film positives and riso masters, or each in its ink's color; PNGs or SVGs.
+- **SVG**: a halftone's dots, lines and cross-hatches as smooth outlines, sharp at any size, with a layer per ink; any other look as the outline of its pixels.
+- **Print size**: a printed width in millimeters, centimeters or inches. The editor shows the size of one pixel and a halftone's ruling in LPI, suggests the enlargement that reaches 300 DPI, warns about marks under 0.5 mm, and every file saved carries the size.
+- **Misregistration**: each ink up to 8 px off its place, the way plates land on a risograph.
+- **Knock out a color**: leave a shirt's color out of the print; where it fades into the others the cut thins out into dots, with no soft edges.
+- **Seamless tile**: a result that repeats side by side without a seam, as it is or mirrored.
 
 ### Input and output
 
 - **Any image**: drop, paste or pick a PNG, JPEG, WebP, GIF, AVIF or BMP, or start from the built-in samples.
 - **Animated GIF**: up to 300 frames, played or stepped frame by frame, dithered with one shared palette and saved with the original timing.
 - **Crisp export**: PNG or GIF at ×1, ×2, ×4 or ×8, enlarged nearest-neighbor. Dithered images are saved as indexed PNGs, several times smaller than a browser's RGBA PNG with identical pixels.
+- **ASCII as text**: copy the characters or save them as a text file.
 - **Share settings**: a link that reopens the editor with the same look. It carries the settings only, never your image.
 - **Live before/after**: pan, zoom, pinch and compare with a split view or a toggle.
 
@@ -42,20 +53,24 @@ A free online dithering and pixel art tool. Turn any photo into dithered, 1-bit 
 
 ## Pages and links
 
-| Route                | What it is                                                             |
-| -------------------- | ---------------------------------------------------------------------- |
-| `/`                  | Landing page: before/after hero, algorithms, palettes, GIFs, FAQ       |
-| `/editor`            | The editor                                                             |
-| `/algorithms`        | The algorithm catalog, grouped by family (`#algorithm-<slug>` anchors) |
-| `/algorithms/<slug>` | One guide per algorithm: its kernel or threshold matrix, before/after  |
-| `/palettes`          | The palette gallery (`#palette-<id>` anchors)                          |
-| `/palettes/<slug>`   | Guides to the best-known palettes (Game Boy, PICO-8, NES, C64, CGA, …) |
+| Route                | What it is                                                                              |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `/`                  | Landing page: a live before/after, algorithms, color, print, GIFs, FAQ                  |
+| `/editor`            | The editor                                                                              |
+| `/algorithms`        | The algorithm catalog, grouped by family (`#algorithm-<slug>` anchors)                  |
+| `/algorithms/<slug>` | One guide per algorithm: its kernel or threshold matrix, before/after                   |
+| `/palettes`          | The palette gallery (`#palette-<id>` anchors)                                           |
+| `/palettes/<slug>`   | Guides to the best-known palettes (Game Boy, PICO-8, NES, C64, CGA, …)                  |
+| `/gallery`           | Works made with the editor, each with its recipe                                        |
+| `/gallery/<slug>`    | One work: the original, the result, its settings and a link that opens it in the editor |
+| `/privacy`           | What the site counts and what it keeps in your browser                                  |
 
 The editor accepts deep links, which can be combined:
 
 - `/editor?algorithm=<slug>` preselects an algorithm (e.g. `?algorithm=atkinson`)
 - `/editor?palette=<id>` switches to palette mode with that palette (e.g. `?palette=gameboy`)
-- `/editor?preset=pixel-art` applies the pixel art preset to the next image you load
+- `/editor?preset=pixel-art` applies the pixel art preset to the next image you load; `?preset=<id>` a curated look (e.g. `?preset=game-boy`)
+- `/editor?work=<slug>` opens a gallery work with its recipe (e.g. `?work=the-great-wave`)
 - `/editor?sample=1` opens the editor on the sample image; `?sample=animated` on the animated sample
 - `/editor?s=<code>` reopens the editor with shared settings (the link icon in the control panel copies one)
 
@@ -66,10 +81,10 @@ Every page has its own metadata, Open Graph image and structured data; `/sitemap
 An image is decoded in the browser, scaled down to the processing size and handed to a Web Worker, which runs the pipeline on plain RGBA buffers:
 
 1. **Downscale** by area averaging (alpha-aware, so cutouts keep clean edges).
-2. **Filters**: levels, contrast, saturation, sharpen, blur, noise.
-3. **Dither**: 1-bit with tone mapping, to a palette, or per CMYK ink.
+2. **Filters**: levels, contrast, saturation, sharpen, blur, noise, edges; then the negative and the color knockout.
+3. **Dither**: 1-bit with tone mapping, to a palette, per CMYK ink or per RGB light.
 
-The result stays at the processing resolution; the viewport and the export enlarge it nearest-neighbor, so every pixel remains a sharp block. The pipeline has no dependencies (typed arrays only) and lives in [`src/lib/editor/`](src/lib/editor/); the GIF and indexed-PNG encoders are written from scratch there too.
+The result stays at the processing resolution; the viewport and the export enlarge it nearest-neighbor, so every pixel remains a sharp block. The pipeline has no dependencies (typed arrays only) and lives in [`src/lib/editor/`](src/lib/editor/); the GIF and indexed-PNG encoders and the SVG and ZIP writers are written from scratch there too.
 
 ## Feedback
 
