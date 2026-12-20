@@ -94,7 +94,7 @@ test("a palette's plates leave the lightest color to the paper, or not", async (
 
   // A typed name names the ZIP and the files in it.
   await dialog.getByRole("textbox", { name: /File name/ }).fill("Shirt");
-  await dialog.getByRole("button", { name: "Ink color" }).click();
+  await dialog.getByRole("button", { name: "Ink", exact: true }).click();
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save plates" }).click();
@@ -171,6 +171,145 @@ test("a screen's ruling reads in lines per inch at the print size", async ({
   await expect(page.getByText("22.5 LPI at 10 in wide")).toBeVisible();
 });
 
+/** An SVG file as the page's own parser reads it. */
+async function readSvg(page: Page, text: string) {
+  return page.evaluate((source) => {
+    const document = new DOMParser().parseFromString(source, "image/svg+xml");
+    const svg = document.documentElement;
+    return {
+      error: document.querySelector("parsererror")?.textContent ?? null,
+      root: svg.localName,
+      width: svg.getAttribute("width"),
+      height: svg.getAttribute("height"),
+      viewBox: svg.getAttribute("viewBox"),
+      layers: [...svg.querySelectorAll(":scope > g")].map((layer) => ({
+        id: layer.id,
+        fill: layer.getAttribute("fill"),
+        blend: (layer as SVGGElement).style.mixBlendMode,
+        shapes: layer.querySelectorAll("path, rect").length,
+      })),
+    };
+  }, text);
+}
+
+test("an SVG has a layer per ink and opens at the print size", async ({
+  page,
+}) => {
+  await openSample(page, "&algorithm=halftone");
+  await page.getByRole("button", { name: "CMYK", exact: true }).click();
+  await expect(live(page)).toContainText("Rendered image is ready");
+  await page.getByRole("checkbox", { name: "Print size" }).click();
+  await page.getByRole("button", { name: "in", exact: true }).click();
+  const width = page.getByRole("spinbutton", { name: "Width" });
+  await width.fill("12");
+  await width.press("Enter");
+
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await dialog.getByRole("button", { name: "SVG", exact: true }).click();
+  // A vector has no pixels to enlarge.
+  await expect(dialog.getByRole("group", { name: "Size" })).toHaveCount(0);
+  await expect(
+    dialog.getByText(/smooth outlines, sharp at any size/),
+  ).toBeVisible();
+  await expect(dialog.getByText(/Opens at 12 × 8 in/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Copy" })).toHaveCount(0);
+
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save SVG" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("synthwave-sunset-halftone-cmyk.svg");
+  const svg = await readSvg(page, readFileSync(await file.path(), "utf8"));
+  expect(svg).toEqual({
+    error: null,
+    root: "svg",
+    width: "12in",
+    height: "8in",
+    viewBox: "0 0 1800 1200",
+    layers: [
+      { id: "paper-ffffff", fill: "#ffffff", blend: "", shapes: 1 },
+      {
+        id: "ink-1-cyan-00aeef",
+        fill: "#00aeef",
+        blend: "multiply",
+        shapes: 1,
+      },
+      {
+        id: "ink-2-magenta-ec008c",
+        fill: "#ec008c",
+        blend: "multiply",
+        shapes: 1,
+      },
+      {
+        id: "ink-3-yellow-fff200",
+        fill: "#fff200",
+        blend: "multiply",
+        shapes: 1,
+      },
+      {
+        id: "ink-4-black-231f20",
+        fill: "#231f20",
+        blend: "multiply",
+        shapes: 1,
+      },
+    ],
+  });
+});
+
+test("a dither saves as an SVG of its pixels, and plates as SVGs", async ({
+  page,
+}) => {
+  await openSample(page, "&palette=gameboy");
+  // A quarter of the pixels: a lighter file.
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await dialog.getByRole("button", { name: "SVG", exact: true }).click();
+  await expect(
+    dialog.getByText(/Every pixel is drawn as a square/),
+  ).toBeVisible();
+  await expect(dialog.getByText(/makes a heavy file/)).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save SVG" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe(
+    "synthwave-sunset-floyd-steinberg-gameboy.svg",
+  );
+  const svg = await readSvg(page, readFileSync(await file.path(), "utf8"));
+  expect(svg.error).toBeNull();
+  expect([svg.width, svg.height, svg.viewBox]).toEqual([
+    "1800",
+    "1200",
+    "0 0 1800 1200",
+  ]);
+  expect(svg.layers.map(({ id }) => id)).toEqual([
+    "paper-9bbc0f",
+    "ink-1-0f380f",
+    "ink-2-306230",
+    "ink-3-8bac0f",
+  ]);
+
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "Plates", exact: true }).click();
+  await dialog
+    .getByRole("group", { name: "Files" })
+    .getByRole("button", { name: "SVG" })
+    .click();
+  await expect(dialog.getByRole("group", { name: "Size" })).toHaveCount(0);
+  const zipped = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save plates" }).click();
+  const zip = await zipped;
+  expect(zip.suggestedFilename()).toBe(
+    "synthwave-sunset-floyd-steinberg-gameboy-plates.zip",
+  );
+  expect(zipNames(readFileSync(await zip.path()))).toEqual([
+    "synthwave-sunset-floyd-steinberg-gameboy-composite.svg",
+    "synthwave-sunset-floyd-steinberg-gameboy-1-0f380f.svg",
+    "synthwave-sunset-floyd-steinberg-gameboy-2-306230.svg",
+    "synthwave-sunset-floyd-steinberg-gameboy-3-8bac0f.svg",
+  ]);
+});
+
 test("the print controls and the plates dialog have no axe violations", async ({
   page,
 }) => {
@@ -184,5 +323,11 @@ test("the print controls and the plates dialog have no axe violations", async ({
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await dialog.getByRole("button", { name: "Plates", exact: true }).click();
   await expect(dialog.getByRole("list", { name: "Plates" })).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+  await dialog
+    .getByRole("button", { name: "SVG", exact: true })
+    .first()
+    .click();
+  await expect(dialog.getByRole("button", { name: "Save SVG" })).toBeVisible();
   await expectNoAccessibilityViolations(page);
 });

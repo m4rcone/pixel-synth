@@ -30,6 +30,7 @@ import { HEX_COLOR } from "@/lib/editor/pixels";
 import type { PrintSize } from "@/lib/editor/print";
 import { RenderCancelledError, RenderClient } from "@/lib/editor/render-client";
 import type { PlatesOptions } from "@/lib/editor/export-plates";
+import type { SvgOptions } from "@/lib/editor/export-svg";
 import { DEFAULT_SETTINGS, type EditorSettings } from "@/lib/editor/settings";
 import { track } from "@/lib/track";
 
@@ -99,15 +100,24 @@ type EditorActions = {
     pixelsPerMeter?: number,
   ) => Promise<Blob>;
   /**
-   * A frame rendered with `settings` as a ZIP: a PNG per ink, enlarged
-   * `factor` times, and the image they print. Throws an
-   * ExportUnsupportedError where the browser can't encode them.
+   * A frame rendered with `settings` as a ZIP: a file per ink and the image
+   * they print, as PNGs enlarged `factor` times or as SVGs. Throws an
+   * ExportUnsupportedError where the browser can't encode the PNGs.
    */
   exportPlates: (
     settings: EditorSettings,
     frame: number,
     factor: number,
     options: PlatesOptions,
+  ) => Promise<Blob>;
+  /**
+   * A frame rendered with `settings` as an SVG, a layer per ink: a screen's
+   * dots as smooth outlines, any other look as the outline of its pixels.
+   */
+  exportSvg: (
+    settings: EditorSettings,
+    frame: number,
+    options: SvgOptions,
   ) => Promise<Blob>;
   /**
    * The animation rendered with `settings` as a GIF, enlarged `factor`
@@ -319,6 +329,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         getRenderer().exportPng(settings, frame, factor, pixelsPerMeter),
       exportPlates: (settings, frame, factor, options) =>
         getRenderer().exportPlates(settings, frame, factor, options),
+      exportSvg: (settings, frame, options) =>
+        getRenderer().exportSvg(settings, frame, options),
       exportGif: (settings, factor, onProgress) => {
         const animation = sourceRef.current?.animation;
         if (!animation) return Promise.reject(new Error("No animation"));

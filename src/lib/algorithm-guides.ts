@@ -1120,10 +1120,17 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Can I make CMYK halftones?",
         answer: [
-          "Yes. Switch the color mode to CMYK: cyan, magenta, yellow and black are each screened at their classic angle and overprinted on white, like a four-color print.",
+          "Yes. Switch the color mode to CMYK: cyan, magenta, yellow and black are each screened at their classic angle and overprinted on white, like a four-color print. Export as Plates to get each ink’s screen as a file of its own, in black, for films or riso masters.",
+        ],
+      },
+      {
+        question: "Can I export halftone dots as vectors?",
+        answer: [
+          "Yes. Choose SVG in the export dialog. With one dot color or in CMYK the dots are drawn as their own outlines, round ones as true circles, a layer per ink, so they stay sharp at any size. With several dot colors or a palette, each pixel is drawn as a square instead.",
         ],
       },
     ],
+    updated: "2026-12-20",
   },
 
   "line-screen": {
@@ -1178,10 +1185,11 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Can I export line screens as vectors?",
         answer: [
-          "No, PixelSynth exports PNG and GIF. For pen plotters or cutters, trace the PNG in a vector editor; at ×4 or ×8 export the lines are crisp enough to trace cleanly.",
+          "Yes. Choose SVG in the export dialog: with one line color or in CMYK, every line is drawn as a smooth outline, a layer per ink, sharp at any size. They are filled shapes, so a cutter follows their edges; a pen plotter, which wants a single stroke down the middle of each line, still needs them traced to centerlines.",
         ],
       },
     ],
+    updated: "2026-12-20",
   },
 };
 

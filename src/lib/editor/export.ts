@@ -1,3 +1,5 @@
+import type { EditorSettings } from "./settings";
+
 /** Export enlargement factors offered by the save dialog. */
 export const EXPORT_FACTORS = [1, 2, 4, 8] as const;
 export type ExportFactor = (typeof EXPORT_FACTORS)[number];
@@ -64,5 +66,22 @@ export function defaultGifFactor(
       .find(
         (k) => longest * k <= 800 && gifExportFits(width, height, frames, k),
       ) ?? 1
+  );
+}
+
+/**
+ * Whether a vector export draws a look's dots as their own smooth outlines:
+ * a halftone screen (`screen`: the algorithm is one) printing one ink at a
+ * time, which is 1-bit with one dot color, or CMYK. Any other look is
+ * drawn as the outline of its pixels: an error diffusion has no shape but
+ * its pixels, and dots that share several colors are split pixel by pixel.
+ */
+export function vectorDots(
+  { color, colorCount }: Pick<EditorSettings, "color" | "colorCount">,
+  screen: boolean,
+) {
+  return (
+    screen &&
+    (color.mode === "cmyk" || (color.mode === "mono" && colorCount === 1))
   );
 }

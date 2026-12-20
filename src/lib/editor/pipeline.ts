@@ -188,13 +188,15 @@ export type SeparationOptions = Pick<RenderOptions, "palette" | "stages"> & {
 
 /**
  * The same render as {@link renderPixels}, as the paper and one plate per
- * ink (see `Separation`): what the plates export writes.
+ * ink (see `Separation`): what the plates export writes. `pixels` is the
+ * image the dither saw (shared with the stage cache: never write into it),
+ * for a vector export to read the tone between pixels.
  */
 export function renderSeparation(
   source: Pixels,
   settings: EditorSettings,
   { palette: fixedPalette, stages, paperless }: SeparationOptions = {},
-): { separation: Separation; palette: string[] | null } {
+): { separation: Separation; palette: string[] | null; pixels: Pixels } {
   const pixels = prepare(source, settings, true, stages);
   const { width, height } = pixels;
   const cutout = transparentMask(pixels);
@@ -209,6 +211,7 @@ export function renderSeparation(
         cutout,
       ),
       palette: null,
+      pixels,
     };
   }
 
@@ -221,6 +224,7 @@ export function renderSeparation(
         cutout,
       ),
       palette,
+      pixels,
     };
   }
 
@@ -234,6 +238,7 @@ export function renderSeparation(
       cutout,
     ),
     palette: null,
+    pixels,
   };
 }
 

@@ -2,6 +2,7 @@ import type { Animation } from "./animation";
 import { GifLimitError, TooManyColorsError } from "./gif/errors";
 import type { Pixels } from "./pixels";
 import type { PlatesOptions } from "./export-plates";
+import type { SvgOptions } from "./export-svg";
 import type {
   RenderedImage,
   WorkerError,
@@ -282,9 +283,9 @@ export class RenderClient {
   }
 
   /**
-   * A frame as a ZIP of PNGs, enlarged `factor` times: one plate per ink, in
-   * register, and the image they print. Throws an
-   * {@link ExportUnsupportedError} where the browser can't encode them.
+   * A frame as a ZIP: one plate per ink, in register, and the image they
+   * print, as PNGs enlarged `factor` times or as SVGs. Throws an
+   * {@link ExportUnsupportedError} where the browser can't encode the PNGs.
    */
   exportPlates(
     settings: EditorSettings,
@@ -298,6 +299,24 @@ export class RenderClient {
       settings,
       frame,
       factor,
+      options,
+    }));
+  }
+
+  /**
+   * A frame as an SVG, a layer per ink: the dots of a screen as smooth
+   * outlines, any other look as the outline of its pixels.
+   */
+  exportSvg(
+    settings: EditorSettings,
+    frame: number,
+    options: SvgOptions,
+  ): Promise<Blob> {
+    return this.run((id) => ({
+      type: "export-svg",
+      id,
+      settings,
+      frame,
       options,
     }));
   }

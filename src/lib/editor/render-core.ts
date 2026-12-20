@@ -14,6 +14,7 @@ import {
 } from "./pipeline";
 import { clonePixels, type Pixels } from "./pixels";
 import type { PlatesOptions } from "./export-plates";
+import type { SvgOptions } from "./export-svg";
 import { encodePng } from "./png";
 import { processedSize, type EditorSettings } from "./settings";
 
@@ -63,6 +64,17 @@ export type WorkerRequest =
       frame: number;
       factor: number;
       options: PlatesOptions;
+    }
+  /**
+   * A frame as an SVG: a layer per ink, the dots of a screen as smooth
+   * outlines, any other look as the outline of its pixels.
+   */
+  | {
+      type: "export-svg";
+      id: number;
+      settings: EditorSettings;
+      frame: number;
+      options: SvgOptions;
     }
   /** Every frame as an animated GIF, enlarged `factor` times. */
   | {
@@ -317,12 +329,13 @@ export function createRenderCore(
     factor,
     options,
   }: Extract<WorkerRequest, { type: "export-plates" }>) {
-    if (typeof CompressionStream === "undefined") {
+    // Only the PNGs need the browser to compress.
+    if (options.files === "png" && typeof CompressionStream === "undefined") {
       throw new ExportUnsupportedError("No CompressionStream");
     }
     if (!frames[frame]) throw new Error("No source image");
     const cache = stagesFor(settings);
-    const { separation } = renderSeparation(frames[frame], settings, {
+    const { separation, pixels } = renderSeparation(frames[frame], settings, {
       palette: sharedPalette(settings, cache),
       stages: cache,
       paperless: options.paperless,
@@ -332,8 +345,29 @@ export function createRenderCore(
     post({
       type: "exported",
       id,
-      blob: await platesZip(separation, factor, options),
+      blob: await platesZip(separation, factor, options, pixels, settings),
     });
+  }
+
+  async function exportSvg({
+    id,
+    settings,
+    frame,
+    options,
+  }: Extract<WorkerRequest, { type: "export-svg" }>) {
+    if (!frames[frame]) throw new Error("No source image");
+    const cache = stagesFor(settings);
+    const { separation, pixels } = renderSeparation(frames[frame], settings, {
+      palette: sharedPalette(settings, cache),
+      stages: cache,
+    });
+    const { inkShapes, separationSvg, SVG_TYPE } = await import("./export-svg");
+    const pieces = separationSvg(
+      separation,
+      inkShapes(pixels, settings, separation),
+      options,
+    );
+    post({ type: "exported", id, blob: new Blob(pieces, { type: SVG_TYPE }) });
   }
 
   function exportGif({
@@ -424,6 +458,8 @@ export function createRenderCore(
           return await exportPng(message);
         case "export-plates":
           return await exportPlates(message);
+        case "export-svg":
+          return await exportSvg(message);
         case "export-gif":
           return exportGif(message);
         case "decode-gif": {

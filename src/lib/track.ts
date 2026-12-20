@@ -6,7 +6,7 @@
  * Outbound clicks (GitHub) are already counted by GA's enhanced
  * measurement.
  */
-export type ExportFormat = "png" | "gif" | "plates";
+export type ExportFormat = "png" | "gif" | "svg" | "plates";
 
 type Events = {
   image_loaded: {

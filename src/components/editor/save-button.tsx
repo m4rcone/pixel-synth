@@ -27,12 +27,14 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
+import { getAlgorithm } from "@/lib/algorithms";
 import {
   defaultExportFactor,
   defaultGifFactor,
   EXPORT_FACTORS,
   exportFits,
   gifExportFits,
+  vectorDots,
 } from "@/lib/editor/export";
 import { TooManyColorsError } from "@/lib/editor/gif/errors";
 import { inkList } from "@/lib/editor/plates";
@@ -54,8 +56,15 @@ type Format = ExportFormat;
 const FILES: Record<Format, { extension: string; kind?: string }> = {
   gif: { extension: "gif" },
   png: { extension: "png" },
+  svg: { extension: "svg" },
   plates: { extension: "zip", kind: "plates" },
 };
+
+/**
+ * Pixels past which a vector file of them gets heavy: every pixel of a
+ * dither is a shape of its own.
+ */
+const HEAVY_VECTOR_PIXELS = 600_000;
 
 /** Inks listed by name in the dialog; the rest are counted. */
 const INKS_SHOWN = 8;
@@ -80,7 +89,8 @@ function canCopyImages() {
 export function SaveButton() {
   const state = useEditorState();
   const { result, settings, source, print } = state;
-  const { exportPng, exportGif, exportPlates, markSaved } = useEditorActions();
+  const { exportPng, exportGif, exportPlates, exportSvg, markSaved } =
+    useEditorActions();
   const { frame } = useCanvasContext();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -90,6 +100,7 @@ export function SaveButton() {
   // a palette, one for the paper color too.
   const [plateColors, setPlateColors] = useState<"black" | "ink">("black");
   const [paperless, setPaperless] = useState(false);
+  const [plateFiles, setPlateFiles] = useState<"png" | "svg">("png");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -154,13 +165,24 @@ export function SaveButton() {
     return { choices, suggested };
   };
   const { choices, suggested } = sizes(kind);
-  const tooLarge = choices.filter((choice) => !choice.fits);
-  const dpi = print && kind !== "gif" ? printDpi(width * factor, print) : null;
+  // Vectors have no pixels to enlarge: they take any size.
+  const vector = kind === "svg" || (kind === "plates" && plateFiles === "svg");
+  const scale = vector ? 1 : factor;
+  const tooLarge = vector ? [] : choices.filter((choice) => !choice.fits);
+  const dpi =
+    print && kind !== "gif" && !vector ? printDpi(width * scale, print) : null;
   const density =
-    print && kind !== "gif" ? pixelsPerMeter(width * factor, print) : undefined;
+    print && kind !== "gif" ? pixelsPerMeter(width * scale, print) : undefined;
+  // A screen's dots are drawn as their own outlines; any other look, pixel
+  // by pixel.
+  const smooth = vectorDots(
+    settings,
+    settings.algorithm !== "none" &&
+      getAlgorithm(settings.algorithm)?.category === "screen",
+  );
   const { extension, kind: holds } = FILES[kind];
   const suggestedName = source
-    ? exportFileName(source.name, settings, factor, extension, holds).slice(
+    ? exportFileName(source.name, settings, scale, extension, holds).slice(
         0,
         -extension.length - 1,
       )
@@ -184,16 +206,18 @@ export function SaveButton() {
    */
   async function framePng(bitmap: ImageBitmap) {
     try {
-      return await exportPng(settings, animation ? frame : 0, factor, density);
+      return await exportPng(settings, animation ? frame : 0, scale, density);
     } catch (error) {
       if (!(error instanceof ExportUnsupportedError)) throw error;
-      return canvasPng(bitmap, factor);
+      return canvasPng(bitmap, scale);
     }
   }
 
   function fail() {
     setError(
-      `Your browser couldn’t create a ${width * factor} × ${height * factor} image. Choose a smaller size.`,
+      vector
+        ? "Your browser couldn’t write this file. Lower the resolution and try again."
+        : `Your browser couldn’t create a ${width * scale} × ${height * scale} image. Choose a smaller size.`,
     );
   }
 
@@ -216,7 +240,7 @@ export function SaveButton() {
     const saved = { source, settings };
     const fileName =
       (typedName !== null && typedFileName(typedName, extension)) ||
-      exportFileName(source.name, settings, factor, extension, holds);
+      exportFileName(source.name, settings, scale, extension, holds);
     setError(null);
     setSaving(true);
     try {
@@ -230,15 +254,20 @@ export function SaveButton() {
         return track("export", { format: kind, scale: factor });
       }
       if (!still || !stillReady) return;
+      const shown = animation ? frame : 0;
       const blob =
         kind === "plates"
-          ? await exportPlates(settings, animation ? frame : 0, factor, {
+          ? await exportPlates(settings, shown, scale, {
               name: platesPrefix(fileName),
+              files: plateFiles,
               colors: plateColors,
               paperless,
               pixelsPerMeter: density,
+              print,
             })
-          : await framePng(still);
+          : kind === "svg"
+            ? await exportSvg(settings, shown, { print })
+            : await framePng(still);
       if (!blob) {
         track("export_failed", { format: kind, reason: "canvas" });
         return fail();
@@ -246,7 +275,7 @@ export function SaveButton() {
       download(blob, fileName);
       // One frame of an animation doesn't save the animation.
       if (!animation) markSaved(saved);
-      track("export", { format: kind, scale: factor });
+      track("export", { format: kind, scale });
     } catch (error) {
       if (error instanceof TooManyColorsError) {
         track("export_failed", { format: kind, reason: "colors" });
@@ -285,7 +314,7 @@ export function SaveButton() {
       .then(() => {
         setOpen(false);
         toast({ message: "Image copied. Paste it anywhere." });
-        track("image_copied", { scale: factor });
+        track("image_copied", { scale });
       })
       .catch((error: unknown) => {
         console.error(error);
@@ -304,7 +333,10 @@ export function SaveButton() {
     setFactor(sizes(next === "gif" && !gifFrames ? "png" : next).suggested);
   }
 
-  const pixels = `${width * factor} × ${height * factor}`;
+  const pixels = `${width * scale} × ${height * scale}`;
+  const printed = print
+    ? `${print.width} × ${printHeight({ width, height }, print)} ${print.unit}`
+    : null;
 
   return (
     <Popover
@@ -338,7 +370,9 @@ export function SaveButton() {
         align="end"
         collisionPadding={16}
         aria-labelledby="save-title"
-        className="flex w-88 flex-col gap-4"
+        // Plates add rows: on a short screen the dialog scrolls (its rows
+        // keep their height) instead of running past the edge.
+        className="flex max-h-(--radix-popover-content-available-height) w-88 flex-col gap-4 overflow-y-auto *:shrink-0"
       >
         <div className="flex items-baseline justify-between gap-2">
           <h2 id="save-title" className="text-section text-fg">
@@ -375,6 +409,16 @@ export function SaveButton() {
                   </>
                 ) : (
                   "PNG"
+                ),
+              },
+              {
+                value: "svg" as const,
+                label: animation ? (
+                  <>
+                    SVG<span className="sr-only"> (this frame)</span>
+                  </>
+                ) : (
+                  "SVG"
                 ),
               },
               {
@@ -421,17 +465,31 @@ export function SaveButton() {
                 </li>
               )}
             </ul>
-            <div className="flex flex-col gap-2">
-              <span className="text-label text-fg-muted">Plates in</span>
-              <Segmented
-                label="Plates in"
-                options={[
-                  { value: "black", label: "Black" },
-                  { value: "ink", label: "Ink color" },
-                ]}
-                value={plateColors}
-                onChange={setPlateColors}
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-2">
+                <span className="text-label text-fg-muted">Plates in</span>
+                <Segmented
+                  label="Plates in"
+                  options={[
+                    { value: "black", label: "Black" },
+                    { value: "ink", label: "Ink" },
+                  ]}
+                  value={plateColors}
+                  onChange={setPlateColors}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <span className="text-label text-fg-muted">Files</span>
+                <Segmented
+                  label="Files"
+                  options={[
+                    { value: "png", label: "PNG" },
+                    { value: "svg", label: "SVG" },
+                  ]}
+                  value={plateFiles}
+                  onChange={setPlateFiles}
+                />
+              </div>
             </div>
             {paperColor && (
               <div className="flex items-center gap-2">
@@ -450,54 +508,58 @@ export function SaveButton() {
             )}
           </div>
         )}
-        <div
-          role="group"
-          aria-label="Size"
-          className="border-line divide-line flex flex-col divide-y overflow-hidden rounded-xl border"
-        >
-          {choices.map(({ factor: k, dpi: at, fits }) => {
-            const selected = k === factor;
-            return (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={selected}
-                aria-label={`${k}x, ${width * k} by ${height * k} pixels${at ? `, ${Math.round(at)} dots per inch` : ""}${k === suggested ? ", suggested" : ""}`}
-                disabled={!fits}
-                onClick={() => {
-                  setFactor(k);
-                  setError(null);
-                }}
-                className={cn(
-                  "focus-visible:outline-focus flex h-10 items-center gap-3 px-3 text-left transition-colors outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40",
-                  selected ? "bg-accent-tint" : "hover:bg-hover",
-                )}
-              >
-                <span
-                  aria-hidden="true"
+        {!vector && (
+          <div
+            role="group"
+            aria-label="Size"
+            className="border-line divide-line flex flex-col divide-y overflow-hidden rounded-xl border"
+          >
+            {choices.map(({ factor: k, dpi: at, fits }) => {
+              const selected = k === factor;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={selected}
+                  aria-label={`${k}x, ${width * k} by ${height * k} pixels${at ? `, ${Math.round(at)} dots per inch` : ""}${k === suggested ? ", suggested" : ""}`}
+                  disabled={!fits}
+                  onClick={() => {
+                    setFactor(k);
+                    setError(null);
+                  }}
                   className={cn(
-                    "grid size-3.5 shrink-0 place-items-center rounded-full border",
-                    selected ? "border-fg" : "border-input",
+                    "focus-visible:outline-focus flex h-10 items-center gap-3 px-3 text-left transition-colors outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40",
+                    selected ? "bg-accent-tint" : "hover:bg-hover",
                   )}
                 >
-                  {selected && <span className="bg-fg size-1.5 rounded-full" />}
-                </span>
-                <span className="text-label text-fg w-7">×{k}</span>
-                <span className="text-readout text-fg-muted">
-                  {width * k} × {height * k}
-                </span>
-                <span className="text-readout text-fg-muted ml-auto">
-                  {[
-                    at ? `${Math.round(at)} DPI` : null,
-                    k === suggested ? "Suggested" : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "grid size-3.5 shrink-0 place-items-center rounded-full border",
+                      selected ? "border-fg" : "border-input",
+                    )}
+                  >
+                    {selected && (
+                      <span className="bg-fg size-1.5 rounded-full" />
+                    )}
+                  </span>
+                  <span className="text-label text-fg w-7">×{k}</span>
+                  <span className="text-readout text-fg-muted">
+                    {width * k} × {height * k}
+                  </span>
+                  <span className="text-readout text-fg-muted ml-auto">
+                    {[
+                      at ? `${Math.round(at)} DPI` : null,
+                      k === suggested ? "Suggested" : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="flex flex-col gap-1.5">
           <label htmlFor={nameId} className="text-label text-fg-muted">
             File name<span className="sr-only">, saved as .{extension}</span>
@@ -523,14 +585,26 @@ export function SaveButton() {
           {kind === "gif"
             ? `${frameCount} frames at ${pixels} px. `
             : kind === "plates"
-              ? `A ZIP with a PNG per ink${plateColors === "black" ? ", black where it prints," : ""} and the image they print, all in register. `
-              : "Lossless PNG. "}
-          Enlarged without smoothing, so every pixel stays a crisp block.
+              ? `A ZIP with ${plateFiles === "svg" ? "an SVG" : "a PNG"} per ink${plateColors === "black" ? ", black where it prints," : ""} and the image they print, all in register. `
+              : kind === "svg"
+                ? `A vector file with a layer per ${settings.color.mode === "palette" ? "color" : "ink"}. `
+                : "Lossless PNG. "}
+          {vector
+            ? `${
+                smooth
+                  ? "The screen’s dots are drawn as smooth outlines"
+                  : "Every pixel is drawn as a square"
+              }, sharp at any size.${
+                !smooth && width * height > HEAVY_VECTOR_PIXELS
+                  ? " An image this large makes a heavy file: a lower resolution keeps it light."
+                  : ""
+              }`
+            : "Enlarged without smoothing, so every pixel stays a crisp block."}
           {tooLarge.length > 0 &&
             ` ×${tooLarge.map((choice) => choice.factor).join(", ×")} ${tooLarge.length > 1 ? "are" : "is"} too large ${kind === "gif" ? "for a GIF this long" : "for browsers to draw"}.`}
-          {print &&
-            dpi !== null &&
-            ` Opens at ${print.width} × ${printHeight({ width, height }, print)} ${print.unit}.${dpi < MIN_PRINT_DPI - 0.5 ? ` Under ${MIN_PRINT_DPI} DPI, a printer may soften the pixels’ edges.` : ""}`}
+          {printed &&
+            kind !== "gif" &&
+            ` Opens at ${printed}.${dpi !== null && dpi < MIN_PRINT_DPI - 0.5 ? ` Under ${MIN_PRINT_DPI} DPI, a printer may soften the pixels’ edges.` : ""}`}
         </p>
         {error && (
           <p role="alert" className="text-danger text-hint">
@@ -576,11 +650,17 @@ export function SaveButton() {
                       ? "Save GIF"
                       : kind === "plates"
                         ? "Save plates"
-                        : "Save PNG"}
-                    <span aria-hidden="true">{` · ${pixels}`}</span>
-                    <span className="sr-only">
-                      {`, ${width * factor} by ${height * factor} pixels`}
-                    </span>
+                        : kind === "svg"
+                          ? "Save SVG"
+                          : "Save PNG"}
+                    {!vector && (
+                      <>
+                        <span aria-hidden="true">{` · ${pixels}`}</span>
+                        <span className="sr-only">
+                          {`, ${width * scale} by ${height * scale} pixels`}
+                        </span>
+                      </>
+                    )}
                   </span>
                 </>
               )}

@@ -372,7 +372,13 @@ describe("plates export", () => {
       settings: look,
       frame: 0,
       factor,
-      options: { name: "pic", colors: "black", paperless: false, ...options },
+      options: {
+        name: "pic",
+        files: "png",
+        colors: "black",
+        paperless: false,
+        ...options,
+      },
     });
     const done = responses.find((r) => r.id === 7)!;
     if (done.type !== "exported") throw new Error(JSON.stringify(done));

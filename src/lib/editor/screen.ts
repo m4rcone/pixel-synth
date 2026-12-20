@@ -13,7 +13,7 @@ export type ScreenSpot = ScreenShape | "line";
  * 50%, then round holes. It is symmetric, so dark dots in the highlights and
  * light dots in the shadows are both round.
  */
-const SPOTS: Record<ScreenSpot, (a: number, b: number) => number> = {
+export const SPOTS: Record<ScreenSpot, (a: number, b: number) => number> = {
   round: (a, b) =>
     a + b <= 1 ? a * a + b * b : 2 - ((1 - a) ** 2 + (1 - b) ** 2),
   square: (a, b) => Math.max(a, b),
@@ -29,7 +29,7 @@ const SPOTS: Record<ScreenSpot, (a: number, b: number) => number> = {
 const TIE_BREAK = 1e-7;
 
 /** Resolution of the folded quarter cell the spot function is tabulated on. */
-const TABLE = 128;
+export const TABLE = 128;
 
 /**
  * Dense rank of every cell of the folded quarter cell by spot value (equal
@@ -77,7 +77,8 @@ const DOT_ORDER = [0, 2, 3, 1];
 /** Cells sampled across to measure how often each threshold occurs. */
 const SAMPLE_CELLS = 16;
 
-const MIN_THRESHOLD = 1 / 1024;
+/** The lowest threshold: pure black and pure white stay solid. */
+export const MIN_THRESHOLD = 1 / 1024;
 
 /** Screens kept ready: CMYK draws four at once, one per ink angle. */
 const CACHE_SIZE = 8;
