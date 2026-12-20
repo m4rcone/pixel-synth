@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import { siteConfig } from "../src/lib/site";
 
 test("every internal landing link resolves", async ({ page, request }) => {
+  // About sixty pages, one after another: a development server renders
+  // each on request, slower while other tests run.
+  test.slow();
   await page.goto("/");
   const hrefs = await page
     .locator('a[href^="/"]')
