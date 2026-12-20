@@ -6,6 +6,7 @@
  */
 
 import { siteConfig } from "@/lib/site";
+import type { Work } from "@/lib/works";
 
 export type WorkGuide = {
   /** Who made the picture, and when. */
@@ -368,6 +369,11 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
 
 export function getWorkGuide(slug: string): WorkGuide | undefined {
   return WORK_GUIDES[slug];
+}
+
+/** A work's picture described: title, credit and recipe. */
+export function workAlt(work: Work) {
+  return `${work.title}, ${WORK_GUIDES[work.slug]?.by}, dithered: ${work.short}`;
 }
 
 /** The gallery's sources, by the hosts of the works' source links. */

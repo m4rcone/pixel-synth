@@ -8,16 +8,22 @@ test("every internal landing link resolves", async ({ page, request }) => {
     .evaluateAll((links) => [
       ...new Set(links.map((link) => link.getAttribute("href")!)),
     ]);
-  // Hero, algorithm grid, palette cartridges, FAQ and footer.
+  // Strip, instrument, algorithm grid, palette cartridges, the gallery's
+  // works, FAQ and footer.
   expect(hrefs).toEqual(
     expect.arrayContaining([
-      "/editor?sample=1&algorithm=floyd-steinberg",
+      "/editor?sample=1&preset=game-boy",
+      "/editor?work=irises&algorithm=floyd-steinberg",
+      "/gallery/irises",
       "/algorithms/void-and-cluster",
       "/palettes#palette-pixelsynth",
       "/palettes/pico-8",
       "/algorithms/clustered-dot-halftone-ordered",
       "/algorithms/blue-noise",
+      "/gallery/wheat-field-with-cypresses",
       "/editor?preset=pixel-art",
+      "/gallery/a-couple-waltzing",
+      "/editor?work=horse-in-motion",
       "/editor?sample=animated",
     ]),
   );
@@ -104,7 +110,7 @@ test("the hero steps through algorithms and palettes", async ({ page }) => {
   );
   await expect(link).toHaveAttribute(
     "href",
-    "/editor?sample=1&algorithm=floyd-steinberg",
+    "/editor?work=irises&algorithm=floyd-steinberg",
   );
 
   // 1-bit isn't a palette, so the counter only numbers the presets.
@@ -120,10 +126,50 @@ test("the hero steps through algorithms and palettes", async ({ page }) => {
     hero.getByRole("img", {
       name: /dithered with Line Screen and the Game Boy palette/,
     }),
-  ).toHaveAttribute("src", "/landing/synthwave-sunset-line-screen-gameboy.png");
+  ).toHaveAttribute("src", "/landing/irises-line-screen-gameboy.png");
   await expect(link).toHaveAttribute(
     "href",
-    "/editor?sample=1&algorithm=line-screen&palette=gameboy",
+    "/editor?work=irises&algorithm=line-screen&palette=gameboy",
+  );
+});
+
+test("the hero's look opens Irises in the editor", async ({ page }) => {
+  await page.goto("/");
+  const hero = page.getByRole("figure").first();
+  await hero.getByRole("button", { name: "Next palette" }).click();
+  await hero.getByRole("button", { name: "Previous algorithm" }).click();
+  await hero
+    .getByRole("link", { name: "Open this look in the editor" })
+    .click();
+
+  // The work's picture with the link's settings in place of its recipe; the
+  // address lets go of the work.
+  await expect(page).toHaveURL(
+    /\/editor\?algorithm=line-screen&palette=gameboy$/,
+  );
+  await expect(page.getByLabel("Output size")).toHaveValue("757");
+  await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
+    "Line Screen",
+  );
+  await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
+    "Game Boy",
+  );
+});
+
+test("a slice of the strip opens the sample in its look", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByRole("link", { name: /^Game Boy\W.*open this look in the editor$/ })
+    .click();
+
+  await expect(page).toHaveURL(/\/editor\?sample=1&preset=game-boy$/);
+  // The Game Boy's 160 × 144 pixels' worth, in the sample's shape.
+  await expect(page.getByLabel("Output size")).toHaveValue("186");
+  await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
+    "Bayer 4×4",
+  );
+  await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
+    "Game Boy",
   );
 });
 

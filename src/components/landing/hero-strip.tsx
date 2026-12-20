@@ -3,18 +3,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { focusRing } from "@/components/ui/link-styles";
 import { getAlgorithm } from "@/lib/algorithms";
+import { PRESETS, presetSettings } from "@/lib/editor/presets";
+import { DEFAULT_SETTINGS } from "@/lib/editor/settings";
 import { getPalettePreset } from "@/lib/palettes";
-import { HERO_ORIGINAL, HERO_SIZE, heroVariant } from "@/lib/samples";
+import {
+  HERO_LOOKS,
+  HERO_PHOTO,
+  HERO_SIZE,
+  heroLook,
+  type HeroLookId,
+} from "@/lib/samples";
 import { cn } from "@/lib/utils";
 
-/** The looks of the strip, left to right; phones show three of them. */
-const LOOKS: { algorithm: string; palette: string; phone?: boolean }[] = [
-  { algorithm: "floyd-steinberg", palette: "pico8" },
-  { algorithm: "bayer-8-8", palette: "c64" },
-  { algorithm: "bayer-4-4", palette: "gameboy", phone: true },
-  { algorithm: "halftone", palette: "riso" },
-  { algorithm: "atkinson", palette: "1-bit", phone: true },
-];
+/** The looks phones show, with the photo: three slices in all. */
+const PHONE_LOOKS: readonly HeroLookId[] = ["game-boy", "cmyk-print"];
 
 type Slice = {
   name: string;
@@ -27,37 +29,48 @@ type Slice = {
   phone: boolean;
 };
 
+/** A look's name, and its method and colors, like "Bayer 4×4 · 4 colors". */
+function lookLabel(id: HeroLookId) {
+  const look = PRESETS.find((preset) => preset.id === id)!;
+  const { algorithm, color } = presetSettings(look, DEFAULT_SETTINGS, null);
+  const colors =
+    color.mode === "cmyk"
+      ? "CMYK"
+      : color.mode === "palette"
+        ? `${getPalettePreset(color.palette)?.colors.length} colors`
+        : "2 colors";
+  return {
+    name: look.name,
+    detail: `${getAlgorithm(algorithm)?.shortName} · ${colors}`,
+  };
+}
+
 const SLICES: Slice[] = [
   {
     name: "Original",
     detail: "Millions of colors",
-    ...HERO_ORIGINAL,
+    ...HERO_PHOTO,
     href: "/editor?sample=1",
     dithered: false,
     phone: true,
   },
-  ...LOOKS.map(({ algorithm, palette, phone = false }) => {
-    const preset = getPalettePreset(palette);
-    return {
-      name: getAlgorithm(algorithm)?.shortName ?? algorithm,
-      detail: preset
-        ? `${preset.name} · ${preset.colors.length} colors`
-        : "1-bit · 2 colors",
-      src: heroVariant(algorithm, palette),
-      ...HERO_SIZE,
-      href: `/editor?sample=1&algorithm=${algorithm}${preset ? `&palette=${palette}` : ""}`,
-      dithered: true,
-      phone,
-    };
-  }),
+  ...HERO_LOOKS.map(({ id, scale }) => ({
+    ...lookLabel(id),
+    src: heroLook(id),
+    width: Math.round(HERO_SIZE.width * scale),
+    height: Math.round(HERO_SIZE.height * scale),
+    href: `/editor?sample=1&preset=${id}`,
+    dithered: true,
+    phone: PHONE_LOOKS.includes(id),
+  })),
 ];
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
 /**
- * One picture across the page, each slice of it in another look: the
- * original, then five algorithm and palette pairs, enlarged without
- * smoothing. Each slice opens its look in the editor.
+ * One photo across the page, each slice of it in another of the editor's
+ * looks: the photo itself, then five curated looks, enlarged without
+ * smoothing. Each slice opens its look in the editor, on the sample.
  */
 export function HeroStrip() {
   let phoneIndex = 0;
@@ -78,13 +91,16 @@ export function HeroStrip() {
               )}
             >
               <div className="bg-well relative h-75 overflow-hidden md:h-110 lg:h-150">
+                {/* As wide as the strip: the photo comes resized for it, the
+                    looks keep their own pixels. */}
                 <Image
                   src={slice.src}
                   alt=""
                   width={slice.width}
                   height={slice.height}
-                  unoptimized
-                  priority={index === 0}
+                  sizes={slice.dithered ? undefined : "100vw"}
+                  unoptimized={slice.dithered}
+                  preload={index === 0}
                   style={place}
                   className={cn(
                     "strip-slice absolute inset-y-0 left-0 h-full object-cover",

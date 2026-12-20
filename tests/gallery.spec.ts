@@ -140,6 +140,42 @@ test("?work= opens a work in the empty editor", async ({ page }) => {
   );
 });
 
+test("?work= with settings of its own opens the picture with them", async ({
+  page,
+}) => {
+  // The landing's instrument links here. Opened straight (a new tab, a
+  // reload), the work can load before the link's settings reach the editor.
+  await page.goto("/editor?work=irises&algorithm=line-screen&palette=gameboy");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  await expect(page).toHaveURL(
+    /\/editor\?algorithm=line-screen&palette=gameboy$/,
+  );
+  await expect(page.getByLabel("Output size")).toHaveValue("757");
+  await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
+    "Line Screen",
+  );
+  await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
+    "Game Boy",
+  );
+  // What the canvas shows has them too: Game Boy green (its shades, or a
+  // blend of them where the view scales it down), not the defaults' gray.
+  await expect
+    .poll(() =>
+      page
+        .getByRole("application")
+        .locator("canvas")
+        .evaluate((canvas: HTMLCanvasElement) => {
+          const [r, g, b] = canvas
+            .getContext("2d")!
+            .getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data;
+          return g > r && g > b ? "green" : `${r},${g},${b}`;
+        }),
+    )
+    .toBe("green");
+});
+
 test("an unknown work says so", async ({ page }) => {
   await page.goto("/editor?work=no-such-work");
   await expect(

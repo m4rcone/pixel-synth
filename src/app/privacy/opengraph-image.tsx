@@ -1,6 +1,6 @@
 import { getAlgorithm } from "@/lib/algorithms";
 import { OG_SIZE, renderOgImage } from "@/lib/og-image";
-import { HERO_SIZE, heroVariant } from "@/lib/samples";
+import { sampleVariant, VARIANT_SIZE } from "@/lib/samples";
 
 const SHOWN = getAlgorithm("floyd-steinberg")!;
 
@@ -14,8 +14,8 @@ export default function OpengraphImage() {
     title: ["Your images never", "leave your device."],
     subtitle:
       "Every image is processed in your browser. Visits are counted without cookies, Google Analytics only if you accept.",
-    image: heroVariant(SHOWN.slug, "1-bit"),
-    imageSize: HERO_SIZE,
+    image: sampleVariant(SHOWN.slug, "1-bit"),
+    imageSize: VARIANT_SIZE,
     caption: `${SHOWN.shortName} · 1-bit`,
   });
 }

@@ -1,37 +1,62 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import type { NextLoadSettings } from "@/contexts/editor-reducer";
 import { isAlgorithmId } from "@/lib/algorithms";
 import { pixelArtSettings } from "@/lib/editor/pixel-art";
+import { PRESETS, presetSettings } from "@/lib/editor/presets";
 import type { EditorSettings } from "@/lib/editor/settings";
 import { decodeSettings, SHARE_PARAM } from "@/lib/editor/share";
 import { defaultMatch, isPaletteId, resolvePaletteId } from "@/lib/palettes";
+import { track } from "@/lib/track";
 import { getWork } from "@/lib/works";
 import { useLoadSample } from "@/hooks/use-load-sample";
 import { useLoadWork } from "@/hooks/use-load-work";
-import { usePixelArtPreset } from "@/hooks/use-pixel-art-preset";
+
+/**
+ * The settings a `?preset=` link gives an image: a curated look, from the
+ * defaults like the Looks grid, or the pixel art preset over the current
+ * settings, so it combines with the link's others.
+ */
+function linkedPreset(id: string | null): NextLoadSettings | null {
+  if (id === "pixel-art") return { name: id, settings: pixelArtSettings };
+  const look = PRESETS.find((preset) => preset.id === id);
+  return look
+    ? {
+        name: look.id,
+        settings: (settings, size) => presetSettings(look, settings, size),
+      }
+    : null;
+}
 
 /**
  * Applies deep links from the catalog and the palette page:
  * `/editor?algorithm=<slug>` and `/editor?palette=<id>` (either or both)
  * re-render straight away when an image is already loaded.
- * `/editor?preset=pixel-art` needs the image's size: it applies the whole
- * preset to the loaded image, or to the next one (upload, paste or sample).
+ * `/editor?preset=<look>` (a curated look's id, or `pixel-art`) needs the
+ * image's size: it applies the look to the loaded image, or to the next one
+ * (upload, paste, sample or work).
  * `/editor?sample=1` loads the sample image once when the editor is empty,
  * so `?sample=1&preset=pixel-art` opens straight on the pixelated sample;
  * `?sample=animated` loads the animated sample instead.
  * `/editor?s=<code>` (from "Share settings") applies every shared setting.
  * `/editor?work=<slug>` (a gallery work's "Open in editor") opens the work
  * with its recipe, in place of any image already open, then leaves the
- * address: going back to it must not open the work over later edits.
+ * address: going back to it must not open the work over later edits. With
+ * settings of its own in the link (the landing's instrument), the work
+ * opens with those instead.
  */
 export function SettingsFromUrl() {
   const params = useSearchParams();
-  const algorithm = params.get("algorithm");
+  const algorithmParam = params.get("algorithm");
+  const algorithm =
+    algorithmParam && isAlgorithmId(algorithmParam) ? algorithmParam : null;
   const paletteParam = params.get("palette");
-  const palette = paletteParam && resolvePaletteId(paletteParam);
+  const resolvedPalette = paletteParam && resolvePaletteId(paletteParam);
+  const palette =
+    resolvedPalette && isPaletteId(resolvedPalette) ? resolvedPalette : null;
   const preset = params.get("preset");
   const sampleParam = params.get("sample");
   const sample =
@@ -44,22 +69,24 @@ export function SettingsFromUrl() {
   const workSlug = params.get("work");
   const { status, source } = useEditorState();
   const { update, commit, setError, setNextLoadSettings } = useEditorActions();
-  const applyPixelArt = usePixelArtPreset();
   const { loadSample } = useLoadSample();
   const { loadWork } = useLoadWork();
   const router = useRouter();
   const sampleRequested = useRef(false);
 
-  // The preset is sized for the image: apply it now, or with the next one in
+  // A look is sized for the image: apply it now, or with the next one in
   // the same step as loading it, so that image renders once.
   useEffect(() => {
-    if (preset !== "pixel-art") return;
+    const look = linkedPreset(preset);
+    if (!look) return;
     if (source) {
-      applyPixelArt();
+      const size = { width: source.pixels.width, height: source.pixels.height };
+      commit((settings) => look.settings(settings, size));
+      track("preset_applied", { preset: look.name });
       return;
     }
-    setNextLoadSettings({ name: "pixel-art", settings: pixelArtSettings });
-    // Leaving the editor (or the link) drops a preset still waiting.
+    setNextLoadSettings(look);
+    // Leaving the editor (or the link) drops a look still waiting.
     return () => setNextLoadSettings(null);
     // Only react to a new link, not to the images that follow it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,7 +107,9 @@ export function SettingsFromUrl() {
       setError("This work isn’t in the gallery. Check the link.");
       return;
     }
-    void loadWork(work);
+    // The link's own settings win over the work's recipe.
+    const linked = !!(algorithm || palette || shared || linkedPreset(preset));
+    void loadWork(work, { recipe: !linked });
     const rest = new URLSearchParams(params);
     rest.delete("work");
     const query = rest.toString();
@@ -89,7 +118,11 @@ export function SettingsFromUrl() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workSlug]);
 
-  useEffect(() => {
+  // Layout effects for the settings a link brings, so they apply at once:
+  // this component mounts after hydration, and an update from one of its
+  // passive effects can be applied after the load of the image the same
+  // link opens (`?work=`), whose first render would then miss it.
+  useLayoutEffect(() => {
     if (!shared) return;
     const decoded = decodeSettings(shared);
     if (!decoded) {
@@ -111,16 +144,14 @@ export function SettingsFromUrl() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shared]);
 
-  useEffect(() => {
-    const validAlgorithm = algorithm && isAlgorithmId(algorithm);
-    const validPalette = palette && isPaletteId(palette);
-    if (!validAlgorithm && !validPalette) return;
+  useLayoutEffect(() => {
+    if (!algorithm && !palette) return;
 
     const apply = status === "ready" ? commit : update;
     apply(
       (settings): Partial<EditorSettings> => ({
-        ...(validAlgorithm ? { algorithm } : {}),
-        ...(validPalette
+        ...(algorithm ? { algorithm } : {}),
+        ...(palette
           ? {
               color: {
                 ...settings.color,

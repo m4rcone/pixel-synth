@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { FaqList } from "@/components/faq-list";
@@ -17,22 +17,27 @@ import { SiteHeader } from "@/components/site-header";
 import { StructuredData } from "@/components/structured-data";
 import { Button } from "@/components/ui/button";
 import { focusRing, textLink } from "@/components/ui/link-styles";
+import { WorkPicture } from "@/components/work-picture";
 import {
   ALGORITHM_CATEGORIES,
   type AlgorithmCategory,
-  type AlgorithmId,
   ALGORITHMS,
   getAlgorithm,
   getCategory,
-  PREVIEW_SIZE,
-  previewAlt,
 } from "@/lib/algorithms";
 import { MAX_ANIMATION_FRAMES } from "@/lib/editor/animation-limits";
 import { EXPORT_FACTORS } from "@/lib/editor/export";
 import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
-import extractedColors from "@/data/sample-extracted-palette.json";
+import workPalettes from "@/data/work-palettes.json";
 import { faqStructuredData } from "@/lib/faq";
 import { BUG_REPORT_URL, FEATURE_IDEA_URL } from "@/lib/feedback";
+import {
+  EXTRACTED_WORK,
+  FAMILY_LEADS,
+  FEATURED_PALETTES,
+  GIF_WORKS,
+  PIXEL_ART_WORK,
+} from "@/lib/home-works";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { paletteHref } from "@/lib/palette-guides";
 import {
@@ -42,38 +47,46 @@ import {
   PALETTE_PRESETS,
 } from "@/lib/palettes";
 import {
-  ANIMATED_DITHER,
-  ANIMATED_SAMPLE,
-  HERO_ALGORITHMS,
-  HERO_ORIGINAL,
-  HERO_PALETTES,
-  HERO_VARIANT_PATTERN,
-  HERO_SIZE,
-  heroVariant,
-  PALETTE_PREVIEW_SIZE,
-  palettePreview,
-  PIXEL_ART_PREVIEW,
+  INSTRUMENT_ORIGINAL,
+  INSTRUMENT_VARIANT_PATTERN,
+  INSTRUMENT_WORK,
+  instrumentVariant,
+  VARIANT_ALGORITHMS,
+  VARIANT_PALETTES,
+  VARIANT_SIZE,
 } from "@/lib/samples";
 import { absoluteUrl, siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { getWorkGuide, workAlt } from "@/lib/work-guides";
+import { getWork, workResult, type Work } from "@/lib/works";
 
 const SAMPLE_LINK = "/editor?sample=1";
-const ANIMATED_SAMPLE_LINK = "/editor?sample=animated";
 
-const paletteName = (id: string) => getPalettePreset(id)?.name ?? id;
 const algorithmName = (slug: string) => getAlgorithm(slug)?.shortName ?? slug;
 
-const HERO_ALGORITHM_LIST: HeroAlgorithmInfo[] = HERO_ALGORITHMS.map((id) => ({
-  id,
-  name: algorithmName(id),
-}));
+/** A gallery work the page shows (a unit test checks they exist). */
+function work(slug: string): Work {
+  const found = getWork(slug);
+  if (!found) throw new Error(`${slug} isn't in the gallery`);
+  return found;
+}
 
-const HERO_PALETTE_LIST = HERO_PALETTES.map((id): HeroPaletteInfo => {
+const workHref = (shown: Work) => `/gallery/${shown.slug}`;
+
+const INSTRUMENT_ALGORITHMS: HeroAlgorithmInfo[] = VARIANT_ALGORITHMS.map(
+  (id) => ({ id, name: algorithmName(id) }),
+);
+
+const INSTRUMENT_PALETTES = VARIANT_PALETTES.map((id): HeroPaletteInfo => {
   const preset = getPalettePreset(id);
   return preset
     ? { id, name: preset.name, colors: preset.colors.length, param: id }
     : { id, name: "1-bit", colors: 2, param: null };
 });
+
+const instrumentWork = work(INSTRUMENT_WORK);
+const pixelArtWork = work(PIXEL_ART_WORK);
+const gifWorks = GIF_WORKS.map(work);
 
 const MAX_EXPORT_FACTOR = EXPORT_FACTORS.at(-1);
 
@@ -141,7 +154,7 @@ const homeStructuredData = [
     operatingSystem: "Web",
     isAccessibleForFree: true,
     image: absoluteUrl(siteConfig.previewImage),
-    screenshot: absoluteUrl(heroVariant("floyd-steinberg", "1-bit")),
+    screenshot: absoluteUrl(instrumentVariant("floyd-steinberg", "1-bit")),
     featureList: [
       `${ALGORITHMS.length} dithering algorithms`,
       `${PALETTE_PRESETS.length} color palettes`,
@@ -252,7 +265,11 @@ export default function HomePage() {
               <p className="text-fg-muted max-w-md leading-relaxed">
                 Undo anything, compare with the original, save looks of your own
                 and share the exact settings as a link. Try it here: every
-                algorithm with every palette, on the sample.
+                algorithm with every palette, on{" "}
+                <Link href={workHref(instrumentWork)} className={textLink}>
+                  {instrumentWork.title}
+                </Link>{" "}
+                from the gallery.
               </p>
               <Link href="/editor" className={`${textLink} text-sm`}>
                 Open the editor →
@@ -263,11 +280,16 @@ export default function HomePage() {
               className="flex justify-center lg:col-span-7 lg:justify-end"
             >
               <HeroInstrument
-                algorithms={HERO_ALGORITHM_LIST}
-                palettes={HERO_PALETTE_LIST}
-                variantPattern={HERO_VARIANT_PATTERN}
-                size={HERO_SIZE}
-                original={HERO_ORIGINAL}
+                algorithms={INSTRUMENT_ALGORITHMS}
+                palettes={INSTRUMENT_PALETTES}
+                variantPattern={INSTRUMENT_VARIANT_PATTERN}
+                size={VARIANT_SIZE}
+                original={{
+                  src: INSTRUMENT_ORIGINAL.src,
+                  alt: `${instrumentWork.title}, ${getWorkGuide(instrumentWork.slug)?.by}, before dithering`,
+                }}
+                subject="The same picture"
+                editorHref={`/editor?work=${instrumentWork.slug}`}
               />
             </div>
           </div>
@@ -300,8 +322,12 @@ export default function HomePage() {
               href: "/algorithms",
             }}
           >
-            The same terminal through one algorithm from each family. Every
-            algorithm has its own page with a before and after.
+            A work from the{" "}
+            <Link href="/gallery" className={textLink}>
+              gallery
+            </Link>{" "}
+            through each family’s best-known algorithm. Every algorithm has its
+            own page with a before and after.
           </SectionHead>
           <ul className="grid gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-4">
             {ALGORITHM_CATEGORIES.map((category) => (
@@ -329,7 +355,7 @@ export default function HomePage() {
             own image. Each palette matches by color or by brightness.
           </SectionHead>
           <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
-            {FEATURED_PALETTES.map((id) => {
+            {FEATURED_PALETTES.map(({ palette: id, work: slug }) => {
               const palette = getPalettePreset(id);
               return (
                 palette && (
@@ -337,7 +363,7 @@ export default function HomePage() {
                     key={id}
                     name={palette.name}
                     href={paletteHref(id)}
-                    image={palettePreview(id)}
+                    work={work(slug)}
                     colors={palette.colors}
                     detail={`by ${palette.match}`}
                   />
@@ -347,8 +373,8 @@ export default function HomePage() {
             <PaletteCard
               name="Your colors"
               href="/palettes#group-dynamic"
-              image={palettePreview("extracted")}
-              colors={extractedColors}
+              work={work(EXTRACTED_WORK)}
+              colors={workPalettes[EXTRACTED_WORK]}
               count={`${MIN_PALETTE_COLORS}–${MAX_PALETTE_COLORS}`}
               detail="from your image"
             />
@@ -356,30 +382,42 @@ export default function HomePage() {
         </section>
 
         <section aria-label="Pixel art and animated GIFs" className={band}>
-          <div className="grid gap-16 lg:grid-cols-2 lg:gap-8">
+          {/* Side by side, the two articles share rows: the figures, the
+              headings and the copy line up. */}
+          <div className="grid gap-16 lg:grid-cols-2 lg:gap-x-8 lg:gap-y-5">
             <article
               aria-labelledby="pixel-art-heading"
-              className="flex flex-col gap-5"
+              className="flex flex-col gap-5 lg:row-span-4 lg:grid lg:grid-rows-subgrid"
             >
               <figure
                 data-reveal
-                className="bg-well mb-3 flex flex-col gap-4 rounded-xl p-5 sm:p-8"
+                className="bg-well mb-3 flex flex-col gap-3 rounded-xl p-3"
               >
-                {/* Holds the coarse-to-native "enhance" canvas while it plays. */}
-                <div className="relative">
-                  <Image
-                    data-enhance
-                    src={PIXEL_ART_PREVIEW.src}
-                    alt={`The sample image at ${PIXEL_ART_PREVIEW.width} by ${PIXEL_ART_PREVIEW.height} pixels, PICO-8 palette, 2×2 Bayer pattern`}
-                    width={PIXEL_ART_PREVIEW.width}
-                    height={PIXEL_ART_PREVIEW.height}
-                    unoptimized
-                    className="pixelated w-full"
-                  />
+                {/* The largest whole scale that fits, up to 4×; as tall as
+                    the GIFs beside it. */}
+                <div
+                  className="@container-size flex aspect-5/4 items-center justify-center lg:aspect-auto lg:flex-1"
+                  style={crispVars(workResult(pixelArtWork), 4)}
+                >
+                  {/* Holds the coarse-to-native "enhance" canvas while it
+                      plays. */}
+                  <div className="relative">
+                    <Image
+                      data-enhance
+                      src={workResult(pixelArtWork).src}
+                      alt={workAlt(pixelArtWork)}
+                      width={workResult(pixelArtWork).width}
+                      height={workResult(pixelArtWork).height}
+                      unoptimized
+                      className="crisp-fit pixelated"
+                    />
+                  </div>
                 </div>
-                <figcaption className="text-readout text-fg-muted">
-                  {PIXEL_ART_PREVIEW.width} × {PIXEL_ART_PREVIEW.height} px ·
-                  PICO-8 · Bayer 2×2 · shown enlarged
+                <figcaption className="text-readout text-fg-muted px-1 pb-1">
+                  <Link href={workHref(pixelArtWork)} className={textLink}>
+                    {pixelArtWork.title}
+                  </Link>{" "}
+                  · {pixelArtWork.short}
                 </figcaption>
               </figure>
               <h2 id="pixel-art-heading" className="font-display text-heading">
@@ -391,23 +429,33 @@ export default function HomePage() {
                 2×2 Bayer pattern and exports crisp at ×4 or ×8. For sprites and
                 game assets, save at ×1: dithered images export as indexed PNGs.
               </p>
-              <Button asChild variant="outline" className="self-start">
+              <Button
+                asChild
+                variant="outline"
+                className="self-start lg:justify-self-start"
+              >
                 <Link href={PIXEL_ART_LINK}>Try the pixel art preset</Link>
               </Button>
             </article>
 
             <article
               aria-labelledby="gif-heading"
-              className="flex flex-col gap-5"
+              className="flex flex-col gap-5 lg:row-span-4 lg:grid lg:grid-rows-subgrid"
             >
               <div data-reveal className="mb-3 min-w-0">
                 <AnimatedGifDemo
-                  src={ANIMATED_DITHER.src}
-                  still={ANIMATED_DITHER.still}
-                  width={ANIMATED_DITHER.width}
-                  height={ANIMATED_DITHER.height}
-                  alt={`The animated sample, a neon grid rolling toward a striped sun, dithered with ${algorithmName(ANIMATED_DITHER.algorithm)} and the ${paletteName(ANIMATED_DITHER.palette)} palette`}
-                  caption={`${ANIMATED_SAMPLE.frames} frames · ${ANIMATED_SAMPLE.delay} ms · ${algorithmName(ANIMATED_DITHER.algorithm)} · ${paletteName(ANIMATED_DITHER.palette)}`}
+                  gifs={gifWorks.map((gif) => {
+                    const { src, still, width, height } = workResult(gif);
+                    return { src, still, width, height, alt: workAlt(gif) };
+                  })}
+                  caption={gifWorks.map((gif, index) => (
+                    <Fragment key={gif.slug}>
+                      {index > 0 && " · "}
+                      <Link href={workHref(gif)} className={textLink}>
+                        {gif.title}
+                      </Link>
+                    </Fragment>
+                  ))}
                 />
               </div>
               <h2 id="gif-heading" className="font-display text-heading">
@@ -427,10 +475,10 @@ export default function HomePage() {
                 stay put between frames, so the animation doesn’t shimmer.
               </p>
               <Link
-                href={ANIMATED_SAMPLE_LINK}
-                className={`${textLink} self-start text-sm`}
+                href={`/editor?work=${gifWorks[0].slug}`}
+                className={`${textLink} self-start text-sm lg:justify-self-start`}
               >
-                Open the animated sample →
+                Open {gifWorks[0].title} in the editor →
               </Link>
             </article>
           </div>
@@ -514,20 +562,25 @@ function SectionHead({
   );
 }
 
-/** The algorithm that stands for each family on the landing. */
-const FAMILY_LEADS: Record<AlgorithmCategory, AlgorithmId> = {
-  "error-diffusion": "floyd-steinberg",
-  ordered: "bayer-8-8",
-  noise: "void-and-cluster",
-  screen: "halftone",
-};
+/**
+ * Inline variables of the crisp-fit utility for a picture of `size`, up to
+ * `max` times its size.
+ */
+function crispVars(size: { width: number; height: number }, max: number) {
+  return {
+    "--crisp-width": `${size.width}px`,
+    "--crisp-ratio": size.width / size.height,
+    "--crisp-max": `${size.width * max}px`,
+  } as CSSProperties;
+}
 
 function FamilyCard({ category }: { category: AlgorithmCategory }) {
   const family = getCategory(category);
   const members = ALGORITHMS.filter(
     (algorithm) => algorithm.category === category,
   );
-  const lead = getAlgorithm(FAMILY_LEADS[category]);
+  const lead = getAlgorithm(FAMILY_LEADS[category].algorithm);
+  const shown = work(FAMILY_LEADS[category].work);
   if (!family || !lead) return null;
   const others = members.filter((algorithm) => algorithm.slug !== lead.slug);
 
@@ -537,15 +590,12 @@ function FamilyCard({ category }: { category: AlgorithmCategory }) {
       data-reveal-group="families"
       className="group relative flex flex-col gap-4"
     >
-      {/* Narrower than the 400 px preview, so scaled down smoothly
-          (nearest-neighbor would add moiré). */}
-      <Image
-        src={lead.preview}
-        alt={previewAlt(lead)}
-        width={PREVIEW_SIZE}
-        height={PREVIEW_SIZE}
-        unoptimized
-        className="bg-well w-full"
+      {/* Square in four columns; in two, no taller than a card and its
+          mat. */}
+      <WorkPicture
+        work={shown}
+        alt={workAlt(shown)}
+        className="bg-well aspect-square max-h-78"
       />
       <div className="flex flex-col gap-1">
         <p className="text-hint text-fg-muted flex justify-between gap-2">
@@ -585,28 +635,18 @@ function FamilyCard({ category }: { category: AlgorithmCategory }) {
   );
 }
 
-/** The best-known palettes; the title names the first four. */
-const FEATURED_PALETTES = [
-  "gameboy",
-  "nes",
-  "pico8",
-  "cga-cyan-magenta",
-  "c64",
-  "riso",
-  "cyanotype",
-];
-
 function PaletteCard({
   name,
   href,
-  image,
+  work: shown,
   colors,
   count = String(colors.length),
   detail,
 }: {
   name: string;
   href: string;
-  image: string;
+  /** A work in the palette. */
+  work: Work;
   colors: readonly string[];
   count?: string;
   detail: string;
@@ -618,14 +658,10 @@ function PaletteCard({
       className="group relative flex min-w-0 flex-col gap-3"
     >
       <div className="bg-well">
-        {/* Narrower than the preview: scaled down smoothly. */}
-        <Image
-          src={image}
-          alt=""
-          width={PALETTE_PREVIEW_SIZE.width}
-          height={PALETTE_PREVIEW_SIZE.height}
-          unoptimized
-          className="w-full"
+        <WorkPicture
+          work={shown}
+          alt={workAlt(shown)}
+          className="aspect-square"
         />
         {/* Loads one color at a time as it scrolls in: 360 ms per strip. */}
         <div

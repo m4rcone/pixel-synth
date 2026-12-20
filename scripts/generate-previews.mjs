@@ -8,8 +8,9 @@
 //                          and its animated version (GIF)
 //   public/palettes/       palette previews of the sample, pixel art preset
 //   public/looks/          the sample in each of the editor's curated looks
-//   public/landing/        hero variants (algorithm × palette), the dithered
-//                          animated sample
+//   public/landing/        the sample and the landing instrument's work
+//                          through every algorithm × palette pair, and the
+//                          hero photo (public/hero/, an input) in five looks
 //   src/data/sample-extracted-palette.json  colors of the "From image" preview
 //   src/app/icon.svg, favicon.ico, apple-icon.png and public/icons/
 //                          the app icons, from the mark in src/lib/brand.ts
@@ -18,6 +19,7 @@
 //                          with their recipes, the cards' pictures, and the
 //                          animations' GIFs and first frames; and the drawn
 //                          work's original (scripts/overworld-scene.mjs)
+//   src/data/work-palettes.json  the colors works take from themselves
 //
 //   node scripts/generate-previews.mjs           everything
 //   node scripts/generate-previews.mjs --icons   the app icons only
@@ -224,13 +226,32 @@ async function renderNoSignal() {
  * original. The drawn work's original is drawn first. Pictures are decoded
  * with sharp, which comes with Next (its image optimizer).
  */
-async function renderGallery() {
-  let sharp;
+/** sharp, which Next installs: it reads the photos the pictures start from. */
+async function loadSharp() {
   try {
-    sharp = (await import("sharp")).default;
+    return (await import("sharp")).default;
   } catch {
-    throw new Error("The gallery needs sharp, which Next installs.");
+    throw new Error(
+      "The landing and the gallery need sharp, which Next installs.",
+    );
   }
+}
+
+/** The RGBA pixels of a sharp image. */
+async function decodeImage(image) {
+  const { data, info } = await image
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return {
+    data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.length),
+    width: info.width,
+    height: info.height,
+  };
+}
+
+async function renderGallery() {
+  const sharp = await loadSharp();
   const {
     WORKS,
     isAnimated,
@@ -268,17 +289,7 @@ async function renderGallery() {
     writeFileSync(file(path), Buffer.from(await blob.arrayBuffer()));
     console.log(`→ ${path}`);
   };
-  const decode = async (input) => {
-    const { data, info } = await sharp(input)
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    return {
-      data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.length),
-      width: info.width,
-      height: info.height,
-    };
-  };
+  const decode = (input) => decodeImage(sharp(input));
 
   // The renders go; the originals stay.
   const gallery = join(root, "public", "gallery");
@@ -292,6 +303,8 @@ async function renderGallery() {
     overworld.original,
   );
 
+  // The colors a work takes from itself, for pages that show them.
+  const palettes = {};
   for (const work of WORKS) {
     const original = workOriginal(work);
     const settings = workSettings(work);
@@ -308,9 +321,10 @@ async function renderGallery() {
       }
       source = animation.frames[0];
       sameSize(original.src, source, original);
-      const { frames } = renderAnimation(animation.frames, settings, {
+      const { frames, palette } = renderAnimation(animation.frames, settings, {
         dither: true,
       });
+      if (settings.color.palette === "extracted") palettes[work.slug] = palette;
       writeFileSync(
         file(result.src),
         encodeAnimation(frames, animation.delays, 0),
@@ -322,7 +336,11 @@ async function renderGallery() {
     } else {
       source = await decode(file(original.src));
       sameSize(original.src, source, original);
-      dithered = renderPixels(source, settings, { dither: true }).pixels;
+      const rendered = renderPixels(source, settings, { dither: true });
+      if (settings.color.palette === "extracted") {
+        palettes[work.slug] = rendered.palette;
+      }
+      dithered = rendered.pixels;
       await write(result.src, dithered, result);
     }
     // The card: the work enlarged, or rendered again at the card's size.
@@ -339,6 +357,11 @@ async function renderGallery() {
       await write(card.src, pixels, card, card.enlarge);
     }
   }
+  writeFileSync(
+    join(root, "src/data/work-palettes.json"),
+    JSON.stringify(palettes, null, 2) + "\n",
+  );
+  console.log("→ src/data/work-palettes.json");
 }
 
 try {
@@ -566,74 +589,127 @@ try {
       PIXEL_ART_PREVIEW.scale,
     ).pixels,
   );
-  // Landing hero: every algorithm × palette pair at HERO_SIZE, and the
-  // undithered original for the "before" side.
+  // Every algorithm × palette pair of a picture at VARIANT_SIZE: the
+  // sample's, for the palette pages, with its undithered original; and the
+  // landing instrument's, from a gallery work cropped to 3:2, with the crop.
   const {
-    HERO_ALGORITHMS,
+    VARIANT_ALGORITHMS,
+    VARIANT_PALETTES,
+    VARIANT_SIZE,
+    SAMPLE_ORIGINAL,
+    sampleVariant,
+    INSTRUMENT_WORK,
+    INSTRUMENT_ORIGINAL,
+    instrumentVariant,
+    HERO_PHOTO,
     HERO_SIZE,
-    HERO_PALETTES,
-    HERO_ORIGINAL,
-    ANIMATED_DITHER,
-    heroVariant,
+    HERO_LOOKS,
+    heroLook,
   } = await server.ssrLoadModule("/src/lib/samples.ts");
-  rmSync(join(root, "public", "landing"), { recursive: true, force: true });
-  write(
-    HERO_ORIGINAL.src,
-    makeSampleScene(HERO_ORIGINAL.width, HERO_ORIGINAL.height, { samples: 3 }),
-  );
-  for (const algorithm of HERO_ALGORITHMS) {
-    for (const palette of HERO_PALETTES) {
-      const preset = PALETTE_PRESETS.find((p) => p.id === palette);
-      const settings = {
-        ...DEFAULT_SETTINGS,
-        algorithm,
-        scale: HERO_SIZE.width / SAMPLE_IMAGE.width,
-      };
-      if (preset) {
-        settings.color = {
+  const variantSettings = (algorithm, palette, scale) => {
+    const preset = PALETTE_PRESETS.find((p) => p.id === palette);
+    return {
+      ...DEFAULT_SETTINGS,
+      algorithm,
+      scale,
+      ...(preset && {
+        color: {
           ...DEFAULT_SETTINGS.color,
           mode: "palette",
           palette: preset.id,
           match: preset.match,
-        };
-      }
-      write(
-        heroVariant(algorithm, palette),
-        renderPixels(sample, settings, { dither: true }).pixels,
-      );
-    }
+        },
+      }),
+    };
+  };
+  const pairs = VARIANT_ALGORITHMS.flatMap((algorithm) =>
+    VARIANT_PALETTES.map((palette) => [algorithm, palette]),
+  );
+  rmSync(join(root, "public", "landing"), { recursive: true, force: true });
+  write(
+    SAMPLE_ORIGINAL.src,
+    makeSampleScene(SAMPLE_ORIGINAL.width, SAMPLE_ORIGINAL.height, {
+      samples: 3,
+    }),
+  );
+  for (const [algorithm, palette] of pairs) {
+    const scale = VARIANT_SIZE.width / SAMPLE_IMAGE.width;
+    write(
+      sampleVariant(algorithm, palette),
+      renderPixels(sample, variantSettings(algorithm, palette, scale), {
+        dither: true,
+      }).pixels,
+    );
   }
 
-  // The animated sample dithered at half size (one palette for every frame,
-  // ordered dithering so the pattern holds still), and its first frame.
-  const animatedPreset = PALETTE_PRESETS.find(
-    (p) => p.id === ANIMATED_DITHER.palette,
-  );
-  const dithered = renderAnimation(
-    animationFrames,
-    {
-      ...DEFAULT_SETTINGS,
-      algorithm: ANIMATED_DITHER.algorithm,
-      scale: ANIMATED_DITHER.width / ANIMATED_SAMPLE.width,
-      color: {
-        ...DEFAULT_SETTINGS.color,
-        mode: "palette",
-        palette: animatedPreset.id,
-        match: animatedPreset.match,
-      },
-    },
-    { dither: true },
+  // The landing's pictures through the editor's own encoder: a palette PNG
+  // where the colors allow, a fraction of the size.
+  const png = await server.ssrLoadModule("/src/lib/editor/png.ts");
+  const publicFile = (path) => join(root, "public", path.slice(1));
+  const writeIndexed = async (path, pixels, size) => {
+    if (pixels.width !== size.width || pixels.height !== size.height) {
+      throw new Error(
+        `${path} is ${pixels.width} × ${pixels.height}, not ${size.width} × ${size.height}`,
+      );
+    }
+    const blob = await png.encodePng(pixels);
+    mkdirSync(dirname(publicFile(path)), { recursive: true });
+    writeFileSync(publicFile(path), Buffer.from(await blob.arrayBuffer()));
+    console.log(`→ ${path}`);
+  };
+  const sharp = await loadSharp();
+  const { WORKS, workOriginal } =
+    await server.ssrLoadModule("/src/lib/works.ts");
+  const instrumentWork = WORKS.find((work) => work.slug === INSTRUMENT_WORK);
+  const crop = sharp(publicFile(workOriginal(instrumentWork).src)).resize(
+    INSTRUMENT_ORIGINAL.width,
+    INSTRUMENT_ORIGINAL.height,
+    { fit: "cover" },
   );
   writeFileSync(
-    join(root, "public", ANIMATED_DITHER.src.slice(1)),
-    encodeAnimation(
-      dithered.frames,
-      dithered.frames.map(() => ANIMATED_SAMPLE.delay),
-      0,
+    publicFile(INSTRUMENT_ORIGINAL.src),
+    await crop.clone().jpeg({ quality: 90, mozjpeg: true }).toBuffer(),
+  );
+  console.log(`→ ${INSTRUMENT_ORIGINAL.src}`);
+  const instrument = await decodeImage(crop);
+  for (const [algorithm, palette] of pairs) {
+    const scale = VARIANT_SIZE.width / INSTRUMENT_ORIGINAL.width;
+    await writeIndexed(
+      instrumentVariant(algorithm, palette),
+      renderPixels(instrument, variantSettings(algorithm, palette, scale), {
+        dither: true,
+      }).pixels,
+      VARIANT_SIZE,
+    );
+  }
+
+  // The hero photo in its looks, each from the defaults like the editor's
+  // Looks grid, processed from the photo at HERO_SIZE times its scale.
+  const { PRESETS, presetSettings } = await server.ssrLoadModule(
+    "/src/lib/editor/presets.ts",
+  );
+  const hero = await decodeImage(
+    sharp(publicFile(HERO_PHOTO.src)).resize(
+      HERO_SIZE.width,
+      HERO_SIZE.height,
+      { fit: "cover" },
     ),
   );
-  console.log(`→ ${ANIMATED_DITHER.src}`);
-  write(ANIMATED_DITHER.still, dithered.frames[0]);
+  for (const { id, scale } of HERO_LOOKS) {
+    const look = PRESETS.find((preset) => preset.id === id);
+    await writeIndexed(
+      heroLook(id),
+      renderPixels(
+        hero,
+        { ...presetSettings(look, DEFAULT_SETTINGS, null), scale },
+        { dither: true },
+      ).pixels,
+      {
+        width: Math.round(HERO_SIZE.width * scale),
+        height: Math.round(HERO_SIZE.height * scale),
+      },
+    );
+  }
 
   await renderGallery();
 } finally {

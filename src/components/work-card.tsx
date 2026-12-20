@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { focusRing } from "@/components/ui/link-styles";
 import { cn } from "@/lib/utils";
-import { getWorkGuide } from "@/lib/work-guides";
+import { getWorkGuide, workAlt } from "@/lib/work-guides";
 import {
   getWorkCategory,
   isTransparent,
@@ -42,7 +42,7 @@ export function WorkCard({
       >
         <Image
           src={card.src}
-          alt={`${work.title}, ${guide.by}, dithered: ${work.short}`}
+          alt={workAlt(work)}
           width={card.width}
           height={card.height}
           unoptimized

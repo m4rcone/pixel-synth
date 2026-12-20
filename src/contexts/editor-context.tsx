@@ -153,18 +153,24 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     closeImage(image);
     renderer.current?.dropSource(framesOf(image));
   }, []);
-  useEffect(
-    () => () => {
-      // An image still being read must not start a new worker after this.
-      latestOpen.current += 1;
-      renderer.current?.dispose();
-      renderer.current = null;
-      const held = replaced.current;
-      replaced.current = null;
-      if (held) closeImage(held.image);
-    },
-    [],
-  );
+  // Torn down a moment after unmounting: in development React unmounts and
+  // mounts again at once, which must not cancel an image already being read
+  // (an upload or a link's, from just before) or end the worker reading it.
+  const teardown = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    clearTimeout(teardown.current);
+    return () => {
+      teardown.current = setTimeout(() => {
+        // An image still being read must not start a new worker after this.
+        latestOpen.current += 1;
+        renderer.current?.dispose();
+        renderer.current = null;
+        const held = replaced.current;
+        replaced.current = null;
+        if (held) closeImage(held.image);
+      });
+    };
+  }, []);
 
   const actions = useMemo<EditorActions>(() => {
     // Invalidate in-flight renders and previews so they cannot publish over

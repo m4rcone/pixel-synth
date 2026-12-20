@@ -330,10 +330,10 @@ test.describe("accessibility", () => {
     await expect(contrast).toHaveAttribute("aria-valuetext", "0.00");
   });
 
-  test("landing instrument and GIF are operable without a pointer", async ({
+  test("landing instrument and GIFs are operable without a pointer", async ({
     page,
   }) => {
-    // The GIF only plays (and offers Pause) when motion is welcome.
+    // The GIFs only play (and offer Pause) when motion is welcome.
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
 
@@ -350,8 +350,8 @@ test.describe("accessibility", () => {
       page.getByRole("group", { name: "Algorithm" }).getByRole("status"),
     ).toContainText("Jarvis–Judice–Ninke");
 
-    await page.getByRole("button", { name: "Pause GIF" }).click();
-    await expect(page.getByRole("button", { name: "Play GIF" })).toBeVisible();
+    await page.getByRole("button", { name: "Pause GIFs" }).click();
+    await expect(page.getByRole("button", { name: "Play GIFs" })).toBeVisible();
   });
 });
 

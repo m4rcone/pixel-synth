@@ -12,14 +12,14 @@ import {
 import { readGifInfo } from "@/lib/editor/gif/decode";
 import { getPalettePreset, PALETTE_PRESETS } from "@/lib/palettes";
 import {
-  ANIMATED_DITHER,
   ANIMATED_SAMPLE,
   EXTRACTED_PREVIEW_COLORS,
-  HERO_ALGORITHMS,
-  HERO_ORIGINAL,
-  HERO_PALETTES,
+  HERO_LOOKS,
+  HERO_PHOTO,
   HERO_SIZE,
-  heroVariant,
+  heroLook,
+  INSTRUMENT_ORIGINAL,
+  instrumentVariant,
   LOOK_THUMB_SIZE,
   NO_SIGNAL,
   lookThumbnail,
@@ -27,6 +27,11 @@ import {
   palettePreview,
   PIXEL_ART_PREVIEW,
   SAMPLE_IMAGE,
+  SAMPLE_ORIGINAL,
+  sampleVariant,
+  VARIANT_ALGORITHMS,
+  VARIANT_PALETTES,
+  VARIANT_SIZE,
 } from "@/lib/samples";
 import { PRESETS } from "@/lib/editor/presets";
 import {
@@ -157,31 +162,42 @@ describe("generated assets", () => {
   });
 
   it.each(
-    HERO_ALGORITHMS.flatMap((algorithm) =>
-      HERO_PALETTES.map((palette) => [algorithm, palette] as const),
+    VARIANT_ALGORITHMS.flatMap((algorithm) =>
+      VARIANT_PALETTES.map((palette) => [algorithm, palette] as const),
     ),
-  )("has the %s × %s hero variant", (algorithm, palette) => {
-    expect(pngSize(heroVariant(algorithm, palette))).toEqual(HERO_SIZE);
+  )("has the sample's and the instrument's %s × %s", (algorithm, palette) => {
+    expect(pngSize(sampleVariant(algorithm, palette))).toEqual(VARIANT_SIZE);
+    expect(pngSize(instrumentVariant(algorithm, palette))).toEqual(
+      VARIANT_SIZE,
+    );
   });
 
-  it("has the hero original at its declared size", () => {
-    expect(pngSize(HERO_ORIGINAL.src)).toEqual({
-      width: HERO_ORIGINAL.width,
-      height: HERO_ORIGINAL.height,
+  it("has the sample's and the instrument's originals at their sizes", () => {
+    expect(pngSize(SAMPLE_ORIGINAL.src)).toEqual({
+      width: SAMPLE_ORIGINAL.width,
+      height: SAMPLE_ORIGINAL.height,
+    });
+    expect(jpegSize(INSTRUMENT_ORIGINAL.src)).toEqual({
+      width: INSTRUMENT_ORIGINAL.width,
+      height: INSTRUMENT_ORIGINAL.height,
     });
   });
 
-  it("has the dithered animated sample and its still", () => {
-    const size = {
-      width: ANIMATED_DITHER.width,
-      height: ANIMATED_DITHER.height,
-    };
-    const file = readFileSync(publicFile(ANIMATED_DITHER.src));
-    expect(readGifInfo(new Uint8Array(file))).toEqual({
-      ...size,
-      frames: ANIMATED_SAMPLE.frames,
+  it("has the hero photo at its size, and its looks at theirs", () => {
+    expect(jpegSize(HERO_PHOTO.src)).toEqual({
+      width: HERO_PHOTO.width,
+      height: HERO_PHOTO.height,
     });
-    expect(pngSize(ANIMATED_DITHER.still)).toEqual(size);
+    for (const { id, scale } of HERO_LOOKS) {
+      expect(
+        PRESETS.some((preset) => preset.id === id),
+        id,
+      ).toBe(true);
+      expect(pngSize(heroLook(id)), id).toEqual({
+        width: Math.round(HERO_SIZE.width * scale),
+        height: Math.round(HERO_SIZE.height * scale),
+      });
+    }
   });
 });
 

@@ -2,10 +2,11 @@ import type { MetadataRoute } from "next";
 import { ALGORITHMS } from "@/lib/algorithms";
 import { guidePresets, PALETTE_GUIDES } from "@/lib/palette-guides";
 import { PALETTE_PRESETS } from "@/lib/palettes";
+import { GIF_WORKS } from "@/lib/home-works";
 import {
-  ANIMATED_DITHER,
-  HERO_ORIGINAL,
-  heroVariant,
+  HERO_PHOTO,
+  INSTRUMENT_ORIGINAL,
+  instrumentVariant,
   palettePreview,
   PIXEL_ART_PREVIEW,
 } from "@/lib/samples";
@@ -22,9 +23,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: absoluteUrl("/"),
       lastModified: lastModified("/"),
       images: [
-        absoluteUrl(heroVariant("floyd-steinberg", "1-bit")),
-        absoluteUrl(HERO_ORIGINAL.src),
-        absoluteUrl(ANIMATED_DITHER.src),
+        absoluteUrl(HERO_PHOTO.src),
+        absoluteUrl(instrumentVariant("floyd-steinberg", "1-bit")),
+        absoluteUrl(INSTRUMENT_ORIGINAL.src),
+        ...WORKS.filter((work) =>
+          GIF_WORKS.some((slug) => slug === work.slug),
+        ).map((work) => absoluteUrl(workResult(work).src)),
         absoluteUrl(siteConfig.previewImage),
       ],
     },

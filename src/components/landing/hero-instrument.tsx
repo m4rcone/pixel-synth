@@ -27,8 +27,8 @@ const wrap = (index: number, length: number) =>
   ((index % length) + length) % length;
 
 /**
- * The landing's before/after instrument: the sample image, pre-rendered for
- * every algorithm × palette pair, behind a keyboard-operable divider. Two
+ * The landing's before/after instrument: a picture, pre-rendered for every
+ * algorithm × palette pair, behind a keyboard-operable divider. Two
  * steppers walk through the algorithms and the palettes. Rulers tick every
  * 20 pixels of the processing resolution and the readout follows the
  * pointer in those pixels.
@@ -39,6 +39,8 @@ export function HeroInstrument({
   variantPattern,
   size,
   original,
+  subject,
+  editorHref,
 }: {
   // Everything comes in as data so the client bundle doesn't carry the
   // algorithm and palette catalogs. The first of each list is shown first.
@@ -46,9 +48,14 @@ export function HeroInstrument({
   palettes: HeroPaletteInfo[];
   /** Image path with `{algorithm}` and `{palette}` placeholders. */
   variantPattern: string;
-  /** Processing size of every variant; the hero shows them 1:1. */
+  /** Processing size of every variant; the instrument shows them 1:1. */
   size: Size;
-  original: { src: string };
+  /** The picture before dithering. */
+  original: { src: string; alt: string };
+  /** Names the picture in the variants' alt text, like "The same painting". */
+  subject: string;
+  /** The editor link the look's settings are added to. */
+  editorHref: string;
 }) {
   const [algorithmIndex, setAlgorithmIndex] = useState(0);
   const [paletteIndex, setPaletteIndex] = useState(0);
@@ -82,7 +89,7 @@ export function HeroInstrument({
   }, [algorithmIndex, paletteIndex]);
 
   const editorLink =
-    `/editor?sample=1&algorithm=${algorithm.id}` +
+    `${editorHref}&algorithm=${algorithm.id}` +
     (palette.param ? `&palette=${palette.param}` : "");
 
   return (
@@ -100,13 +107,10 @@ export function HeroInstrument({
         />
         <div className="ring-line-strong ring-offset-surface ring-1 ring-offset-4">
           <CompareSlider
-            before={{
-              src: original.src,
-              alt: "The sample image before dithering: a synthwave sunset, a striped sun over mountains and a neon grid",
-            }}
+            before={original}
             after={{
               src: variant(algorithmIndex, paletteIndex),
-              alt: `The same image dithered with ${algorithm.name} ${palette.param ? `and the ${palette.name} palette` : "in 1-bit black and white"}, ${size.width} × ${size.height} pixels`,
+              alt: `${subject} dithered with ${algorithm.name} ${palette.param ? `and the ${palette.name} palette` : "in 1-bit black and white"}, ${size.width} × ${size.height} pixels`,
             }}
             width={size.width}
             height={size.height}

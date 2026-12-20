@@ -38,13 +38,13 @@ import {
 } from "@/lib/palette-guides";
 import { PALETTE_PRESETS, type PalettePreset } from "@/lib/palettes";
 import {
-  HERO_ORIGINAL,
-  HERO_SIZE,
-  heroVariant,
   PALETTE_PREVIEW_ALGORITHM,
   PALETTE_PREVIEW_FOCUS,
   PALETTE_PREVIEW_SIZE,
   palettePreview,
+  SAMPLE_ORIGINAL,
+  sampleVariant,
+  VARIANT_SIZE,
 } from "@/lib/samples";
 import {
   absoluteUrl,
@@ -243,7 +243,7 @@ export default async function PaletteGuidePage({
                     ),
                   }}
                   before={{
-                    src: HERO_ORIGINAL.src,
+                    src: SAMPLE_ORIGINAL.src,
                     alt: "The sample image before dithering: a synthwave sunset, a striped sun over mountains and a neon grid",
                   }}
                   after={perPreset(presets, (preset) => ({
@@ -422,11 +422,11 @@ export default async function PaletteGuidePage({
                       <div className="bg-well aspect-3/2 overflow-hidden">
                         <VariantImage
                           image={perPreset(presets, (preset) => ({
-                            src: heroVariant(slug, preset.id),
+                            src: sampleVariant(slug, preset.id),
                             alt: `The sample sunset dithered to the ${preset.name} palette with ${algorithm.name}`,
                           }))}
-                          width={HERO_SIZE.width}
-                          height={HERO_SIZE.height}
+                          width={VARIANT_SIZE.width}
+                          height={VARIANT_SIZE.height}
                           unoptimized
                           className="pixelated size-full object-none"
                           style={{
