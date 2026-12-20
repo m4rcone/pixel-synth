@@ -1,10 +1,15 @@
 import { SRGB_TO_LINEAR } from "./color";
 import { dither } from "./dither";
-import { inkAngle, INKS } from "./inks";
+import { inkAngle, INKS, LIGHTS } from "./inks";
 import { createPixels, hexToRgb, transparentMask, type Pixels } from "./pixels";
 import type { EditorSettings } from "./settings";
 
 export { inkAngle, INKS };
+
+/*
+ * The modes that dither every ink on its own: CMYK's four process inks,
+ * overprinted on white paper, and RGB's three lights, added up on black.
+ */
 
 /**
  * Ink coverage of every pixel, one plane per ink, stored as the luminance
@@ -40,6 +45,33 @@ export function separate(
 }
 
 /**
+ * The light of each of red, green and blue, one plane per light as the
+ * dither expects it: 0 = off, 255 = full. In linear light, the light itself
+ * rather than its sRGB value, so the lit pixels give as much of it.
+ */
+export function lightPlanes(src: Pixels, linear = false): Float32Array[] {
+  const count = src.width * src.height;
+  const { data } = src;
+  return LIGHTS.map((_, channel) => {
+    const plane = new Float32Array(count);
+    for (let p = 0, i = channel; p < count; p++, i += 4) {
+      plane[p] = linear ? 255 * SRGB_TO_LINEAR[data[i]] : data[i];
+    }
+    return plane;
+  });
+}
+
+/**
+ * The plane each ink of a look is dithered from: CMYK's coverages (see
+ * {@link separate}), or RGB's lights.
+ */
+export function inkPlanes(src: Pixels, settings: EditorSettings) {
+  return settings.color.mode === "rgb"
+    ? lightPlanes(src, settings.linear)
+    : separate(src, settings.color.black, settings.linear);
+}
+
+/**
  * Colors of the 16 ink combinations on white paper, indexed by a bit mask
  * (bit n = INKS[n] printed). Inks are transparent and multiply.
  */
@@ -59,10 +91,19 @@ export const OVERPRINTS = (() => {
 })();
 
 /**
+ * Colors of the 8 combinations of lights on black, indexed by a bit mask
+ * (bit n = LIGHTS[n] lit).
+ */
+const ADDITIONS = Array.from({ length: 1 << LIGHTS.length }, (_, mask) =>
+  [0, 1, 2].map((channel) => (mask & (1 << channel) ? 255 : 0)),
+);
+
+/**
  * Dithers each ink separately with the chosen algorithm: per pixel, a bit
- * mask of the inks it carries (bit n = INKS[n]). Screens turn to each ink's
- * angle; ordered and random dithers shift their pattern per ink, and ASCII
- * its grid, so the inks' characters sit between each other's.
+ * mask of the inks it carries (bit n = INKS[n]), or in RGB of the lights
+ * lit there (bit n = LIGHTS[n]). Screens turn to each ink's angle; ordered
+ * and random dithers shift their pattern per ink, and ASCII its grid, so
+ * the inks' characters sit between each other's.
  */
 export function inkMasks(src: Pixels, settings: EditorSettings): Uint8Array {
   const { width, height } = src;
@@ -70,8 +111,9 @@ export function inkMasks(src: Pixels, settings: EditorSettings): Uint8Array {
     settings;
   const masks = new Uint8Array(width * height);
   const transparent = transparentMask(src);
+  const lights = settings.color.mode === "rgb";
 
-  separate(src, settings.color.black, settings.linear).forEach((plane, n) => {
+  inkPlanes(src, settings).forEach((plane, n) => {
     const bits = dither(
       plane,
       width,
@@ -80,16 +122,18 @@ export function inkMasks(src: Pixels, settings: EditorSettings): Uint8Array {
       diffusion,
       {
         ...screen,
-        angle: inkAngle(screen.angle, INKS[n].offset),
-        light: false,
+        angle: inkAngle(screen.angle, (lights ? LIGHTS : INKS)[n].offset),
+        light: lights,
       },
       n,
       transparent,
       { threshold, scan, seed, ascii, wrap: settings.tile !== "off" },
     );
     const bit = 1 << n;
+    // An ink prints where its plane comes out dark, a light is lit where
+    // its own comes out light.
     for (let p = 0; p < bits.length; p++) {
-      if (bits[p] === 0) masks[p] |= bit;
+      if ((bits[p] !== 0) === lights) masks[p] |= bit;
     }
   });
   return masks;
@@ -102,12 +146,18 @@ export function ditherCmyk(src: Pixels, settings: EditorSettings): Pixels {
 
 /**
  * The inks of a bit mask per pixel (see {@link inkMasks}) overprinted on
- * white paper. Alpha is copied from `src`.
+ * white paper, or with `lights` its lights added up on black. Alpha is
+ * copied from `src`.
  */
-export function overprint(masks: Uint8Array, src: Pixels): Pixels {
+export function overprint(
+  masks: Uint8Array,
+  src: Pixels,
+  lights = false,
+): Pixels {
   const out = createPixels(src.width, src.height);
+  const colors = lights ? ADDITIONS : OVERPRINTS;
   for (let p = 0, i = 0; p < masks.length; p++, i += 4) {
-    const [r, g, b] = OVERPRINTS[masks[p]];
+    const [r, g, b] = colors[masks[p]];
     out.data[i] = r;
     out.data[i + 1] = g;
     out.data[i + 2] = b;

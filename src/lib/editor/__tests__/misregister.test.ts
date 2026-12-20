@@ -91,6 +91,11 @@ const LOOKS: [string, EditorSettings][] = [
   ],
   ["CMYK", settings({ algorithm: "halftone", color: color({ mode: "cmyk" }) })],
   ["CMYK, diffused", settings({ color: color({ mode: "cmyk", black: 1 }) })],
+  ["RGB", settings({ color: color({ mode: "rgb" }) })],
+  [
+    "RGB on screens",
+    settings({ algorithm: "halftone", color: color({ mode: "rgb" }) }),
+  ],
 ];
 
 describe("where the plates land", () => {

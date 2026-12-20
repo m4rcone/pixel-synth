@@ -1,7 +1,8 @@
-import { INKS, inkAngle, separate } from "./cmyk";
+import { inkAngle, inkPlanes } from "./cmyk";
 import { linearLuminance } from "./color";
 import { getMethod, screenSpot } from "./dither";
 import { vectorDots } from "./export";
+import { processInks } from "./inks";
 import { fieldOutline, pixelOutline, type InkField } from "./outline";
 import { luminance, type Pixels } from "./pixels";
 import { inkFileId, type Ink, type Separation } from "./plates";
@@ -109,17 +110,18 @@ function inkFields(
       ? (x, y) => gray(x, y) - level(x, y) * 255 - bias
       : (x, y) => level(x, y) * 255 + bias - gray(x, y);
   };
-  if (settings.color.mode === "cmyk") {
-    return separate(pixels, settings.color.black, settings.linear).map(
-      (plane, n) =>
-        dots(
-          plane,
-          {
-            ...settings.screen,
-            angle: inkAngle(settings.screen.angle, INKS[n].offset),
-          },
-          false,
-        ),
+  const process = processInks(settings.color.mode);
+  if (process) {
+    // Process inks are dark dots; a light's dots are the light itself.
+    return inkPlanes(pixels, settings).map((plane, n) =>
+      dots(
+        plane,
+        {
+          ...settings.screen,
+          angle: inkAngle(settings.screen.angle, process[n].offset),
+        },
+        settings.color.mode === "rgb",
+      ),
     );
   }
   return [

@@ -70,6 +70,7 @@ const TEXT_NOTES = {
   palette:
     " The colors stay behind: each character is picked by brightness alone.",
   cmyk: " The four inks’ characters share no grid: the text has one, picked by brightness.",
+  rgb: " The three lights’ characters share no grid: the text has one, picked by brightness.",
 } as const;
 
 /**
@@ -225,6 +226,9 @@ export function SaveButton() {
     settings.color.mode === "palette"
       ? inkList(settings, state.resultPalette).paper
       : null;
+  // What a file holds one of per plate or layer: RGB's are lights, and a
+  // palette's layers its colors.
+  const part = settings.color.mode === "rgb" ? "light" : "ink";
   // Plates and vectors are what goes to the press, which misregisters them
   // itself: the image's misregistration stays with its pixels.
   const registered =
@@ -648,9 +652,9 @@ export function SaveButton() {
           {kind === "gif"
             ? `${frameCount} frames at ${pixels} px. `
             : kind === "plates"
-              ? `A ZIP with ${plateFiles === "svg" ? "an SVG" : "a PNG"} per ink${plateColors === "black" ? ", black where it prints," : ""} and the image they print, all in register. `
+              ? `A ZIP with ${plateFiles === "svg" ? "an SVG" : "a PNG"} per ${part}${plateColors === "black" ? ", black where it prints," : ""} and the image they ${part === "light" ? "make" : "print"}, all in register. `
               : kind === "svg"
-                ? `A vector file with a layer per ${settings.color.mode === "palette" ? "color" : "ink"}. `
+                ? `A vector file with a layer per ${settings.color.mode === "palette" ? "color" : part}. `
                 : text
                   ? ""
                   : "Lossless PNG. "}
@@ -670,7 +674,7 @@ export function SaveButton() {
           {registered &&
             (kind === "plates"
               ? " The misregistration is left out: the press adds its own."
-              : " The inks are in register: the misregistration is left out.")}
+              : ` The ${part}s are in register: the misregistration is left out.`)}
           {tooLarge.length > 0 &&
             ` ×${tooLarge.map((choice) => choice.factor).join(", ×")} ${tooLarge.length > 1 ? "are" : "is"} too large ${kind === "gif" ? "for a GIF this long" : "for browsers to draw"}.`}
           {printed &&

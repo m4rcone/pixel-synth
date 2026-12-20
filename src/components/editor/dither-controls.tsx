@@ -58,6 +58,7 @@ const UNMIXED_WHY = {
   mono: "in 1-bit it gives",
   cmyk: "CMYK dithers each ink alone, so it gives",
   palette: "matched by brightness, it gives",
+  rgb: "RGB dithers each light alone, so it gives",
 } as const;
 const LINEAR_HINT =
   "Dithers the light itself, so midtones keep their brightness. Off, the classic look: midtones come out lighter.";

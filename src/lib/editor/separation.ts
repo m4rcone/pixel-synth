@@ -2,8 +2,9 @@
  * The render as plates: apart from the pipeline, so the worker loads it with
  * the exports that need it (plates and SVG) and not with the first image.
  */
+import { processInks } from "./inks";
 import {
-  cmykDither,
+  inkDither,
   monoDither,
   paletteDither,
   prepare,
@@ -44,10 +45,10 @@ export function renderSeparation(
   const { width, height } = pixels;
   const cutout = transparentMask(pixels);
 
-  if (settings.color.mode === "cmyk") {
+  if (processInks(settings.color.mode)) {
     return {
       separation: separateBits(
-        cmykDither(pixels, settings),
+        inkDither(pixels, settings),
         width,
         height,
         inkList(settings, null),

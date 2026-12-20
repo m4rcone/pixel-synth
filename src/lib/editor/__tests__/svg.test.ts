@@ -268,6 +268,7 @@ const screen = (patch: Partial<EditorSettings["screen"]>) => ({
   ...patch,
 });
 const cmyk = { ...DEFAULT_SETTINGS.color, mode: "cmyk" as const };
+const rgb = { ...DEFAULT_SETTINGS.color, mode: "rgb" as const };
 const inkOnPaper = {
   background: "#f4efe4",
   tones: {
@@ -290,6 +291,8 @@ describe("a look as vectors", () => {
     const halftone = settings({ algorithm: "halftone" });
     expect(vectorDots(halftone, true)).toBe(true);
     expect(vectorDots({ ...halftone, color: cmyk }, true)).toBe(true);
+    expect(vectorDots({ ...halftone, color: rgb }, true)).toBe(true);
+    expect(vectorDots({ ...halftone, color: rgb }, false)).toBe(false);
     expect(vectorDots({ ...halftone, colorCount: 2 }, true)).toBe(false);
     expect(
       vectorDots(
@@ -307,6 +310,7 @@ describe("a look as vectors", () => {
       settings({ colorCount: 3 }),
       settings({ color: { ...DEFAULT_SETTINGS.color, mode: "palette" } }),
       settings({ algorithm: "bayer-4-4", color: cmyk }),
+      settings({ algorithm: "bayer-4-4", color: rgb }),
       settings({ algorithm: "halftone", colorCount: 2 }),
     ]) {
       const { separation, shapes } = vectors(source, look);
@@ -322,15 +326,41 @@ describe("a look as vectors", () => {
     expect(vectors(ramp(40, 32), settings()).shapes.opaque).toBeNull();
   });
 
-  it("draws a screen's dots with the tone the dither gives them", () => {
-    const source = ramp(96, 72);
-    for (const look of [
+  /**
+   * Checks a screen's look drawn as outlines against its render: the same
+   * share of the sheet as the pixels, and mostly the same pixels (outlines
+   * cross them where the dither had to choose).
+   */
+  function expectDotsOfTheRender(look: EditorSettings) {
+    const { separation, shapes } = vectors(ramp(96, 72), look);
+    expect(shapes.smooth).toBe(true);
+    expect(shapes.inks).toHaveLength(separation.inks.length);
+    separation.inks.forEach((ink, n) => {
+      const drawn = area(polygons(shapes.inks[n])) / (96 * 72);
+      const dithered = ink.mask.reduce((sum, v) => sum + v, 0) / (96 * 72);
+      expect(Math.abs(drawn - dithered)).toBeLessThan(0.02);
+      const mask = painted(shapes.inks[n], 96, 72);
+      let same = 0;
+      for (let p = 0; p < mask.length; p++) same += +(mask[p] === ink.mask[p]);
+      expect(same / mask.length).toBeGreaterThan(0.9);
+    });
+  }
+
+  it.each([
+    [
+      "light dots",
       settings({ algorithm: "halftone", screen: screen({ size: 12 }) }),
+    ],
+    [
+      "diamonds of ink",
       settings({
         algorithm: "halftone",
         screen: screen({ size: 9, angle: 15, shape: "diamond" }),
         ...inkOnPaper,
       }),
+    ],
+    [
+      "bent and waved lines, in linear light",
       settings({
         algorithm: "line-screen",
         screen: screen({ size: 10, angle: 30, displace: 1, wave: 0.5 }),
@@ -338,40 +368,51 @@ describe("a look as vectors", () => {
         threshold: 150,
         linear: true,
       }),
-      settings({ algorithm: "halftone", color: cmyk }),
+    ],
+    ["CMYK", settings({ algorithm: "halftone", color: cmyk })],
+    [
+      "ellipses",
       settings({
         algorithm: "halftone",
         screen: screen({ size: 14, angle: 30, shape: "ellipse" }),
       }),
+    ],
+    [
+      "crosses of ink",
       settings({
         algorithm: "halftone",
         screen: screen({ size: 14, angle: 0, shape: "cross" }),
         ...inkOnPaper,
       }),
+    ],
+    [
+      "a cross-hatch",
       settings({
         algorithm: "cross-hatch",
         screen: screen({ size: 12, angle: 20 }),
         ...inkOnPaper,
       }),
+    ],
+    [
+      "a cross-hatch in CMYK",
       settings({ algorithm: "cross-hatch", color: cmyk }),
-    ]) {
-      const { separation, shapes } = vectors(source, look);
-      expect(shapes.smooth).toBe(true);
-      expect(shapes.inks).toHaveLength(separation.inks.length);
-      separation.inks.forEach((ink, n) => {
-        // The same share of the sheet as the pixels, and mostly the same
-        // pixels: outlines cross them where the dither had to choose.
-        const drawn = area(polygons(shapes.inks[n])) / (96 * 72);
-        const dithered = ink.mask.reduce((sum, v) => sum + v, 0) / (96 * 72);
-        expect(Math.abs(drawn - dithered)).toBeLessThan(0.02);
-        const mask = painted(shapes.inks[n], 96, 72);
-        let same = 0;
-        for (let p = 0; p < mask.length; p++)
-          same += +(mask[p] === ink.mask[p]);
-        expect(same / mask.length).toBeGreaterThan(0.9);
-      });
-    }
-  });
+    ],
+    ["RGB", settings({ algorithm: "halftone", color: rgb })],
+    [
+      "RGB lines, in linear light",
+      settings({
+        algorithm: "line-screen",
+        screen: screen({ size: 10, angle: 60 }),
+        color: rgb,
+        linear: true,
+      }),
+    ],
+  ])(
+    "draws a screen's dots with the tone the dither gives them: %s",
+    (_, look) => {
+      expectDotsOfTheRender(look);
+    },
+  );
 
   it("draws round dots as circles", () => {
     // A flat gray: every dot whole and round, but the ones the edge cuts.
@@ -444,6 +485,18 @@ describe("an SVG document", () => {
     expect(
       /NaN|undefined|Infinity/.test(separationSvg(separation, shapes).join("")),
     ).toBe(false);
+  });
+
+  it("adds RGB's lights up on black, as a screen does", () => {
+    const look = settings({ algorithm: "halftone", color: rgb });
+    const { separation, shapes } = vectors(source, look);
+    const blend = 'style="mix-blend-mode:screen"';
+    expect(layers(separationSvg(separation, shapes).join(""))).toEqual([
+      ["paper-000000", "Paper #000000", 'fill="#000000"'],
+      ["ink-1-red-ff0000", "Red #ff0000", `fill="#ff0000" ${blend}`],
+      ["ink-2-green-00ff00", "Green #00ff00", `fill="#00ff00" ${blend}`],
+      ["ink-3-blue-0000ff", "Blue #0000ff", `fill="#0000ff" ${blend}`],
+    ]);
   });
 
   it("opens at the printed size, in its unit", () => {

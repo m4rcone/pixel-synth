@@ -7,6 +7,9 @@ import {
   FILTER_LIMITS,
   type Filters,
 } from "@/lib/editor/settings";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { InfoTip } from "./info-tip";
 import { SeedField } from "./seed-field";
 import { SliderField } from "./slider-field";
 
@@ -27,6 +30,8 @@ type FilterField = {
    * put and it can always move away from the other point.
    */
   limit?: (value: number, filters: Filters) => number;
+  /** What the filter does, where its name doesn't say. */
+  info?: string;
 };
 
 const decimals = (v: number) => v.toFixed(2);
@@ -80,7 +85,15 @@ const MORE_FIELDS: FilterField[] = [
   { key: "sharpen", label: "Sharpen" },
   { key: "noise", label: "Noise" },
   { key: "blur", label: "Blur" },
+  {
+    key: "edges",
+    label: "Edges",
+    info: "Draws the image’s contours over it in black, so shapes hold where the dither alone would lose them. Higher draws fainter ones too. They are the contours of the image as it came: wash it out with Brightness and the lines stay.",
+  },
 ];
+
+const INVERT_HINT =
+  "The negative of the image, taken after the filters: the dither sees its lights and darks, and its hues, swapped.";
 
 const identity = { toSlider: (v: number) => v, fromSlider: (v: number) => v };
 
@@ -88,6 +101,8 @@ export function FilterControls() {
   const { status, settings } = useEditorState();
   const { update, commit } = useEditorActions();
   const disabled = status === "empty";
+  // Before an image loads, settings are stored and rendered on arrival.
+  const apply = status === "ready" ? commit : update;
 
   // Limits apply to the latest filters, as the update runs.
   const setFilter =
@@ -103,6 +118,7 @@ export function FilterControls() {
     format = decimals,
     scale = identity,
     limit,
+    info,
   }: FilterField) => (
     <SliderField
       key={key}
@@ -121,6 +137,7 @@ export function FilterControls() {
       onCommit={(position) =>
         commit(setFilter(key, scale.fromSlider(position), limit))
       }
+      info={info}
     />
   );
   // Said on the closed disclosure, so hidden changes are never a surprise.
@@ -131,6 +148,22 @@ export function FilterControls() {
   return (
     <div className="flex flex-col gap-3">
       {MAIN_FIELDS.map(field)}
+      <div className="flex h-8 items-center gap-2">
+        <Checkbox
+          id="filter-invert"
+          checked={settings.invert}
+          onCheckedChange={(checked) => apply({ invert: checked === true })}
+          disabled={disabled}
+          aria-describedby="filter-invert-hint"
+        />
+        <Label htmlFor="filter-invert" className="text-label">
+          Invert
+        </Label>
+        <InfoTip label="Invert">{INVERT_HINT}</InfoTip>
+        <p id="filter-invert-hint" className="sr-only">
+          {INVERT_HINT}
+        </p>
+      </div>
       <details className="group">
         <summary className="text-label text-fg-muted hover:text-fg-strong focus-visible:ring-focus flex h-8 cursor-pointer list-none items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:outline-hidden">
           <ChevronRight

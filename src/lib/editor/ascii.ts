@@ -1,5 +1,6 @@
 import type { PaletteMatch } from "@/lib/palettes";
 import { relativeLuminance, SRGB_TO_LINEAR, linearToOklab } from "./color";
+import { edgeGray } from "./filters";
 import { luma, type Pixels, type Rgb } from "./pixels";
 import {
   ASCII_CELL,
@@ -243,69 +244,6 @@ export function spreadCells(
     }
   }
   return out;
-}
-
-/**
- * A box blur: every pixel becomes the mean of the ones up to `radius` away
- * (the image's border repeated, or with `wrap` the other side, around a
- * repeating tile).
- */
-function boxBlur(
-  plane: Float32Array,
-  width: number,
-  height: number,
-  radius: number,
-  wrap: boolean,
-): Float32Array {
-  // Along the rows, then along the columns: a running sum each way.
-  const pass = (
-    from: Float32Array,
-    count: number,
-    lines: number,
-    step: number,
-    stride: number,
-  ) => {
-    const to = new Float32Array(from.length);
-    const window = 2 * radius + 1;
-    for (let line = 0; line < lines; line++) {
-      const start = line * stride;
-      let sum = 0;
-      for (let k = -radius; k <= radius; k++) {
-        sum += from[start + edgeIndex(k, count, wrap) * step];
-      }
-      for (let n = 0; n < count; n++) {
-        to[start + n * step] = sum / window;
-        sum +=
-          from[start + edgeIndex(n + radius + 1, count, wrap) * step] -
-          from[start + edgeIndex(n - radius, count, wrap) * step];
-      }
-    }
-    return to;
-  };
-  return pass(pass(plane, width, height, 1, width), height, width, width, 1);
-}
-
-/**
- * The gray an edge is looked for in: blurred over a sixth of a cell each
- * way, so a contour between two areas stays while the grain inside them
- * goes. Transparent pixels stay out of it: an opaque pixel's neighbors
- * carry what the opaque ones around them hold, so the cutout's own border
- * is no edge.
- */
-function edgeGray(
-  gray: Float32Array,
-  width: number,
-  height: number,
-  radius: number,
-  transparent: Uint8Array | null,
-  wrap: boolean,
-): Float32Array {
-  if (!transparent) return boxBlur(gray, width, height, radius, wrap);
-  const opaque = Float32Array.from(transparent, (mark) => +!mark);
-  const held = gray.map((value, p) => value * opaque[p]);
-  const sums = boxBlur(held, width, height, radius, wrap);
-  const shares = boxBlur(opaque, width, height, radius, wrap);
-  return sums.map((sum, p) => (shares[p] > 0 ? sum / shares[p] : 0));
 }
 
 /**

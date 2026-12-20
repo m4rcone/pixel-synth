@@ -30,8 +30,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CmykControls } from "./cmyk-controls";
+import { CmykControls, RgbControls } from "./cmyk-controls";
 import { InfoTip } from "./info-tip";
+import { KnockoutControls } from "./knockout-controls";
 import { MisregisterControls } from "./misregister-controls";
 import { PaletteImport } from "./palette-import";
 import { SliderField } from "./slider-field";
@@ -41,6 +42,7 @@ const MODES = [
   { value: "mono", label: "1-bit" },
   { value: "palette", label: "Palette" },
   { value: "cmyk", label: "CMYK" },
+  { value: "rgb", label: "RGB" },
 ] as const;
 
 const MATCHES = [
@@ -72,8 +74,8 @@ const PALETTE_OPTIONS = PALETTE_GROUPS.map((group) => ({
 
 /**
  * The Color section: monochrome (1-bit + tone mapping), dither to a palette,
- * or CMYK process inks; with more than one ink, how far off register they
- * print.
+ * CMYK process inks or RGB lights; with more than one ink, how far off
+ * register they print; and a color to leave out of the print.
  */
 export function ColorControls() {
   const { status, settings } = useEditorState();
@@ -96,10 +98,13 @@ export function ColorControls() {
         <ToneControls />
       ) : settings.color.mode === "cmyk" ? (
         <CmykControls />
+      ) : settings.color.mode === "rgb" ? (
+        <RgbControls />
       ) : (
         <PaletteControls disabled={disabled} setColor={setColor} />
       )}
       <MisregisterControls />
+      <KnockoutControls />
     </div>
   );
 }

@@ -22,7 +22,31 @@ export const INKS = [
   { id: "black", name: "Black", color: "#231f20", offset: 0 },
 ] as const;
 
-/** Screen angle (0–180°) of an ink, given the screen angle set for black. */
+/**
+ * The three lights of a screen, for the RGB mode: each one dithered on its
+ * own, then added to the others on black. `offset` is each screen's angle
+ * from the green one (the light the eye takes most of the picture from,
+ * as it does from black ink): 30° apart, like the process inks, so the
+ * three form rosettes too.
+ */
+export const LIGHTS = [
+  { id: "red", name: "Red", color: "#ff0000", offset: -30 },
+  { id: "green", name: "Green", color: "#00ff00", offset: 0 },
+  { id: "blue", name: "Blue", color: "#0000ff", offset: 30 },
+] as const;
+
+/**
+ * The inks of the modes that dither each one on its own (CMYK's process
+ * inks, RGB's lights), or null: the other modes dither the image once.
+ */
+export function processInks(mode: EditorSettings["color"]["mode"]) {
+  return mode === "cmyk" ? INKS : mode === "rgb" ? LIGHTS : null;
+}
+
+/**
+ * Screen angle (0–180°) of an ink, given the screen angle set (for black
+ * ink, or the green light).
+ */
 export function inkAngle(screenAngle: number, offset: number) {
   return (((screenAngle + offset) % 180) + 180) % 180;
 }
@@ -78,11 +102,13 @@ export function inkList(
   paperless = false,
 ): InkList {
   const { mode } = settings.color;
-  if (mode === "cmyk") {
+  const process = processInks(mode);
+  if (process) {
+    // Inks darken white paper; lights add up on black.
     return {
-      paper: "#ffffff",
-      blend: "multiply",
-      inks: INKS.map(({ id, name, color }) => ({ id, name, color })),
+      paper: mode === "rgb" ? "#000000" : "#ffffff",
+      blend: mode === "rgb" ? "add" : "multiply",
+      inks: process.map(({ id, name, color }) => ({ id, name, color })),
     };
   }
   if (mode === "palette") {

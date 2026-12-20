@@ -383,6 +383,7 @@ describe("filters on a tile", () => {
     ["a light blur", { blur: 1 }],
     ["a heavy blur", { blur: 5 }],
     ["sharpen", { sharpen: 2 }],
+    ["edges", { edges: 1 }],
   ])("%s goes around the edges", (_, patch) => {
     // Hard edges right at the borders, so a filter that stopped there shows.
     const source = paint(24, 18, (x, y) =>
@@ -590,6 +591,11 @@ describe("a tile's seams", () => {
       "CMYK on screens",
       { algorithm: "halftone", color: color({ mode: "cmyk" }) },
     ],
+    ["RGB, diffused", { color: color({ mode: "rgb" }) }],
+    [
+      "RGB on screens",
+      { algorithm: "halftone", color: color({ mode: "rgb" }) },
+    ],
     [
       "a line screen, bent and waved",
       {
@@ -605,6 +611,19 @@ describe("a tile's seams", () => {
     [
       "blurred and sharpened first",
       { filters: { ...DEFAULT_FILTERS, blur: 3, sharpen: 1 } },
+    ],
+    ["with its edges drawn", { filters: { ...DEFAULT_FILTERS, edges: 1 } }],
+    [
+      "a color knocked out",
+      {
+        color: color({ mode: "palette", palette: "pico8" }),
+        knockout: {
+          enabled: true,
+          color: "#404040",
+          tolerance: 10,
+          feather: 30,
+        },
+      },
     ],
     ["mirrored", { tile: "mirror" }],
   ];

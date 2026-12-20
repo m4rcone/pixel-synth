@@ -290,11 +290,13 @@ export function lookLabel(settings: EditorSettings): string {
       ? "1-bit"
       : mode === "cmyk"
         ? "CMYK"
-        : palette === "custom"
-          ? "Custom palette"
-          : palette === "extracted"
-            ? "Colors from the image"
-            : (getPalettePreset(palette)?.name ?? palette);
+        : mode === "rgb"
+          ? "RGB"
+          : palette === "custom"
+            ? "Custom palette"
+            : palette === "extracted"
+              ? "Colors from the image"
+              : (getPalettePreset(palette)?.name ?? palette);
   return `${algorithm} · ${colors}`;
 }
 

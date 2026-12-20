@@ -1163,6 +1163,7 @@ test("every filter changes the image, and its reset restores it exactly", async 
     ["Sharpen", "PageUp", 3],
     ["Noise", "PageUp", 1],
     ["Blur", "PageUp", 5],
+    ["Edges", "PageUp", 5],
   ];
   for (const [label, key, times] of moves) {
     await page.getByRole("slider", { name: label }).focus();
@@ -1178,6 +1179,107 @@ test("every filter changes the image, and its reset restores it exactly", async 
       .poll(() => canvasPrint(page), { message: `${label} reset restores it` })
       .toBe(original);
   }
+});
+
+/** Share of the canvas that is lit, of what the image covers. */
+function litShare(page: Page) {
+  return page
+    .getByRole("application")
+    .locator("canvas")
+    .evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas
+        .getContext("2d")!
+        .getImageData(0, 0, canvas.width, canvas.height);
+      let lit = 0;
+      let covered = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] === 0) continue;
+        covered++;
+        lit += +(data[i] > 127);
+      }
+      return lit / covered;
+    });
+}
+
+test("Invert gives the negative, and Reset takes it back", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/editor?sample=1");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  // A sunset at night: few dots are lit.
+  const lit = await litShare(page);
+  expect(lit).toBeLessThan(0.45);
+  const original = await canvasPrint(page);
+
+  const invert = page.getByRole("checkbox", { name: "Invert" });
+  await expect(invert).not.toBeChecked();
+  await invert.click();
+  await expect(invert).toBeChecked();
+  // The dots that were dark are the lit ones now.
+  await expect
+    .poll(async () => Math.abs((await litShare(page)) - (1 - lit)), {
+      message: "the negative",
+    })
+    .toBeLessThan(0.03);
+
+  // The link carries it.
+  await page.getByRole("button", { name: "Share settings" }).click();
+  const link = await page.getByLabel("Settings link").inputValue();
+  const code = new URL(link).searchParams.get("s")!;
+  expect(JSON.parse(Buffer.from(code, "base64url").toString())).toEqual({
+    v: 1,
+    invert: true,
+  });
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(invert).not.toBeChecked();
+  await expect.poll(() => canvasPrint(page)).toBe(original);
+});
+
+test("a settings link opens the negative, the edges, RGB and the knockout", async ({
+  page,
+}) => {
+  const code = Buffer.from(
+    JSON.stringify({
+      v: 1,
+      invert: true,
+      filters: { edges: 0.6 },
+      color: { mode: "rgb" },
+      knockout: { enabled: true, color: "#102030", tolerance: 22, feather: 35 },
+    }),
+  ).toString("base64url");
+  await page.goto(`/editor?sample=1&s=${code}`);
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  await expect(page.getByRole("checkbox", { name: "Invert" })).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "RGB", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("checkbox", { name: "Knock out a color" }),
+  ).toBeChecked();
+  await expect(page.getByLabel("Color to knock out")).toHaveValue("#102030");
+  await expect(page.getByRole("slider", { name: "Tolerance" })).toHaveAttribute(
+    "aria-valuetext",
+    "22%",
+  );
+  await expect(page.getByRole("slider", { name: "Feather" })).toHaveAttribute(
+    "aria-valuetext",
+    "35%",
+  );
+  // A changed filter behind the fold says so.
+  await expect(
+    page.locator("summary", { hasText: "More filters" }),
+  ).toContainText("1 changed");
+  await page.getByText("More filters").click();
+  await expect(page.getByRole("slider", { name: "Edges" })).toHaveAttribute(
+    "aria-valuetext",
+    "0.60",
+  );
+  await expect(page.getByText("Floyd–Steinberg · RGB")).toBeVisible();
 });
 
 test("every dot color control changes the image, and bands can't cross", async ({

@@ -3,8 +3,8 @@ import { cellGray, cellsText, grayCells } from "./ascii";
 import { inkMasks, overprint } from "./cmyk";
 import { linearLuminance } from "./color";
 import { blueNoiseMatrix, diffusesError, dither, getMethod } from "./dither";
-import { applyFilters } from "./filters";
-import { inkList, INKS } from "./inks";
+import { applyFilters, invertPixels, knockOut } from "./filters";
+import { inkList, processInks } from "./inks";
 import { inkOffsets, printShifted, shiftMasks } from "./misregister";
 import { ditherToPalette, extractPalette } from "./palette-dither";
 import {
@@ -113,10 +113,10 @@ export function createStageCache(budget: number): StageCache {
 /**
  * The full image pipeline, as a pure function:
  *
- *   source → (downscale, tile) → filters → dither (mono + tone map |
- *   palette | CMYK) → (misregistration)
+ *   source → (downscale, tile) → filters → (negative, knockout) → dither
+ *   (mono + tone map | palette | CMYK | RGB) → (misregistration)
  *
- * Without `dither`, only the filters are applied.
+ * Without `dither`, it stops before the dither, at the image's own size.
  */
 export function renderPixels(
   source: Pixels,
@@ -133,10 +133,11 @@ export function renderPixels(
   const { width, height } = pixels;
   const wrap = settings.tile !== "off";
 
-  if (settings.color.mode === "cmyk") {
-    let masks = cmykDither(pixels, settings);
+  const process = processInks(settings.color.mode);
+  if (process) {
+    let masks = inkDither(pixels, settings);
     const offsets = inkOffsets(
-      INKS.length,
+      process.length,
       settings.misregister,
       settings.seed,
     );
@@ -146,7 +147,10 @@ export function renderPixels(
       if (cutout) masks = masks.map((mask, p) => (cutout[p] ? 0 : mask));
       masks = shiftMasks(masks, width, height, offsets, wrap);
     }
-    return { pixels: overprint(masks, pixels), palette: null };
+    return {
+      pixels: overprint(masks, pixels, settings.color.mode === "rgb"),
+      palette: null,
+    };
   }
 
   if (settings.color.mode === "palette") {
@@ -227,10 +231,10 @@ const tileMargin = (settings: EditorSettings) =>
     : 0;
 
 /**
- * The inks of an image the pipeline prepared, in CMYK: a bit mask per pixel
- * (see `inkMasks`).
+ * The inks of an image the pipeline prepared, in CMYK, or its lights in
+ * RGB: a bit mask per pixel (see `inkMasks`).
  */
-export function cmykDither(pixels: Pixels, settings: EditorSettings) {
+export function inkDither(pixels: Pixels, settings: EditorSettings) {
   const margin = tileMargin(settings);
   if (!margin) return inkMasks(pixels, settings);
   return stitchTile(
@@ -313,8 +317,8 @@ export function monoDither(pixels: Pixels, settings: EditorSettings) {
  * The characters of an ASCII render as text, a line per row: each cell's
  * character by its brightness, heavier for light where the render draws
  * light characters (1-bit with dots lighter than the background, a palette
- * unless `ascii.dark`) and for dark elsewhere. In 1-bit, the very characters
- * of the image.
+ * unless `ascii.dark`, RGB's lights) and for dark elsewhere. In 1-bit, the
+ * very characters of the image.
  */
 export function renderText(
   source: Pixels,
@@ -335,7 +339,7 @@ export function renderText(
         light:
           mode === "mono"
             ? !dotsAreInk(settings)
-            : mode === "palette" && !settings.ascii.dark,
+            : mode === "rgb" || (mode === "palette" && !settings.ascii.dark),
         bias: mode === "palette" ? 0 : settings.threshold - 128,
         wrap: settings.tile !== "off",
       },
@@ -345,11 +349,12 @@ export function renderText(
 }
 
 /**
- * Downscale, filters and (when dithering) binary alpha: what the dither step
- * sees. A repeating tile comes at the size its pattern fits (`renderSize`),
- * mirrored into four copies if asked, and its filters go around its edges.
- * With `stages`, each stage is cached and the result may be shared: never
- * write into it.
+ * Downscale, filters, the negative, the knockout and (when dithering) binary
+ * alpha: what the dither step sees. A repeating tile comes at the size its
+ * pattern fits (`renderSize`), mirrored into four copies if asked, and its
+ * filters go around its edges. The knockout comes last, over the image as
+ * adjusted: what would print in its color is what it cuts. With `stages`,
+ * each stage is cached and the result may be shared: never write into it.
  */
 export function prepare(
   source: Pixels,
@@ -370,6 +375,7 @@ export function prepare(
       size.width !== source.width ||
       size.height !== source.height);
   const filters = hasActiveFilters(settings.filters) ? settings.filters : null;
+  const knockout = settings.knockout.enabled ? settings.knockout : null;
   // The seed only shows through the noise filter, whose grain before seeds
   // could be rerolled (seed 1) stays the default's.
   const seed =
@@ -408,6 +414,9 @@ export function prepare(
     // someone else may share.
     const pixels = base === source || stages ? clonePixels(base) : base;
     if (filters) applyFilters(pixels, filters, seed, tile !== "off");
+    if (settings.invert) invertPixels(pixels);
+    // The soft edge of the cut becomes dots with the rest of the alpha.
+    if (knockout) knockOut(pixels, knockout);
     if (alpha !== "keep") {
       binaryAlpha(pixels, alpha === "cut" ? null : blueNoiseMatrix);
     }
@@ -421,6 +430,8 @@ export function prepare(
     filters,
     seed,
     tile,
+    settings.invert,
+    knockout,
   ]);
   return stages.get(source, `${key} ${alpha}`, compute);
 }

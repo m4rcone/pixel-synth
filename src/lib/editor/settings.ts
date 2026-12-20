@@ -22,6 +22,12 @@ export type Filters = {
   /** Unsharp mask amount; 0 = off. */
   sharpen: number;
   noise: number;
+  /**
+   * How readily the image's contours are drawn over it in black (0–1; 0 =
+   * off): the higher, the smaller the step between two areas that still
+   * draws a line.
+   */
+  edges: number;
 };
 
 export type ToneSlot = "highlights" | "midtones" | "shadows";
@@ -348,12 +354,15 @@ export const MAX_SEED = 999_999;
 /** Range of the 1-bit threshold, shared by the slider and shared links. */
 export const THRESHOLD_LIMITS = { min: 1, max: 255 } as const;
 
-export const COLOR_MODES = ["mono", "palette", "cmyk"] as const;
+/** New ones go last: shared links and saved looks name them. */
+export const COLOR_MODES = ["mono", "palette", "cmyk", "rgb"] as const;
 
 export type ColorSettings = {
   /**
    * "mono": 1-bit dither + tone mapping. "palette": dither to a palette.
    * "cmyk": each process ink dithered on its own, overprinted on paper.
+   * "rgb": red, green and blue dithered each on its own, added up on black
+   * as a screen's lights are.
    */
   mode: (typeof COLOR_MODES)[number];
   palette: PaletteId;
@@ -368,6 +377,33 @@ export type ColorSettings = {
    */
   black: number;
 };
+
+/**
+ * A color cut out of the image before the dither: what would print in it is
+ * left transparent, for a print on something of that color (a garment, for
+ * DTF film).
+ */
+export type Knockout = {
+  enabled: boolean;
+  /** The color that goes (#rrggbb). */
+  color: string;
+  /**
+   * How far from it a color still goes altogether, as a share (0–100) of the
+   * distance from black to white.
+   */
+  tolerance: number;
+  /**
+   * How much further the cut fades out (0–100, as `tolerance`): pixels there
+   * thin out into dots, the closer to the color the fewer.
+   */
+  feather: number;
+};
+
+/** Range of the knockout, shared by the sliders and shared links. */
+export const KNOCKOUT_LIMITS = {
+  tolerance: { min: 0, max: 100 },
+  feather: { min: 0, max: 100 },
+} as const;
 
 export type EditorSettings = {
   algorithm: DitherChoice;
@@ -401,6 +437,11 @@ export type EditorSettings = {
   screen: ScreenSettings;
   ascii: AsciiSettings;
   filters: Filters;
+  /**
+   * The negative of the image, taken after the filters: what the dither
+   * sees has its lights and darks, and its hues, swapped.
+   */
+  invert: boolean;
   colorCount: 1 | 2 | 3;
   /**
    * Color of the "off" pixels in 1-bit mode, or null to leave them
@@ -413,10 +454,11 @@ export type EditorSettings = {
    * How far each ink sits from its place, in processed pixels, as plates
    * slip on a press (riso, screen print); 0 is in register. Each ink goes
    * its own way, drawn from the seed. For looks of two inks or more: CMYK,
-   * a palette, 1-bit with more than one dot color.
+   * RGB's lights, a palette, 1-bit with more than one dot color.
    */
   misregister: number;
   tile: TileMode;
+  knockout: Knockout;
 };
 
 /** Range of each filter, shared by the sliders and shared-link validation. */
@@ -433,6 +475,7 @@ export const FILTER_LIMITS: Record<
   blur: { min: 0, max: 5 },
   sharpen: { min: 0, max: 3 },
   noise: { min: 0, max: 1 },
+  edges: { min: 0, max: 1 },
 };
 
 export const DEFAULT_FILTERS: Filters = {
@@ -445,6 +488,7 @@ export const DEFAULT_FILTERS: Filters = {
   blur: 0,
   sharpen: 0,
   noise: 0,
+  edges: 0,
 };
 
 export const DEFAULT_SETTINGS: EditorSettings = {
@@ -472,6 +516,7 @@ export const DEFAULT_SETTINGS: EditorSettings = {
     dark: false,
   },
   filters: DEFAULT_FILTERS,
+  invert: false,
   colorCount: 1,
   background: "#000000",
   tones: {
@@ -489,6 +534,7 @@ export const DEFAULT_SETTINGS: EditorSettings = {
   },
   misregister: 0,
   tile: "off",
+  knockout: { enabled: false, color: "#000000", tolerance: 10, feather: 10 },
 };
 
 /**
@@ -544,6 +590,7 @@ export function hasActiveFilters(filters: Filters) {
     filters.brightness !== DEFAULT_FILTERS.brightness ||
     filters.saturation !== DEFAULT_FILTERS.saturation ||
     filters.noise > DEFAULT_FILTERS.noise ||
-    filters.blur > DEFAULT_FILTERS.blur
+    filters.blur > DEFAULT_FILTERS.blur ||
+    filters.edges > DEFAULT_FILTERS.edges
   );
 }

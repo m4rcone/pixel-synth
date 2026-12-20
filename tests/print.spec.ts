@@ -491,3 +491,117 @@ test("a seamless tile comes to whole patterns and repeats across the canvas", as
   await expect(canvas).toHaveAccessibleName("Processed image canvas");
   await expect.poll(() => cornerAlpha(page)).toBe(0);
 });
+
+test("RGB dithers three lights, and saves one plate and one SVG layer each", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openSample(page, "&algorithm=halftone");
+  const mono = await canvasPrint(page);
+  await page.getByRole("button", { name: "RGB", exact: true }).click();
+  // Green takes the screen's angle, red and blue 30° to either side.
+  await expect(
+    page.getByRole("list", { name: "Lights" }).getByRole("listitem"),
+  ).toHaveText(["Redscreen at 15°", "Greenscreen at 45°", "Bluescreen at 75°"]);
+  await expect
+    .poll(() => canvasPrint(page), { message: "RGB renders" })
+    .not.toBe(mono);
+  await expect(page.getByText("Halftone · RGB")).toBeVisible();
+  // Several lights can be out of register, like inks.
+  await expect(
+    page.getByRole("slider", { name: "Misregistration" }),
+  ).toHaveAttribute("aria-valuetext", "0 px");
+  await expectNoAccessibilityViolations(page);
+
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await dialog.getByRole("button", { name: "Plates", exact: true }).click();
+  await expect(
+    dialog.getByRole("list", { name: "Plates" }).getByRole("listitem"),
+  ).toHaveText(["Red", "Green", "Blue"]);
+  await expect(dialog).toContainText("per light");
+  await dialog.getByRole("button", { name: /^1x,/ }).click();
+  const zip = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save plates" }).click();
+  const plates = await zip;
+  expect(plates.suggestedFilename()).toBe(
+    "synthwave-sunset-halftone-rgb-plates.zip",
+  );
+  expect(zipNames(readFileSync(await plates.path()))).toEqual([
+    "synthwave-sunset-halftone-rgb-composite.png",
+    "synthwave-sunset-halftone-rgb-1-red-ff0000.png",
+    "synthwave-sunset-halftone-rgb-2-green-00ff00.png",
+    "synthwave-sunset-halftone-rgb-3-blue-0000ff.png",
+  ]);
+
+  // As vectors: a layer per light, added up on black as a screen does.
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "SVG", exact: true }).click();
+  await expect(dialog).toContainText("per light");
+  const saved = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save SVG" }).click();
+  const file = await saved;
+  expect(file.suggestedFilename()).toBe("synthwave-sunset-halftone-rgb.svg");
+  const svg = await readSvg(page, readFileSync(await file.path(), "utf8"));
+  expect(svg.error).toBeNull();
+  expect(svg.layers).toEqual([
+    { id: "paper-000000", fill: "#000000", blend: "", shapes: 1 },
+    { id: "ink-1-red-ff0000", fill: "#ff0000", blend: "screen", shapes: 1 },
+    { id: "ink-2-green-00ff00", fill: "#00ff00", blend: "screen", shapes: 1 },
+    { id: "ink-3-blue-0000ff", fill: "#0000ff", blend: "screen", shapes: 1 },
+  ]);
+});
+
+test("a knocked out color is left out of the image and of its PNG", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openSample(page, "&palette=pico8");
+  const whole = await canvasPrint(page);
+  const knockout = page.getByRole("checkbox", { name: "Knock out a color" });
+  const tolerance = page.getByRole("slider", { name: "Tolerance" });
+  const feather = page.getByRole("slider", { name: "Feather" });
+  // Nothing to set until it is on.
+  await expect(knockout).not.toBeChecked();
+  await expect(tolerance).toHaveCount(0);
+
+  await knockout.click();
+  await expect(page.getByLabel("Color to knock out")).toHaveValue("#000000");
+  await expect(tolerance).toHaveAttribute("aria-valuetext", "10%");
+  await expect(feather).toHaveAttribute("aria-valuetext", "10%");
+  await expect
+    .poll(() => canvasPrint(page), { message: "black is cut out" })
+    .not.toBe(whole);
+  await expectNoAccessibilityViolations(page);
+
+  // A wider tolerance takes more, a longer feather thins out more.
+  for (const slider of [tolerance, feather]) {
+    const before = await canvasPrint(page);
+    await slider.focus();
+    await page.keyboard.press("PageUp");
+    await expect(slider).toHaveAttribute("aria-valuetext", "20%");
+    await expect.poll(() => canvasPrint(page)).not.toBe(before);
+  }
+  // Another color, another cut.
+  const cut = await canvasPrint(page);
+  await page.getByLabel("Color to knock out").fill("#ffec27");
+  await expect.poll(() => canvasPrint(page)).not.toBe(cut);
+
+  // The PNG is transparent where the color was.
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await dialog.getByRole("button", { name: /^1x,/ }).click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save PNG" }).click();
+  const png = readFileSync(await (await download).path());
+  expect(pngChunks(png).has("tRNS")).toBe(true);
+  await page.keyboard.press("Escape");
+
+  // Off again, the image is whole, and what was set is kept for next time.
+  await knockout.click();
+  await expect(tolerance).toHaveCount(0);
+  await expect.poll(() => canvasPrint(page)).toBe(whole);
+  await knockout.click();
+  await expect(tolerance).toHaveAttribute("aria-valuetext", "20%");
+  await expect(page.getByLabel("Color to knock out")).toHaveValue("#ffec27");
+});

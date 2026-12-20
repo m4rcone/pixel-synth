@@ -72,7 +72,7 @@ export function defaultGifFactor(
 /**
  * Whether a vector export draws a look's dots as their own smooth outlines:
  * a halftone screen (`screen`: the algorithm is one) printing one ink at a
- * time, which is 1-bit with one dot color, or CMYK. Any other look is
+ * time, which is 1-bit with one dot color, CMYK or RGB. Any other look is
  * drawn as the outline of its pixels: an error diffusion has no shape but
  * its pixels, and dots that share several colors are split pixel by pixel.
  */
@@ -82,6 +82,8 @@ export function vectorDots(
 ) {
   return (
     screen &&
-    (color.mode === "cmyk" || (color.mode === "mono" && colorCount === 1))
+    (color.mode === "cmyk" ||
+      color.mode === "rgb" ||
+      (color.mode === "mono" && colorCount === 1))
   );
 }

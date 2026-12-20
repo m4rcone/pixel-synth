@@ -12,6 +12,7 @@ import {
   COLOR_MODES,
   DEFAULT_SETTINGS,
   FILTER_LIMITS,
+  KNOCKOUT_LIMITS,
   MAX_SEED,
   MIN_SCALE,
   MISREGISTER_LIMITS,
@@ -100,6 +101,7 @@ export function encodeSettings(settings: EditorSettings): string {
     ...(diffObject(settings.filters, base.filters)
       ? { filters: diffObject(settings.filters, base.filters) }
       : {}),
+    ...(settings.invert !== base.invert ? { invert: settings.invert } : {}),
     ...(settings.colorCount !== base.colorCount
       ? { colorCount: settings.colorCount }
       : {}),
@@ -120,6 +122,9 @@ export function encodeSettings(settings: EditorSettings): string {
       ? { misregister: settings.misregister }
       : {}),
     ...(settings.tile !== base.tile ? { tile: settings.tile } : {}),
+    ...(diffObject(settings.knockout, base.knockout)
+      ? { knockout: diffObject(settings.knockout, base.knockout) }
+      : {}),
   };
 
   return btoa(JSON.stringify(data))
@@ -230,6 +235,7 @@ export function decodeSettings(code: string): SharedSettings | null {
         number(data.filters[key], min, max) ?? base.filters[key];
     }
   }
+  if (typeof data.invert === "boolean") settings.invert = data.invert;
 
   const colorCount = data.colorCount;
   if (colorCount === 1 || colorCount === 2 || colorCount === 3) {
@@ -288,6 +294,21 @@ export function decodeSettings(code: string): SharedSettings | null {
   );
   if (misregister !== undefined) settings.misregister = Math.round(misregister);
   settings.tile = oneOf(data.tile, TILE_MODES) ?? base.tile;
+
+  if (isObject(data.knockout)) {
+    const { knockout } = data;
+    if (typeof knockout.enabled === "boolean") {
+      settings.knockout.enabled = knockout.enabled;
+    }
+    if (typeof knockout.color === "string" && HEX_COLOR.test(knockout.color)) {
+      settings.knockout.color = knockout.color;
+    }
+    for (const key of ["tolerance", "feather"] as const) {
+      const { min, max } = KNOCKOUT_LIMITS[key];
+      const value = number(knockout[key], min, max);
+      if (value !== undefined) settings.knockout[key] = Math.round(value);
+    }
+  }
 
   return { settings, custom };
 }

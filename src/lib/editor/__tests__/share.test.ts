@@ -56,7 +56,9 @@ const changed: EditorSettings = {
     blur: 1.5,
     sharpen: 0.8,
     noise: 0.1,
+    edges: 0.6,
   },
+  invert: true,
   colorCount: 3,
   background: "#f4efe6",
   tones: {
@@ -74,6 +76,7 @@ const changed: EditorSettings = {
   },
   misregister: 3,
   tile: "mirror",
+  knockout: { enabled: true, color: "#1a2b3c", tolerance: 22, feather: 35 },
 };
 
 describe("settings links", () => {
@@ -267,6 +270,55 @@ describe("settings links", () => {
     expect(read({})).toMatchObject({ misregister: 0, tile: "off" });
   });
 
+  it("reads the negative, the edges, RGB and the knockout, and checks them", () => {
+    const read = (data: object) =>
+      decodeSettings(encode({ v: 1, ...data }))!.settings;
+    expect(read({ invert: true }).invert).toBe(true);
+    expect(read({ invert: "yes" }).invert).toBe(false);
+    expect(read({ filters: { edges: 7 } }).filters.edges).toBe(1);
+    expect(read({ filters: { edges: -1 } }).filters.edges).toBe(0);
+    expect(read({ color: { mode: "rgb" } }).color.mode).toBe("rgb");
+    expect(
+      read({
+        knockout: {
+          enabled: true,
+          color: "#ABCDEF",
+          tolerance: 250,
+          feather: 12.6,
+        },
+      }).knockout,
+    ).toEqual({ enabled: true, color: "#ABCDEF", tolerance: 100, feather: 13 });
+    // What isn't a color, a number or a flag stays at its default.
+    expect(
+      read({
+        knockout: {
+          enabled: 1,
+          color: "red",
+          tolerance: "wide",
+          feather: -3,
+        },
+      }).knockout,
+    ).toEqual({ ...DEFAULT_SETTINGS.knockout, feather: 0 });
+    expect(read({ knockout: "black" }).knockout).toEqual(
+      DEFAULT_SETTINGS.knockout,
+    );
+    // Links from before any of them existed open as they did.
+    expect(read({})).toMatchObject({
+      invert: false,
+      knockout: DEFAULT_SETTINGS.knockout,
+    });
+    // Only what changed travels.
+    const data = JSON.parse(
+      atob(
+        encodeSettings({
+          ...DEFAULT_SETTINGS,
+          knockout: { ...DEFAULT_SETTINGS.knockout, enabled: true },
+        }),
+      ),
+    );
+    expect(data).toEqual({ v: 1, knockout: { enabled: true } });
+  });
+
   it("carries CMYK mode and clamps its black amount", () => {
     const cmyk = {
       ...DEFAULT_SETTINGS,
@@ -278,7 +330,7 @@ describe("settings links", () => {
     );
     expect(clamped?.settings.color).toMatchObject({ mode: "cmyk", black: 1 });
     expect(
-      decodeSettings(encode({ v: 1, color: { mode: "rgb" } }))?.settings.color
+      decodeSettings(encode({ v: 1, color: { mode: "hsl" } }))?.settings.color
         .mode,
     ).toBe("mono");
   });

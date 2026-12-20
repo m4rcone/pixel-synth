@@ -1424,6 +1424,26 @@ describe("stage cache", () => {
       color: { ...DEFAULT_SETTINGS.color, mode: "cmyk" },
     },
     { ...DEFAULT_SETTINGS, algorithm: "none" },
+    {
+      ...DEFAULT_SETTINGS,
+      scale: 0.5,
+      algorithm: "halftone",
+      color: { ...DEFAULT_SETTINGS.color, mode: "rgb" },
+      filters: { ...DEFAULT_FILTERS, edges: 0.8 },
+    },
+    {
+      ...DEFAULT_SETTINGS,
+      scale: 0.5,
+      invert: true,
+      filters: { ...DEFAULT_FILTERS, edges: 0.8 },
+    },
+    {
+      ...DEFAULT_SETTINGS,
+      scale: 0.5,
+      invert: true,
+      filters: { ...DEFAULT_FILTERS, edges: 0.8 },
+      knockout: { enabled: true, color: "#ffffff", tolerance: 20, feather: 20 },
+    },
     { ...DEFAULT_SETTINGS, scale: 0.5 },
   ];
 
