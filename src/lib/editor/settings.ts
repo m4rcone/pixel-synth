@@ -82,31 +82,6 @@ export function processedSize(
   };
 }
 
-/** Longest side of the quick preview drawn while a control is dragged. */
-export const PREVIEW_SIDE = 640;
-
-/**
- * Settings for the quick preview of `settings` on an image of `size`: the
- * same look, at most {@link PREVIEW_SIDE} pixels on its longest side, with
- * the sizes counted in pixels (halftone screen, blur) scaled to match. A
- * result that small already is renders as it is.
- */
-export function previewSettings(
-  settings: EditorSettings,
-  size: { width: number; height: number },
-): EditorSettings {
-  const processed = processedSize(size, settings.scale);
-  const side = Math.max(processed.width, processed.height);
-  if (side <= PREVIEW_SIDE) return settings;
-  const k = PREVIEW_SIDE / side;
-  return {
-    ...settings,
-    scale: Math.min(1, settings.scale) * k,
-    screen: { ...settings.screen, size: Math.max(2, settings.screen.size * k) },
-    filters: { ...settings.filters, blur: settings.filters.blur * k },
-  };
-}
-
 /** A catalog algorithm, or "none": plain nearest-color quantization. */
 export type DitherChoice = AlgorithmId | "none";
 

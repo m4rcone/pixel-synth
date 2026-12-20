@@ -35,9 +35,6 @@ import {
   DEFAULT_SETTINGS,
   dotsAreInk,
   orderedTones,
-  PREVIEW_SIDE,
-  previewSettings,
-  processedSize,
   SCREEN_SHAPES,
   type EditorSettings,
 } from "../settings";
@@ -1395,52 +1392,5 @@ describe("stage cache", () => {
     stages.clear();
     stages.get(a, "resize", image);
     expect(computed).toBe(7);
-  });
-});
-
-describe("preview settings", () => {
-  const size = { width: 2000, height: 1000 };
-
-  it("renders at most PREVIEW_SIDE on the longest side", () => {
-    for (const scale of [1, 0.6, 0.33]) {
-      const preview = previewSettings({ ...DEFAULT_SETTINGS, scale }, size);
-      const { width, height } = processedSize(size, preview.scale);
-      expect(Math.max(width, height)).toBeLessThanOrEqual(PREVIEW_SIDE);
-      expect(Math.max(width, height)).toBeGreaterThan(PREVIEW_SIDE - 2);
-    }
-  });
-
-  it("scales the sizes counted in pixels with it", () => {
-    const settings: EditorSettings = {
-      ...DEFAULT_SETTINGS,
-      screen: { ...DEFAULT_SETTINGS.screen, size: 12 },
-      filters: { ...DEFAULT_FILTERS, blur: 4 },
-    };
-    const preview = previewSettings(settings, size);
-    const k = PREVIEW_SIDE / 2000;
-    expect(preview.screen.size).toBeCloseTo(12 * k);
-    expect(preview.filters.blur).toBeCloseTo(4 * k);
-    // A screen never shrinks below 2 pixels.
-    expect(
-      previewSettings(
-        { ...settings, screen: { ...settings.screen, size: 3 } },
-        size,
-      ).screen.size,
-    ).toBe(2);
-    // Everything else is the same look.
-    expect({ ...preview, scale: 0, screen: 0, filters: 0 }).toEqual({
-      ...settings,
-      scale: 0,
-      screen: 0,
-      filters: 0,
-    });
-  });
-
-  it("leaves results that small already alone", () => {
-    const settings = { ...DEFAULT_SETTINGS, scale: 0.25 };
-    expect(previewSettings(settings, size)).toBe(settings);
-    expect(previewSettings(DEFAULT_SETTINGS, { width: 640, height: 480 })).toBe(
-      DEFAULT_SETTINGS,
-    );
   });
 });

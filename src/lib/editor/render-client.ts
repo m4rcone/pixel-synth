@@ -246,8 +246,9 @@ export class RenderClient {
   }
 
   /**
-   * A quick render of a still image, at most PREVIEW_SIDE pixels on its
-   * longest side, while a control is dragged. Rejects with
+   * A render of a still image while a control is dragged: the full-size
+   * pixels a render of `settings` gives, so the drag shows the result
+   * itself, not a smaller stand-in. Rejects with
    * {@link RenderCancelledError} when a newer preview replaced it.
    */
   async preview(settings: EditorSettings): Promise<RenderedFrame> {

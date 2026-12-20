@@ -13,11 +13,7 @@ import {
 } from "./pipeline";
 import { clonePixels, type Pixels } from "./pixels";
 import { encodePng } from "./png";
-import {
-  previewSettings,
-  processedSize,
-  type EditorSettings,
-} from "./settings";
+import { processedSize, type EditorSettings } from "./settings";
 
 /**
  * A rendered frame on its way to the page: a bitmap made here when the
@@ -249,10 +245,9 @@ export function createRenderCore(
     await tick();
     if (latestPreview !== id) return post({ type: "cancelled", id });
     if (!frames.length) throw new Error("No source image");
-    const proxy = previewSettings(settings, frames[0]);
-    const result = renderPixels(frames[0], proxy, {
+    const result = renderPixels(frames[0], settings, {
       dither: true,
-      stages: stagesFor(proxy, 1),
+      stages: stagesFor(settings, 1),
     });
     const { image, transfer } = await toImage(result.pixels, false);
     post(

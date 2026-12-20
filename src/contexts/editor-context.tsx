@@ -358,9 +358,10 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     liveBitmaps.current = live;
   }, [result, resultFrames, preview]);
 
-  // While a control is dragged over a still image, quick previews of the
-  // settings (at most PREVIEW_SIDE pixels, enlarged on screen): one at a
-  // time, at most one per animation frame, always of the latest settings.
+  // While a control is dragged over a still image, previews of the settings
+  // at full size, the very pixels a render gives (a smaller stand-in,
+  // enlarged, looked like another effect): one at a time, at most one per
+  // animation frame, always of the latest settings.
   const previewing = useRef(false);
   const previewAgain = useRef(false);
   const requestPreview = useCallback(() => {

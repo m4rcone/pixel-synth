@@ -8,11 +8,7 @@ import {
   type WorkerRequest,
   type WorkerResponse,
 } from "../render-core";
-import {
-  DEFAULT_SETTINGS,
-  PREVIEW_SIDE,
-  type EditorSettings,
-} from "../settings";
+import { DEFAULT_SETTINGS, type EditorSettings } from "../settings";
 
 function gradient(width: number, height: number, shift = 0): Pixels {
   const pixels = createPixels(width, height);
@@ -105,7 +101,7 @@ describe("render engine", () => {
     expect(e.frames(2).map((f) => f.index)).toEqual([2, 0, 1]);
   });
 
-  it("previews at most PREVIEW_SIDE pixels, the latest preview only", async () => {
+  it("previews at full size, the latest preview only", async () => {
     const e = engine();
     await e.send({ type: "source", source: 1, frames: [gradient(1600, 400)] });
     const older = e.send({ type: "preview", id: 1, settings: PALETTE });
@@ -113,8 +109,12 @@ describe("render engine", () => {
     await Promise.all([older, newer]);
     expect(e.settled(1)?.type).toBe("cancelled");
     const [{ pixels }] = e.frames(2);
-    expect(pixels.width).toBe(PREVIEW_SIDE);
-    expect(pixels.height).toBe(PREVIEW_SIDE / 4);
+    // The result itself: a smaller stand-in looked like another effect.
+    expect(pixels.width).toBe(1600);
+    expect(pixels.height).toBe(400);
+    expect(pixels.data).toEqual(
+      renderPixels(gradient(1600, 400), PALETTE, { dither: true }).pixels.data,
+    );
   });
 
   it("doesn't let a preview stop a render, or the other way around", async () => {
@@ -126,7 +126,7 @@ describe("render engine", () => {
     ]);
     expect(e.settled(1)?.type).toBe("done");
     expect(e.settled(2)?.type).toBe("done");
-    // A small image previews at full size: exactly the render.
+    // A preview is exactly the render.
     expect(e.frames(2)[0].pixels.data).toEqual(
       renderPixels(gradient(64, 64), DEFAULT_SETTINGS, { dither: true }).pixels
         .data,

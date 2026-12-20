@@ -460,7 +460,7 @@ export function currentFrames({
 
 /**
  * What the canvas shows for a frame: the processed image, or while a
- * control is dragged on a still image, the quick preview of the settings
+ * control is dragged on a still image, the preview of the settings
  * being dragged, until a render of the current settings arrives. Never a
  * preview of what the processed image shows already, at full size.
  */
