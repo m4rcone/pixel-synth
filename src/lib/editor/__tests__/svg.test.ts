@@ -339,6 +339,21 @@ describe("a look as vectors", () => {
         linear: true,
       }),
       settings({ algorithm: "halftone", color: cmyk }),
+      settings({
+        algorithm: "halftone",
+        screen: screen({ size: 14, angle: 30, shape: "ellipse" }),
+      }),
+      settings({
+        algorithm: "halftone",
+        screen: screen({ size: 14, angle: 0, shape: "cross" }),
+        ...inkOnPaper,
+      }),
+      settings({
+        algorithm: "cross-hatch",
+        screen: screen({ size: 12, angle: 20 }),
+        ...inkOnPaper,
+      }),
+      settings({ algorithm: "cross-hatch", color: cmyk }),
     ]) {
       const { separation, shapes } = vectors(source, look);
       expect(shapes.smooth).toBe(true);

@@ -671,12 +671,16 @@ test("halftone screens show their size, angle and shape", async ({ page }) => {
     .poll(() => canvasPrint(page), { message: "angle changes the image" })
     .not.toBe(before);
 
-  const shape = page.getByRole("group", { name: "Dot shape" });
-  await shape.getByRole("button", { name: "Diamond" }).click();
-  await expect(shape.getByRole("button", { name: "Diamond" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  const shape = page.getByRole("combobox", { name: "Dot shape" });
+  const round = await canvasPrint(page);
+  for (const name of ["Ellipse", "Square", "Diamond", "Cross"]) {
+    await shape.click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await expect(shape).toHaveText(name);
+  }
+  await expect
+    .poll(() => canvasPrint(page), { message: "the shape changes the image" })
+    .not.toBe(round);
 
   // Line Screen shares size and angle, but has no dot shape.
   await page.getByRole("combobox", { name: "Algorithm" }).click();
@@ -698,6 +702,17 @@ test("halftone screens show their size, angle and shape", async ({ page }) => {
   await page.getByRole("slider", { name: "Wave", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(wavelength).toHaveAttribute("aria-valuetext", "12 lines");
+
+  // Cross-Hatch keeps its lines straight: size and angle only.
+  const bent = await canvasPrint(page);
+  await page.getByRole("combobox", { name: "Algorithm" }).click();
+  await page.getByRole("option", { name: "Cross-Hatch" }).click();
+  await expect(angle).toHaveAttribute("aria-valuetext", "52.5°");
+  await expect(displace).toHaveCount(0);
+  await expect(shape).toHaveCount(0);
+  await expect
+    .poll(() => canvasPrint(page), { message: "the hatch changes the image" })
+    .not.toBe(bent);
 
   await page.getByRole("combobox", { name: "Algorithm" }).click();
   await page.getByRole("option", { name: "Bayer 4×4" }).click();

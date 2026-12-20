@@ -1,6 +1,6 @@
 import { INKS, inkAngle, separate } from "./cmyk";
 import { linearLuminance } from "./color";
-import { getMethod } from "./dither";
+import { getMethod, screenSpot } from "./dither";
 import { vectorDots } from "./export";
 import { fieldOutline, pixelOutline, type InkField } from "./outline";
 import { luminance, type Pixels } from "./pixels";
@@ -84,7 +84,7 @@ function inkFields(
   const { width, height } = pixels;
   const method = getMethod(settings.algorithm);
   if (method.kind !== "screen") throw new Error("Not a screen");
-  const spot = method.lines ? "line" : settings.screen.shape;
+  const spot = screenSpot(method, settings.screen.shape);
   const bias = settings.threshold - 128;
   const dots = (
     plane: Float32Array,

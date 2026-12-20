@@ -7,13 +7,14 @@ import {
   type Quantizer,
 } from "./diffuse";
 import { createRandom } from "./pixels";
-import { warpedScreenThreshold } from "./screen";
+import { warpedScreenThreshold, type ScreenSpot } from "./screen";
 import {
   DEFAULT_SEED,
   DEFAULT_SETTINGS,
   type DitherChoice,
   type ScanOrder,
   type ScreenSettings,
+  type ScreenShape,
 } from "./settings";
 import {
   bayerMatrix,
@@ -51,8 +52,11 @@ type Method =
       mix?: "knoll" | "yliluoma";
     }
   | { kind: "random" }
-  /** Halftone screen: dots (of the chosen shape) or lines. */
-  | { kind: "screen"; lines: boolean }
+  /**
+   * Halftone screen: dots (of the chosen shape), lines, or a cross-hatch
+   * (lines, with a second set across them in the shadows).
+   */
+  | { kind: "screen"; draws: "dots" | "lines" | "hatch" }
   | { kind: "none" };
 
 const lazy = <T>(make: () => T) => {
@@ -126,11 +130,24 @@ const METHODS: Record<AlgorithmId, Method> = {
     kind: "ordered",
     matrix: lazy(() => voidAndCluster(16, 1.5, 7)),
   },
-  halftone: { kind: "screen", lines: false },
-  "line-screen": { kind: "screen", lines: true },
+  halftone: { kind: "screen", draws: "dots" },
+  "line-screen": { kind: "screen", draws: "lines" },
+  "cross-hatch": { kind: "screen", draws: "hatch" },
 };
 
 export type AlgorithmMethod = Method;
+
+/** The spot a screen method draws, with the dot shape the settings choose. */
+export function screenSpot(
+  method: Extract<Method, { kind: "screen" }>,
+  shape: ScreenShape,
+): ScreenSpot {
+  return method.draws === "dots"
+    ? shape
+    : method.draws === "lines"
+      ? "line"
+      : "hatch";
+}
 
 /** How an algorithm works: for the engine and for documentation pages. */
 export function getMethod(algorithm: DitherChoice): Method {
@@ -266,7 +283,7 @@ export function dither(
   if (method.kind === "screen") {
     const level = warpedScreenThreshold(
       screen,
-      method.lines ? "line" : screen.shape,
+      screenSpot(method, screen.shape),
       screen.light,
       { gray, width, height },
     );

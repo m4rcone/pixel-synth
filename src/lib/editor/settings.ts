@@ -42,7 +42,17 @@ export type Tone = {
   range: number;
 };
 
-export const SCREEN_SHAPES = ["round", "square", "diamond"] as const;
+/**
+ * The shapes a halftone dot takes. New ones go last: shared links and saved
+ * looks name them.
+ */
+export const SCREEN_SHAPES = [
+  "round",
+  "square",
+  "diamond",
+  "ellipse",
+  "cross",
+] as const;
 
 export type ScreenShape = (typeof SCREEN_SHAPES)[number];
 
@@ -52,7 +62,7 @@ export type ScreenSettings = {
   size: number;
   /** Screen angle in degrees, counterclockwise from horizontal (0–180). */
   angle: number;
-  /** Dot shape (Halftone); Line Screen always draws lines. */
+  /** Dot shape (Halftone); Line Screen and Cross-Hatch always draw lines. */
   shape: ScreenShape;
   /**
    * Line Screen: how far the brightest areas push the lines across their

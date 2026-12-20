@@ -1071,12 +1071,13 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
 
   halftone: {
     description:
-      "Halftone dithering: round, square or diamond dots on an angled screen, like newsprint and comics. Set the screen size and angle and try it free in your browser.",
+      "Halftone dithering: round, elliptical, square, diamond or cross dots on an angled screen, like newsprint and comics. Set size and angle, free in your browser.",
     intro:
-      "Halftone turns an image into a grid of dots that grow in the shadows and shrink in the highlights, the way newspapers, magazines and comics have printed photographs since the late 19th century; Frederic Ives patented an early halftone process in the 1880s. In PixelSynth you choose the screen size, the angle and the dot shape: round, square or diamond.",
+      "Halftone turns an image into a grid of dots that grow in the shadows and shrink in the highlights, the way newspapers, magazines and comics have printed photographs since the late 19th century; Frederic Ives patented an early halftone process in the 1880s. In PixelSynth you choose the screen size, the angle and the dot shape: round, elliptical, square, diamond or cross.",
     method: [
       "The image is covered by a grid of cells, turned to the screen angle (45° by default, the classic angle for black ink, where rows of dots are least noticeable). Each cell holds one dot. Every pixel is ranked by how close it is to its cell’s center (measured to suit the dot shape), and it is inked when the image there is darker than its threshold, so the dot grows from the center as the tone darkens.",
       "Ranking pixels as they actually fall on the rotated grid keeps every gray level exact. In CMYK mode each ink gets its own screen at the classic angles, cyan 15°, magenta 75°, yellow 0° and black 45°, which overprint into small rosettes instead of moiré.",
+      "The shape decides how the dots meet. Round dots all touch their four neighbors at once, at half tone, which can show as a jump in a smooth gradient. The elliptical dot of print shops, the chain dot, touches along the screen first and across it later, so the midtones stay even. Square and diamond dots tile like a checkerboard at half tone, and the cross is a plus sign whose arms reach the neighbors’ past it, leaving squares of paper that close in.",
     ],
     use: {
       bestFor: [
@@ -1115,6 +1116,12 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         question: "What screen angle should I use?",
         answer: [
           "45° is the classic choice: the eye is least sensitive to diagonal rows, so the screen recedes. 0° or 90° makes the grid a deliberate part of the look.",
+        ],
+      },
+      {
+        question: "Which dot shape should I use?",
+        answer: [
+          "Round is the classic newsprint dot. Ellipse is the one print shops use for portraits and smooth gradients: its dots join in two steps, so the midtones don’t jump. Square and diamond give a harder, more graphic texture, and Cross turns the screen into a pattern of plus signs.",
         ],
       },
       {
@@ -1162,11 +1169,8 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
     },
     compare: [
       { slug: "line-screen", look: "Engraved lines, adjustable" },
+      { slug: "cross-hatch", look: "Lines crossed in the shadows" },
       { slug: "halftone", look: "Dots instead of lines" },
-      {
-        slug: "clustered-dot-halftone-ordered",
-        look: "Small dots on a fixed grid",
-      },
       { slug: "floyd-steinberg", look: "Scattered pixels, most detail" },
     ],
     faq: [
@@ -1186,6 +1190,63 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         question: "Can I export line screens as vectors?",
         answer: [
           "Yes. Choose SVG in the export dialog: with one line color or in CMYK, every line is drawn as a smooth outline, a layer per ink, sharp at any size. They are filled shapes, so a cutter follows their edges; a pen plotter, which wants a single stroke down the middle of each line, still needs them traced to centerlines.",
+        ],
+      },
+    ],
+    updated: "2026-12-20",
+  },
+
+  "cross-hatch": {
+    description:
+      "Cross-hatch dithering shades an image with parallel lines, then a second set across them in the shadows, like a pen drawing or an etching. Free in your browser.",
+    intro:
+      "Cross-hatch shades an image the way a pen or a burin does: parallel lines that thicken as the tone darkens and, in the shadows, a second set drawn across them. Set the line spacing and the angle; the second set always runs at a right angle to the first.",
+    method: [
+      "The image is covered by a grid of cells, turned to the screen angle. A line runs through the middle of each cell, and every pixel is ranked by its distance to it. A second line crosses the cell at a right angle, and its pixels rank later: it only starts once the first lines cover 30% of the sheet. The first lines then wait until the second set is as thick, at about half tone, and from there both widen together. A pixel is inked when the image there is darker than its threshold.",
+      "Ranking pixels as they actually fall on the rotated grid keeps every gray level exact, whatever the spacing: one set of lines in the highlights, a second set coming in through the midtones, and in the shadows a mesh whose squares of paper close in. In CMYK mode each ink is hatched at its own angle.",
+    ],
+    use: {
+      bestFor: [
+        "pen-and-ink and etching looks, comic-book shading and posters.",
+      ],
+      worksWith: [
+        "1-bit, ",
+        palette("sepia", "Sepia"),
+        " and ",
+        palette("newsprint", "Newsprint"),
+        ", and CMYK mode, where the four inks hatch at their own angles.",
+      ],
+      watchOut: [
+        "a tight spacing leaves only a few pixels per line, so the second set comes in abruptly; keep the spacing at 8 px or more, or work on a larger image.",
+      ],
+      animation: [
+        "Stable. The lines are fixed, so only their thickness changes where the image moves.",
+      ],
+    },
+    compare: [
+      { slug: "cross-hatch", look: "Lines crossed in the shadows" },
+      { slug: "line-screen", look: "One set of lines, can bend" },
+      { slug: "halftone", look: "Dots instead of lines" },
+      { slug: "floyd-steinberg", look: "Scattered pixels, most detail" },
+    ],
+    faq: [
+      {
+        question: "How do I make a cross-hatch effect from a photo?",
+        answer: [
+          "Open the editor with Cross-Hatch selected, drop in your photo and set the line spacing and angle. A little extra contrast helps: the second set of lines then only shows in the real shadows.",
+        ],
+      },
+      {
+        question: "What is the difference between Cross-Hatch and Line Screen?",
+        answer: [
+          algo("line-screen"),
+          " draws one set of lines, which can bend with the image or wave. Cross-Hatch keeps its lines straight and adds a second set at a right angle from 30% ink on, so the midtones and shadows become a mesh instead of ever thicker lines.",
+        ],
+      },
+      {
+        question: "Can I export the hatching as vectors?",
+        answer: [
+          "Yes. Choose SVG in the export dialog: with one line color or in CMYK, the lines are drawn as smooth outlines, a layer per ink, sharp at any size.",
         ],
       },
     ],

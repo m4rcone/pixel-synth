@@ -23,6 +23,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { AlgorithmPicker } from "./algorithm-picker";
 import { InfoTip } from "./info-tip";
 import { SeedField } from "./seed-field";
@@ -32,11 +39,16 @@ const SCANS: { value: Exclude<ScanOrder, "auto">; label: string }[] = [
   { value: "serpentine", label: "Serpentine" },
   { value: "raster", label: "Raster" },
 ];
+/** In the order a print shop lists them: the round ones, then the angular. */
 const SHAPES: { value: ScreenShape; label: string }[] = [
   { value: "round", label: "Round" },
+  { value: "ellipse", label: "Ellipse" },
   { value: "square", label: "Square" },
   { value: "diamond", label: "Diamond" },
+  { value: "cross", label: "Cross" },
 ];
+const isShape = (value: string): value is ScreenShape =>
+  SHAPES.some((shape) => shape.value === value);
 /** Line Screen distances are in line spacings, so they scale with the screen. */
 const lines = (value: number) =>
   `${Number.isInteger(value) ? value : value.toFixed(2)} ${value === 1 ? "line" : "lines"}`;
@@ -288,14 +300,30 @@ export function DitherControls() {
           )}
           {settings.algorithm === "halftone" && (
             <div className="flex flex-col gap-2">
-              <span className="text-label text-fg-muted">Dot shape</span>
-              <Segmented
-                label="Dot shape"
-                options={SHAPES}
+              <Label
+                htmlFor="dither-screen-shape"
+                className="text-label text-fg-muted"
+              >
+                Dot shape
+              </Label>
+              <Select
                 value={settings.screen.shape}
-                onChange={(shape) => setScreen(apply, { shape })}
+                onValueChange={(shape) => {
+                  if (isShape(shape)) setScreen(apply, { shape });
+                }}
                 disabled={disabled}
-              />
+              >
+                <SelectTrigger id="dither-screen-shape" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SHAPES.map((shape) => (
+                    <SelectItem key={shape.value} value={shape.value}>
+                      {shape.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
         </>

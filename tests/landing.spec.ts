@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { ALGORITHMS } from "../src/lib/algorithms";
 import { siteConfig } from "../src/lib/site";
+
+/** Where "previous" from the first algorithm lands: the catalog's last. */
+const LAST = ALGORITHMS[ALGORITHMS.length - 1];
 
 test("every internal landing link resolves", async ({ page, request }) => {
   // About sixty pages, one after another: a development server renders
@@ -109,7 +113,7 @@ test("the hero steps through algorithms and palettes", async ({ page }) => {
 
   // Opens on Floyd–Steinberg in 1-bit: the editor's defaults, no palette.
   await expect(hero.getByRole("group", { name: "Algorithm" })).toContainText(
-    "Floyd–Steinberg01/22",
+    `Floyd–Steinberg01/${ALGORITHMS.length}`,
   );
   await expect(link).toHaveAttribute(
     "href",
@@ -127,12 +131,12 @@ test("the hero steps through algorithms and palettes", async ({ page }) => {
   // Previous from the first algorithm wraps to the last.
   await expect(
     hero.getByRole("img", {
-      name: /dithered with Line Screen and the Game Boy palette/,
+      name: new RegExp(`dithered with ${LAST.name} and the Game Boy palette`),
     }),
-  ).toHaveAttribute("src", "/landing/irises-line-screen-gameboy.png");
+  ).toHaveAttribute("src", `/landing/irises-${LAST.slug}-gameboy.png`);
   await expect(link).toHaveAttribute(
     "href",
-    "/editor?work=irises&algorithm=line-screen&palette=gameboy",
+    `/editor?work=irises&algorithm=${LAST.slug}&palette=gameboy`,
   );
 });
 
@@ -148,11 +152,11 @@ test("the hero's look opens Irises in the editor", async ({ page }) => {
   // The work's picture with the link's settings in place of its recipe; the
   // address lets go of the work.
   await expect(page).toHaveURL(
-    /\/editor\?algorithm=line-screen&palette=gameboy$/,
+    new RegExp(`/editor\\?algorithm=${LAST.slug}&palette=gameboy$`),
   );
   await expect(page.getByLabel("Output size")).toHaveValue("757");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
-    "Line Screen",
+    LAST.shortName,
   );
   await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
     "Game Boy",

@@ -356,7 +356,7 @@ export const ALGORITHMS = [
     category: "screen",
     era: "classic",
     description:
-      "Round, square or diamond dots on an angled grid that grow with the shadows, like newsprint. Set the screen size and angle.",
+      "Round, elliptical, square, diamond or cross-shaped dots on an angled grid that grow with the shadows, like newsprint. Set the screen size and angle.",
     complexity: "medium",
     year: "1880s",
     author: "Frederic Ives",
@@ -374,6 +374,19 @@ export const ALGORITHMS = [
     year: null,
     author: null,
     preview: "/specimens/line-screen.png",
+  },
+  {
+    slug: "cross-hatch",
+    name: "Cross-Hatch",
+    shortName: "Cross-Hatch",
+    category: "screen",
+    era: "classic",
+    description:
+      "Parallel lines that thicken with the tone, crossed by a second set in the shadows, like a pen drawing or an etching. Set the line spacing and angle.",
+    complexity: "medium",
+    year: null,
+    author: null,
+    preview: "/specimens/cross-hatch.png",
   },
 ] as const satisfies readonly AlgorithmInfo[];
 

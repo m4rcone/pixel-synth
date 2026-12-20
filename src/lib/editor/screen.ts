@@ -1,8 +1,29 @@
 import { smoothChannel } from "./filters";
 import type { ScreenSettings, ScreenShape } from "./settings";
 
-/** What a screen draws: dots of a shape, or parallel lines. */
-export type ScreenSpot = ScreenShape | "line";
+/**
+ * What a screen draws: dots of a shape, parallel lines, or lines crossed by
+ * a second set (a cross-hatch).
+ */
+export type ScreenSpot = ScreenShape | "line" | "hatch";
+
+/**
+ * The share of the sheet a cross-hatch's first lines cover before the second
+ * set starts across them, as a pen leaves the highlights with one. The first
+ * lines then wait for the second to grow as thick, and from there both widen
+ * together: a mesh, its squares of paper closing in.
+ */
+export const HATCH_START = 0.3;
+
+/**
+ * When each set of a cross-hatch reaches a distance from its lines' middle
+ * (0 to 1, halfway to the next line), on the clock the spot function counts.
+ * The second set runs a hair behind, so the two never switch pixels at the
+ * same moment: where the screen lines up with the pixel grid, that would
+ * double the step between two gray levels.
+ */
+const hatchFirst = (b: number) => (b <= HATCH_START ? b : b + HATCH_START);
+const hatchSecond = (a: number) => a + HATCH_START + 1e-7;
 
 /**
  * Spot functions over one quarter of a cell, folded: `a` runs along the
@@ -18,8 +39,27 @@ export const SPOTS: Record<ScreenSpot, (a: number, b: number) => number> = {
     a + b <= 1 ? a * a + b * b : 2 - ((1 - a) ** 2 + (1 - b) ** 2),
   square: (a, b) => Math.max(a, b),
   diamond: (a, b) => a + b,
+  // The chain dot of print (PostScript's Ellipse spot function, growing the
+  // other way): an ellipse along the screen lines that meets its neighbors
+  // along them at 3/8 of the tone and across them at 5/8, so the midtones
+  // never jump the way round dots do where all four touch at once.
+  ellipse: (a, b) => {
+    const w = 3 * a + 4 * b - 3;
+    if (w < 0) return (a * a + (b / 0.75) ** 2) / 4 - 1;
+    if (w > 1) return 1 - ((1 - a) ** 2 + ((1 - b) / 0.75) ** 2) / 4;
+    return w - 0.5;
+  },
+  // A plus sign, its arms three times as long as they are thick. The arms
+  // reach the neighbors' past half tone, and the squares left between them
+  // close in.
+  cross: (a, b) => Math.min(Math.max(a, 3 * b), Math.max(3 * a, b)),
   line: (_a, b) => b,
+  // Lines, then a second set across them (see HATCH_START).
+  hatch: (a, b) => Math.min(hatchFirst(b), hatchSecond(a)),
 };
+
+/** Whether a spot is made of lines: its edges stay straight. */
+const drawsLines = (spot: ScreenSpot) => spot === "line" || spot === "hatch";
 
 /**
  * Tiny tie-breaker for dots, far below the step between two table cells: a
@@ -37,7 +77,7 @@ export const TABLE = 128;
  */
 function spotRanks(spot: ScreenSpot) {
   const fn = SPOTS[spot];
-  const tieBreak = spot === "line" ? 0 : TIE_BREAK;
+  const tieBreak = drawsLines(spot) ? 0 : TIE_BREAK;
   const count = TABLE * TABLE;
   const values = new Float64Array(count);
   for (let j = 0; j < TABLE; j++) {
@@ -69,7 +109,9 @@ const ranksFor = (spot: ScreenSpot) => {
 /**
  * Order in which the mirrored halves (lines) or quarters (dots) of a cell
  * take a level: pixels mirrored across the cell center share a spot value,
- * and splitting them lets a dot grow one pixel at a time.
+ * and splitting them lets a dot grow one pixel at a time. A line's halves
+ * are its two sides; in a cross-hatch, the sides of whichever set of lines
+ * the pixel belongs to.
  */
 const LINE_ORDER = [0, 1];
 const DOT_ORDER = [0, 2, 3, 1];
@@ -111,7 +153,8 @@ export function screenThreshold(
   const radians = (angle * Math.PI) / 180;
   const cos = Math.cos(radians) / size;
   const sin = Math.sin(radians) / size;
-  const lines = spot === "line";
+  const lines = drawsLines(spot);
+  const hatch = spot === "hatch";
   const order = lines ? LINE_ORDER : DOT_ORDER;
   const groups = order.length;
   const last = TABLE - 1;
@@ -127,8 +170,12 @@ export function screenThreshold(
     const fv = v - Math.floor(v) - 0.5;
     const i = Math.min(last, (Math.abs(fu) * 2 * TABLE) | 0);
     const j = Math.min(last, (Math.abs(fv) * 2 * TABLE) | 0);
+    // The second set of a cross-hatch runs across the first: its sides are
+    // along the lines.
+    const across =
+      hatch && hatchSecond(Math.abs(fu) * 2) < hatchFirst(Math.abs(fv) * 2);
     const group = lines
-      ? order[fv < 0 ? 0 : 1]
+      ? order[(across ? fu : fv) < 0 ? 0 : 1]
       : order[(fv < 0 ? 0 : 2) + (fu < 0 ? 0 : 1)];
     return ranks[j * TABLE + i] * groups + group;
   };

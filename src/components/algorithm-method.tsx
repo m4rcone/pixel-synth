@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { AlgorithmId } from "@/lib/algorithms";
 import { RIEMERSMA_QUEUE, RIEMERSMA_WEIGHTS } from "@/lib/editor/diffuse";
-import { getMethod } from "@/lib/editor/dither";
+import { getMethod, screenSpot } from "@/lib/editor/dither";
 import {
   DOT_CLASSES,
   hilbertOrder,
@@ -9,7 +9,7 @@ import {
   type ErrorKernel,
   type ThresholdMatrix,
 } from "@/lib/editor/matrices";
-import { screenThreshold } from "@/lib/editor/screen";
+import { HATCH_START, screenThreshold } from "@/lib/editor/screen";
 import { DEFAULT_SETTINGS } from "@/lib/editor/settings";
 import { cn } from "@/lib/utils";
 
@@ -83,7 +83,7 @@ function methodRows(method: Method): { label: string; value: string }[] {
     const { size, angle } = DEFAULT_SETTINGS.screen;
     return [
       {
-        label: method.lines ? "Default lines" : "Default screen",
+        label: method.draws === "dots" ? "Default screen" : "Default lines",
         value: `${size} px at ${angle}°`,
       },
     ];
@@ -197,7 +197,7 @@ function describe(method: Method): {
     const { size, shape } = DEFAULT_SETTINGS.screen;
     const threshold = screenThreshold(
       { size, angle: 0 },
-      method.lines ? "line" : shape,
+      screenSpot(method, shape),
       false,
     );
     const values = Array.from({ length: size * size }, (_, p) =>
@@ -208,17 +208,25 @@ function describe(method: Method): {
       values.reduce((count, other) => count + (other < v ? 1 : 0), 0),
     );
     return {
-      title: method.lines ? "Line cell" : "Screen cell",
+      title:
+        method.draws === "dots"
+          ? "Screen cell"
+          : method.draws === "lines"
+            ? "Line cell"
+            : "Hatch cell",
       diagram: (
         <MatrixTable
           matrix={{ size, ranks }}
           shown={size}
-          caption={`Threshold ranks of one ${size}×${size} ${method.lines ? "line" : "dot"} cell at 0°`}
+          caption={`Threshold ranks of one ${size}×${size} ${method.draws === "dots" ? "dot" : method.draws === "lines" ? "line" : "hatch"} cell at 0°`}
         />
       ),
-      note: method.lines
-        ? `Ranks across one ${size}-pixel line spacing at 0°: the middle inks first, and the line widens as the tone darkens.`
-        : `Ranks in one ${size}×${size} cell at 0°: the center inks first, and the dot grows as the tone darkens.`,
+      note:
+        method.draws === "dots"
+          ? `Ranks in one ${size}×${size} cell at 0°: the center inks first, and the dot grows as the tone darkens.`
+          : method.draws === "lines"
+            ? `Ranks across one ${size}-pixel line spacing at 0°: the middle inks first, and the line widens as the tone darkens.`
+            : `Ranks in one ${size}×${size} cell at 0°: the middle rows ink first, a line that widens; at ${Math.round(HATCH_START * 100)}% ink the middle columns start across it, and once both are as thick they widen together.`,
     };
   }
   return {
@@ -526,7 +534,23 @@ export function pseudocode(algorithm: AlgorithmId): string {
     ].join("\n");
   }
 
-  if (method.kind === "screen" && method.lines) {
+  if (method.kind === "screen" && method.draws === "hatch") {
+    return [
+      "for each pixel (x, y):",
+      "  # u along the first lines, v across, in line spacings",
+      "  (u, v) = (x, y) rotated by the screen angle",
+      "  d1 = distance from v to its line's middle (0…1)",
+      "  d2 = distance from u to its crossing line's middle (0…1)",
+      `  # the first set waits at ${HATCH_START} for the second to catch up`,
+      `  s = min(d1 <= ${HATCH_START} ? d1 : d1 + ${HATCH_START}, d2 + ${HATCH_START})`,
+      "  # rank: share of pixels with a smaller s",
+      "  t = 1 - rank(s)",
+      "  pixel = gray < t * 255 ? ink : paper",
+      withPalette,
+    ].join("\n");
+  }
+
+  if (method.kind === "screen" && method.draws === "lines") {
     return [
       "for each pixel (x, y):",
       "  # u along the lines, v across, in line spacings",
@@ -545,7 +569,7 @@ export function pseudocode(algorithm: AlgorithmId): string {
       "for each pixel (x, y):",
       "  (u, v) = (x, y) rotated by the angle, in cells",
       "  (a, b) = distance from its cell center (0…1)",
-      "  s = spot(a, b)  # round, square or diamond",
+      "  s = spot(a, b)  # round, ellipse, square, diamond or cross",
       "  # rank: share of pixels with a smaller s",
       "  t = 1 - rank(s)  # the center inks first",
       "  pixel = gray < t * 255 ? ink : paper",

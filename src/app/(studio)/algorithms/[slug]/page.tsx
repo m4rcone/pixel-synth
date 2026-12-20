@@ -492,7 +492,11 @@ function methodSummary(slug: AlgorithmId) {
     return `${size}×${size} threshold matrix`;
   }
   if (method.kind === "screen") {
-    return method.lines ? "Angled line screen" : "Angled dot screen";
+    return method.draws === "dots"
+      ? "Angled dot screen"
+      : method.draws === "lines"
+        ? "Angled line screen"
+        : "Two angled line screens";
   }
   return "Random threshold";
 }

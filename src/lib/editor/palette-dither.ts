@@ -12,7 +12,7 @@ import {
   type Oklab,
 } from "./color";
 import type { Quantizer } from "./diffuse";
-import { diffusesError, diffuseWith, getMethod } from "./dither";
+import { diffusesError, diffuseWith, getMethod, screenSpot } from "./dither";
 import {
   createPixels,
   createRandom,
@@ -554,7 +554,7 @@ function thresholdOffsets(
     };
   }
   if (method.kind === "screen") {
-    const spot = method.lines ? "line" : screen.shape;
+    const spot = screenSpot(method, screen.shape);
     // Ink dots: the cell center rounds to the darker color first.
     const threshold =
       spot === "line" && (screen.displace > 0 || screen.wave > 0)

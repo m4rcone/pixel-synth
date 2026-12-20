@@ -683,7 +683,7 @@ describe("halftone screens", () => {
   const SIZE = 96;
   const field = (value: number) => new Float32Array(SIZE * SIZE).fill(value);
   const screen = (
-    algorithm: "halftone" | "line-screen",
+    algorithm: "halftone" | "line-screen" | "cross-hatch",
     value: number,
     options: Partial<ScreenOptions> = {},
   ) =>
@@ -697,6 +697,7 @@ describe("halftone screens", () => {
   const cases = [
     ...SCREEN_SHAPES.map((shape) => ["halftone", shape] as const),
     ["line-screen", "round"] as const,
+    ["cross-hatch", "round"] as const,
   ];
 
   it("the catalog's screen family is what the engine screens", () => {
@@ -759,6 +760,93 @@ describe("halftone screens", () => {
     expect(spread(light, 255, 12)).toBeLessThan(3);
     // Without the flip, those lit pixels would sit on the cell edges.
     expect(spread(screen("halftone", 25, options), 255, 12)).toBeGreaterThan(5);
+  });
+
+  /** Whether every pixel of a row (or column) of the field is ink. */
+  const inked = (bits: Uint8Array, at: number, along: "row" | "column") =>
+    Array.from({ length: SIZE }, (_, k) =>
+      along === "row" ? bits[at * SIZE + k] : bits[k * SIZE + at],
+    ).every((b) => b === 0);
+  const lines = (bits: Uint8Array, along: "row" | "column") =>
+    Array.from({ length: SIZE }, (_, at) => inked(bits, at, along)).filter(
+      Boolean,
+    ).length;
+
+  it("chains elliptical dots along the screen before they meet across it", () => {
+    const options = { angle: 0, size: 16, shape: "ellipse" as const };
+    // 25% ink: separate dots, wider than tall (16 px cells, centers at 8).
+    const dots = screen("halftone", 191, options);
+    expect(lines(dots, "row")).toBe(0);
+    const width = Array.from({ length: 16 }, (_, x) => dots[7 * SIZE + x]);
+    const height = Array.from({ length: 16 }, (_, y) => dots[y * SIZE + 7]);
+    const ink = (run: number[]) => run.filter((b) => b === 0).length;
+    expect(ink(width)).toBeGreaterThan(ink(height));
+    // 45% ink: the dots have joined into chains along the rows only.
+    const chains = screen("halftone", 140, options);
+    expect(lines(chains, "row")).toBeGreaterThan(0);
+    expect(lines(chains, "column")).toBe(0);
+    // 75% ink: joined both ways, with holes of paper left between.
+    const holes = screen("halftone", 64, options);
+    expect(lines(holes, "row")).toBeGreaterThan(0);
+    expect(lines(holes, "column")).toBeGreaterThan(0);
+  });
+
+  it("draws the cross as a plus sign", () => {
+    // 20% ink in 12 px cells: arms 8 px long and 2 px thick, 28 pixels.
+    const bits = screen("halftone", 204, {
+      angle: 0,
+      size: 12,
+      shape: "cross",
+    });
+    const cell = (x: number, y: number) => bits[y * SIZE + x] === 0;
+    expect(cell(5, 5) && cell(6, 6)).toBe(true);
+    // The arms reach farther than the corners between them.
+    for (const [x, y] of [
+      [2, 5],
+      [9, 6],
+      [5, 2],
+      [6, 9],
+    ]) {
+      expect(cell(x, y), `arm ${x},${y}`).toBe(true);
+    }
+    for (const [x, y] of [
+      [3, 3],
+      [8, 3],
+      [3, 8],
+      [8, 8],
+    ]) {
+      expect(cell(x, y), `corner ${x},${y}`).toBe(false);
+    }
+  });
+
+  it("hatches with one set of lines, then a second across them", () => {
+    const options = { angle: 0, size: 12 };
+    // 20% ink: only the first set, along the rows.
+    const light = screen("cross-hatch", 204, options);
+    for (let y = 0; y < SIZE; y++) {
+      const row = light.subarray(y * SIZE, (y + 1) * SIZE);
+      expect(row.every((b) => b === row[0])).toBe(true);
+    }
+    expect(lines(light, "row")).toBeGreaterThan(0);
+    expect(lines(light, "column")).toBe(0);
+    // 40% ink: the second set comes in, thinner than the first.
+    const crossed = screen("cross-hatch", 153, options);
+    expect(lines(crossed, "row")).toBe(lines(light, "row") * 2);
+    expect(lines(crossed, "column")).toBeGreaterThan(0);
+    expect(lines(crossed, "column")).toBeLessThan(lines(crossed, "row"));
+    // 75% ink: a mesh, both sets as thick.
+    const mesh = screen("cross-hatch", 64, options);
+    expect(lines(mesh, "column")).toBe(lines(mesh, "row"));
+    expect(lines(mesh, "row")).toBeGreaterThan(lines(crossed, "row"));
+    // Turned a quarter, the sets swap.
+    const turned = screen("cross-hatch", 204, { ...options, angle: 90 });
+    expect(lines(turned, "column")).toBe(lines(light, "row"));
+    expect(lines(turned, "row")).toBe(0);
+  });
+
+  it("keeps a hatch straight: bending is for Line Screen", () => {
+    const warp = { displace: 2, wave: 1 };
+    expect(screen("cross-hatch", 90, warp)).toEqual(screen("cross-hatch", 90));
   });
 
   it("draws lines along the angle", () => {
