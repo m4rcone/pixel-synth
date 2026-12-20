@@ -66,7 +66,29 @@ export const HOME_FAQ: FaqEntry[] = [
       { text: "Atkinson", href: "/algorithms/atkinson" },
       " or ",
       { text: "Floyd–Steinberg", href: "/algorithms/floyd-steinberg" },
-      ", set the output size to the width in pixels your engraving needs (up to the image’s own width) and save the PNG at ×1. The file carries no DPI, so set the physical size in your laser software, and turn off its own dithering.",
+      ", set the output size to the width in pixels your engraving needs (up to the image’s own width) and its printed width under Print size, then save the PNG at ×1: the file carries that size for your laser software to read. Turn off the software’s own dithering.",
+    ],
+  },
+  {
+    question: "Can I use it for screen printing or risograph?",
+    answer: [
+      "Yes. In the Export dialog, Plates saves a ZIP with one file per ink and the image they print together, all the same size and in register, as PNGs or SVGs. CMYK splits into the four process inks; a palette into a plate per color, with the lightest left as the paper unless you ask for its plate too. Give the image a print size first and every file carries it. ",
+      { text: "The Great Wave", href: "/editor?work=the-great-wave" },
+      " from the gallery opens in CMYK, ready to try.",
+    ],
+  },
+  {
+    question: "Can I sell what I make with it?",
+    answer: [
+      "Yes. There is no watermark and no account, and the site claims nothing over what you make. The rights to a result follow the image you started from, so check those when it isn’t yours. The works in the ",
+      { text: "gallery", href: "/gallery" },
+      " are in the public domain or released under CC0.",
+    ],
+  },
+  {
+    question: "Does it work offline?",
+    answer: [
+      "Opening the site needs a connection. With an image open, though, dithering it and saving a PNG or a GIF keep working if the connection drops, since every pixel is processed in your browser. Plates and SVG load their code the first time you save one, so they need a connection that once.",
     ],
   },
 ];

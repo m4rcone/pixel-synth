@@ -10,6 +10,13 @@ import {
   type AlgorithmInfo,
 } from "@/lib/algorithms";
 import { readGifInfo } from "@/lib/editor/gif/decode";
+import {
+  DOTS_FIGURE,
+  HOME_FIGURES,
+  PLATES_FIGURE,
+  PLATES_SHEET,
+  SHAPES_FIGURE,
+} from "@/lib/home-figures";
 import { getPalettePreset, PALETTE_PRESETS } from "@/lib/palettes";
 import {
   ANIMATED_SAMPLE,
@@ -19,6 +26,7 @@ import {
   HERO_SIZE,
   heroLook,
   INSTRUMENT_ORIGINAL,
+  instrumentProcess,
   instrumentVariant,
   LOOK_THUMB_SIZE,
   NO_SIGNAL,
@@ -26,6 +34,7 @@ import {
   PALETTE_PREVIEW_SIZE,
   palettePreview,
   PIXEL_ART_PREVIEW,
+  PROCESS_MODES,
   SAMPLE_IMAGE,
   SAMPLE_ORIGINAL,
   sampleVariant,
@@ -170,6 +179,57 @@ describe("generated assets", () => {
     expect(pngSize(instrumentVariant(algorithm, palette))).toEqual(
       VARIANT_SIZE,
     );
+  });
+
+  it.each(PROCESS_MODES)("has the instrument's picture in %s", (mode) => {
+    expect(pngSize(instrumentProcess(mode))).toEqual(VARIANT_SIZE);
+  });
+
+  // `node scripts/generate-previews.mjs --figures` renders these alone.
+  it.each(HOME_FIGURES.map((figure) => [figure.src, figure] as const))(
+    "has the print chapter's %s at its size",
+    (src, figure) => {
+      const sheet = figure === PLATES_FIGURE ? PLATES_SHEET : null;
+      expect(pngSize(src)).toEqual({
+        width: figure.width * (sheet?.columns ?? 1),
+        height: figure.height * (sheet?.rows ?? 1),
+      });
+    },
+  );
+
+  it("has the print chapter's dot shapes and vector detail", () => {
+    expect(pngSize(SHAPES_FIGURE.src)).toEqual({
+      width: SHAPES_FIGURE.width,
+      height: SHAPES_FIGURE.height,
+    });
+    // The SVG export of the detail beside it, in the same pixels.
+    const svg = readFileSync(publicFile(DOTS_FIGURE.svg), "utf8");
+    expect(svg).toContain("<svg xmlns=");
+    expect(svg).toContain(
+      `viewBox="0 0 ${DOTS_FIGURE.width} ${DOTS_FIGURE.height}"`,
+    );
+  });
+
+  it("keeps no picture the landing doesn't show", () => {
+    const used = new Set([
+      SAMPLE_ORIGINAL.src,
+      INSTRUMENT_ORIGINAL.src,
+      SHAPES_FIGURE.src,
+      DOTS_FIGURE.svg,
+      ...HOME_FIGURES.map((figure) => figure.src),
+      ...PROCESS_MODES.map(instrumentProcess),
+      ...HERO_LOOKS.map(({ id }) => heroLook(id)),
+      ...VARIANT_ALGORITHMS.flatMap((algorithm) =>
+        VARIANT_PALETTES.flatMap((palette) => [
+          sampleVariant(algorithm, palette),
+          instrumentVariant(algorithm, palette),
+        ]),
+      ),
+    ]);
+    const files = readdirSync(publicFile("/landing")).map(
+      (name) => `/landing/${name}`,
+    );
+    expect(files.filter((file) => !used.has(file))).toEqual([]);
   });
 
   it("has the sample's and the instrument's originals at their sizes", () => {

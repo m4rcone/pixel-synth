@@ -137,6 +137,17 @@ export const INSTRUMENT_ORIGINAL = {
 } as const;
 
 /**
+ * The instrument's work in the color modes that take no palette, through
+ * the instrument's first algorithm: with its 1-bit and palette variants,
+ * the same picture in each of the editor's four color modes.
+ */
+export const PROCESS_MODES = ["cmyk", "rgb"] as const;
+
+export function instrumentProcess(mode: (typeof PROCESS_MODES)[number]) {
+  return variantSrc(INSTRUMENT_VARIANT_PATTERN, VARIANT_ALGORITHMS[0], mode);
+}
+
+/**
  * The landing's hero: a photo across the page (an input, not generated),
  * the Grand Canal in Venice, a photochrom print by the Detroit Publishing
  * Co., about 1890–1900 (Library of Congress, public domain). One slice of it

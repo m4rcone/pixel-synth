@@ -9,8 +9,14 @@
 //   public/palettes/       palette previews of the sample, pixel art preset
 //   public/looks/          the sample in each of the editor's curated looks
 //   public/landing/        the sample and the landing instrument's work
-//                          through every algorithm × palette pair, and the
-//                          hero photo (public/hero/, an input) in five looks
+//                          through every algorithm × palette pair, the
+//                          instrument's work in CMYK and RGB, the hero
+//                          photo (public/hero/, an input) in five looks and
+//                          the print chapter's figures
+//                          (src/lib/home-figures.ts): parts of gallery
+//                          works as plates, vector dots, a knockout, a
+//                          misregistered print and a tile, and the dot
+//                          shapes over a ramp
 //   src/data/sample-extracted-palette.json  colors of the "From image" preview
 //   src/app/icon.svg, favicon.ico, apple-icon.png and public/icons/
 //                          the app icons, from the mark in src/lib/brand.ts
@@ -26,6 +32,7 @@
 //   node scripts/generate-previews.mjs --thumbnails   the editor's thumbnails only
 //   node scripts/generate-previews.mjs --no-signal    the 404 page's static only
 //   node scripts/generate-previews.mjs --gallery      the gallery only
+//   node scripts/generate-previews.mjs --figures      the print chapter's figures only
 import {
   mkdirSync,
   readdirSync,
@@ -364,9 +371,165 @@ async function renderGallery() {
   console.log("→ src/data/work-palettes.json");
 }
 
+/**
+ * The landing's print figures (src/lib/home-figures.ts): each a part of a
+ * gallery work's original, through the figure's own settings. The plates
+ * are the separation's own masks, the vector dots the SVG export's own
+ * file.
+ */
+async function renderFigures() {
+  const sharp = await loadSharp();
+  const {
+    HOME_FIGURES,
+    DOTS_FIGURE,
+    PLATES_FIGURE,
+    PLATES_SHEET,
+    SHAPES_FIGURE,
+    figureSettings,
+  } = await server.ssrLoadModule("/src/lib/home-figures.ts");
+  const { WORKS, workOriginal } =
+    await server.ssrLoadModule("/src/lib/works.ts");
+  const { renderPixels } = await server.ssrLoadModule(
+    "/src/lib/editor/pipeline.ts",
+  );
+  const { renderSeparation } = await server.ssrLoadModule(
+    "/src/lib/editor/separation.ts",
+  );
+  const { inkShapes, separationSvg } = await server.ssrLoadModule(
+    "/src/lib/editor/export-svg.ts",
+  );
+  const { DEFAULT_SETTINGS } = await server.ssrLoadModule(
+    "/src/lib/editor/settings.ts",
+  );
+  const png = await server.ssrLoadModule("/src/lib/editor/png.ts");
+
+  const file = (path) => join(root, "public", path.slice(1));
+  /** Writes `pixels`, which must come out at `size`, with the editor's encoder. */
+  const write = async (path, pixels, size) => {
+    if (pixels.width !== size.width || pixels.height !== size.height) {
+      throw new Error(
+        `${path} is ${pixels.width} × ${pixels.height}, not ${size.width} × ${size.height}`,
+      );
+    }
+    const blob = await png.encodePng(pixels);
+    mkdirSync(dirname(file(path)), { recursive: true });
+    writeFileSync(file(path), Buffer.from(await blob.arrayBuffer()));
+    console.log(`→ ${path}`);
+  };
+  /** The part of its work's original a figure shows. */
+  const part = (figure) => {
+    const work = WORKS.find(({ slug }) => slug === figure.work);
+    return decodeImage(
+      sharp(file(workOriginal(work).src)).extract(figure.region),
+    );
+  };
+
+  for (const figure of HOME_FIGURES) {
+    const source = await part(figure);
+    const settings = figureSettings(figure);
+    if (figure === PLATES_FIGURE) {
+      // Each plate in its ink on white, side by side.
+      const { separation } = renderSeparation(source, settings);
+      const { width, height, inks } = separation;
+      const { columns, rows } = PLATES_SHEET;
+      if (inks.length !== columns * rows) {
+        throw new Error(`${figure.src} has ${inks.length} plates`);
+      }
+      const sheet = {
+        width: width * columns,
+        height: height * rows,
+        data: new Uint8ClampedArray(width * columns * height * rows * 4).fill(
+          255,
+        ),
+      };
+      inks.forEach((ink, n) => {
+        const rgba = [...hexRgb(ink.color), 255];
+        const left = (n % columns) * width;
+        const top = Math.floor(n / columns) * height;
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            if (!ink.mask[y * width + x]) continue;
+            sheet.data.set(rgba, ((top + y) * sheet.width + left + x) * 4);
+          }
+        }
+      });
+      await write(figure.src, sheet, {
+        width: figure.width * columns,
+        height: figure.height * rows,
+      });
+      continue;
+    }
+    await write(
+      figure.src,
+      renderPixels(source, settings, { dither: true }).pixels,
+      figure,
+    );
+    if (figure === DOTS_FIGURE) {
+      // The same detail as the SVG export writes it.
+      const { separation, pixels } = renderSeparation(source, settings);
+      const shapes = inkShapes(pixels, settings, separation);
+      writeFileSync(
+        file(figure.svg),
+        separationSvg(separation, shapes).join(""),
+      );
+      console.log(`→ ${figure.svg}`);
+    }
+  }
+
+  // The dot shapes: one ramp, light at the top, through each of them.
+  const { shapes, ramp, screen, ink, paper } = SHAPES_FIGURE;
+  const column = SHAPES_FIGURE.width / shapes.length;
+  const tones = {
+    width: column,
+    height: SHAPES_FIGURE.height,
+    data: new Uint8ClampedArray(column * SHAPES_FIGURE.height * 4),
+  };
+  for (let y = 0; y < tones.height; y++) {
+    const value = Math.round(
+      ramp.from + ((ramp.to - ramp.from) * y) / (tones.height - 1),
+    );
+    for (let x = 0; x < column; x++) {
+      tones.data.set([value, value, value, 255], (y * column + x) * 4);
+    }
+  }
+  const sheet = {
+    width: SHAPES_FIGURE.width,
+    height: SHAPES_FIGURE.height,
+    data: new Uint8ClampedArray(SHAPES_FIGURE.width * SHAPES_FIGURE.height * 4),
+  };
+  shapes.forEach(({ id }, n) => {
+    const { pixels } = renderPixels(
+      tones,
+      {
+        ...DEFAULT_SETTINGS,
+        algorithm: "halftone",
+        screen: { ...DEFAULT_SETTINGS.screen, ...screen, shape: id },
+        // Ink on paper: the dots mark the dark tones.
+        background: paper,
+        tones: {
+          ...DEFAULT_SETTINGS.tones,
+          highlights: { ...DEFAULT_SETTINGS.tones.highlights, color: ink },
+        },
+      },
+      { dither: true },
+    );
+    for (let y = 0; y < pixels.height; y++) {
+      sheet.data.set(
+        pixels.data.subarray(y * column * 4, (y + 1) * column * 4),
+        (y * sheet.width + n * column) * 4,
+      );
+    }
+  });
+  await write(SHAPES_FIGURE.src, sheet, SHAPES_FIGURE);
+}
+
 try {
   if (process.argv.includes("--gallery")) {
     await renderGallery();
+    process.exit(0);
+  }
+  if (process.argv.includes("--figures")) {
+    await renderFigures();
     process.exit(0);
   }
   if (process.argv.includes("--no-signal")) {
@@ -601,27 +764,17 @@ try {
     INSTRUMENT_WORK,
     INSTRUMENT_ORIGINAL,
     instrumentVariant,
+    PROCESS_MODES,
+    instrumentProcess,
     HERO_PHOTO,
     HERO_SIZE,
     HERO_LOOKS,
     heroLook,
   } = await server.ssrLoadModule("/src/lib/samples.ts");
-  const variantSettings = (algorithm, palette, scale) => {
-    const preset = PALETTE_PRESETS.find((p) => p.id === palette);
-    return {
-      ...DEFAULT_SETTINGS,
-      algorithm,
-      scale,
-      ...(preset && {
-        color: {
-          ...DEFAULT_SETTINGS.color,
-          mode: "palette",
-          palette: preset.id,
-          match: preset.match,
-        },
-      }),
-    };
-  };
+  // The look of a variant, shared with the instrument's live tuning.
+  const { variantSettings } = await server.ssrLoadModule(
+    "/src/lib/instrument-engine.ts",
+  );
   const pairs = VARIANT_ALGORITHMS.flatMap((algorithm) =>
     VARIANT_PALETTES.map((palette) => [algorithm, palette]),
   );
@@ -682,6 +835,23 @@ try {
       VARIANT_SIZE,
     );
   }
+  // The same picture in the color modes that take no palette.
+  for (const mode of PROCESS_MODES) {
+    const settings = variantSettings(
+      VARIANT_ALGORITHMS[0],
+      null,
+      VARIANT_SIZE.width / INSTRUMENT_ORIGINAL.width,
+    );
+    await writeIndexed(
+      instrumentProcess(mode),
+      renderPixels(
+        instrument,
+        { ...settings, color: { ...settings.color, mode } },
+        { dither: true },
+      ).pixels,
+      VARIANT_SIZE,
+    );
+  }
 
   // The hero photo in its looks, each from the defaults like the editor's
   // Looks grid, processed from the photo at HERO_SIZE times its scale.
@@ -711,6 +881,7 @@ try {
     );
   }
 
+  await renderFigures();
   await renderGallery();
 } finally {
   await server.close();

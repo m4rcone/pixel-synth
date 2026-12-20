@@ -15,14 +15,19 @@ test("every internal landing link resolves", async ({ page, request }) => {
     .evaluateAll((links) => [
       ...new Set(links.map((link) => link.getAttribute("href")!)),
     ]);
-  // Strip, instrument, algorithm grid, palette cartridges, the gallery's
-  // works, FAQ and footer.
+  // Strip, instrument, algorithm families, palette cartridges, the print
+  // chapter, the gallery's works, FAQ and footer.
   expect(hrefs).toEqual(
     expect.arrayContaining([
       "/editor?sample=1&preset=game-boy",
       "/editor?work=irises&algorithm=floyd-steinberg",
       "/gallery/irises",
+      "/algorithms#family-error-diffusion",
+      "/algorithms#family-ascii",
+      "/algorithms/floyd-steinberg",
       "/algorithms/void-and-cluster",
+      "/editor?work=the-great-wave",
+      "/privacy",
       "/palettes#palette-pixelsynth",
       "/palettes/pico-8",
       "/algorithms/clustered-dot-halftone-ordered",
@@ -160,6 +165,135 @@ test("the hero's look opens Irises in the editor", async ({ page }) => {
   );
   await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
     "Game Boy",
+  );
+});
+
+test("the landing numbers its chapters", async ({ page }) => {
+  await page.goto("/");
+  // A leading zero: a palette's "16 · by color" isn't a chapter.
+  await expect(page.getByRole("main").getByText(/^0\d · \S/)).toHaveText([
+    "01 · Live",
+    "02 · How it works",
+    "03 · Algorithms",
+    "04 · Color",
+    "05 · Print",
+    "06 · Pixel art and GIFs",
+    "07 · Details",
+  ]);
+});
+
+test("the instrument's controls dither the picture again on the page", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const hero = page.getByRole("figure").first();
+  const link = hero.getByRole("link", { name: "Open this look in the editor" });
+  const live = hero.locator("canvas");
+  await expect(live).toBeHidden();
+
+  // From the keyboard, like the editor's own sliders.
+  const contrast = hero.getByRole("slider", { name: "Contrast" });
+  await expect(contrast).toHaveAttribute("aria-valuetext", "0.00");
+  await contrast.focus();
+  await page.keyboard.press("End");
+  await expect(contrast).toHaveAttribute("aria-valuetext", "1.00");
+  await hero.getByRole("checkbox", { name: "Invert" }).check();
+
+  // The editor's engine draws over the pre-rendered picture, which says so,
+  // and the link carries what was set.
+  await expect(live).toBeVisible();
+  await expect(hero).toContainText(/live · \d+ ms/);
+  await expect(
+    hero.getByRole("img", { name: /adjusted: contrast 1\.00, inverted$/ }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => {
+      const href = (await link.getAttribute("href")) ?? "";
+      const code = new URL(href, "http://localhost").searchParams.get("s");
+      return code && JSON.parse(Buffer.from(code, "base64url").toString());
+    })
+    .toEqual({ v: 1, filters: { contrast: 1 }, invert: true });
+
+  // In the editor: Irises with those settings, at the work's own size.
+  await link.click();
+  await expect(page).toHaveURL(/\/editor\?s=[\w-]+$/);
+  await expect(page.getByLabel("Output size")).toHaveValue("757");
+  await expect(page.getByRole("slider", { name: "Contrast" })).toHaveAttribute(
+    "aria-valuetext",
+    "1.00",
+  );
+  await expect(page.getByRole("checkbox", { name: "Invert" })).toBeChecked();
+  await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
+    "Floyd–Steinberg",
+  );
+});
+
+test("the instrument's Reset brings back the picture it opened with", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const hero = page.getByRole("figure").first();
+  const link = hero.getByRole("link", { name: "Open this look in the editor" });
+  const reset = hero.getByRole("button", { name: "Reset" });
+  await expect(reset).toHaveAttribute("aria-disabled", "true");
+
+  const edges = hero.getByRole("slider", { name: "Edges" });
+  await edges.focus();
+  await page.keyboard.press("End");
+  await expect(hero.locator("canvas")).toBeVisible();
+  await expect(link).toHaveAttribute("href", /\/editor\?work=irises&s=/);
+  await expect(reset).toHaveAttribute("aria-disabled", "false");
+
+  // Reset keeps the focus it was given, so the keyboard isn't sent back to
+  // the top of the page.
+  await reset.focus();
+  await page.keyboard.press("Enter");
+  await expect(hero.locator("canvas")).toBeHidden();
+  await expect(edges).toHaveAttribute("aria-valuetext", "0.00");
+  await expect(link).toHaveAttribute(
+    "href",
+    "/editor?work=irises&algorithm=floyd-steinberg",
+  );
+  await expect(reset).toBeFocused();
+  await expect(reset).toHaveAttribute("aria-disabled", "true");
+});
+
+test("a print card says how it works, from the keyboard", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByRole("article", { name: "One file per ink." });
+  const where = card.getByText("Export, then Plates.");
+  await expect(where).toBeHidden();
+
+  await card.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(where).toBeVisible();
+  // A plate's name, as the editor writes it.
+  await expect(
+    card.getByText("the-great-wave-halftone-cmyk-1-cyan-00aeef.png"),
+  ).toBeVisible();
+});
+
+test("a print figure opens in the editor the way it is shown", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("article", { name: "Knock out the shirt’s color." })
+    .getByRole("link", { name: /^open it in the editor\W+Earthrise$/ })
+    .click();
+
+  // The work's picture with the figure's settings; the address lets go of
+  // the work.
+  await expect(page).toHaveURL(/\/editor\?s=[\w-]+$/);
+  await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
+    "NES",
+  );
+  await expect(
+    page.getByRole("checkbox", { name: "Knock out a color" }),
+  ).toBeChecked();
+  await expect(page.getByRole("slider", { name: "Feather" })).toHaveAttribute(
+    "aria-valuetext",
+    "30%",
   );
 });
 

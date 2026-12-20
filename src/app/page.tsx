@@ -3,10 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { FaqList } from "@/components/faq-list";
 import { AnimatedGifDemo } from "@/components/landing/animated-gif-demo";
+import { ColorModes } from "@/components/landing/color-modes";
 import { DiffusionDemo } from "@/components/landing/diffusion-demo";
 import { DitheredWords } from "@/components/landing/dithered-words";
 import { HeroStrip } from "@/components/landing/hero-strip";
+import { PrintChapter } from "@/components/landing/print-chapter";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
+import { SwatchStrip } from "@/components/landing/swatch-strip";
 import {
   HeroInstrument,
   type HeroAlgorithmInfo,
@@ -27,6 +30,10 @@ import {
 } from "@/lib/algorithms";
 import { MAX_ANIMATION_FRAMES } from "@/lib/editor/animation-limits";
 import { EXPORT_FACTORS } from "@/lib/editor/export";
+import {
+  MAX_IMAGE_SIZE,
+  SUPPORTED_FORMAT_NAMES,
+} from "@/lib/editor/load-image";
 import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
 import workPalettes from "@/data/work-palettes.json";
 import { faqStructuredData } from "@/lib/faq";
@@ -39,6 +46,7 @@ import {
   PIXEL_ART_WORK,
 } from "@/lib/home-works";
 import { HOME_FAQ } from "@/lib/home-faq";
+import { POSTER_FIGURE } from "@/lib/home-figures";
 import { paletteHref } from "@/lib/palette-guides";
 import {
   getPalettePreset,
@@ -93,8 +101,46 @@ const INSTRUMENT_PALETTES = VARIANT_PALETTES.map((id): HeroPaletteInfo => {
 const instrumentWork = work(INSTRUMENT_WORK);
 const pixelArtWork = work(PIXEL_ART_WORK);
 const gifWorks = GIF_WORKS.map(work);
+const posterWork = work(POSTER_FIGURE.work);
 
 const MAX_EXPORT_FACTOR = EXPORT_FACTORS.at(-1);
+
+/** Algorithms a family's card lists before "+N more". */
+const FAMILY_LISTED = 4;
+
+/** "a, b and c". */
+const sentenceList = (items: readonly string[], last = "and") =>
+  `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}`;
+
+/**
+ * The short answers above the FAQ: what it costs, where it runs, what goes
+ * in and what comes out. Every number is the editor's own.
+ */
+const FACTS: [term: string, value: React.ReactNode][] = [
+  ["Price", "Free. No account, no watermark."],
+  ["Runs in", "Your browser, on a computer or a phone. Nothing to install."],
+  [
+    "Images in",
+    `${sentenceList(SUPPORTED_FORMAT_NAMES)}, up to ${MAX_IMAGE_SIZE} px a side: larger ones are scaled down. Animated GIFs up to ${MAX_ANIMATION_FRAMES} frames.`,
+  ],
+  [
+    "Files out",
+    `PNG and animated GIF at ×1 to ×${MAX_EXPORT_FACTOR}, SVG, a ZIP with a plate per ink, and plain text from the ASCII algorithms.`,
+  ],
+  [
+    "For print",
+    "A printed width in millimeters, centimeters or inches, which PNGs, plates and SVGs carry with them.",
+  ],
+  [
+    "Privacy",
+    <>
+      Your images stay in this tab, on your device.{" "}
+      <Link href="/privacy" className={textLink}>
+        What the site counts
+      </Link>
+    </>,
+  ],
+];
 
 /** The numbers row under the strip. */
 const STATS: { value: string; label: string }[] = [
@@ -166,7 +212,11 @@ const homeStructuredData = [
       `${ALGORITHMS.length} dithering algorithms`,
       `${PALETTE_PRESETS.length} color palettes`,
       "Pixel art preset",
-      "CMYK separation",
+      "CMYK and RGB separation",
+      "Halftone screens and ASCII art",
+      "A file per ink for screen printing and risograph",
+      "SVG export with vector halftone dots",
+      "Print size in millimeters, centimeters or inches",
       "Local processing, no uploads",
       `PNG and animated GIF export at ×1 to ×${MAX_EXPORT_FACTOR}`,
     ],
@@ -262,7 +312,7 @@ export default function HomePage() {
               data-reveal
               className="flex flex-col items-start gap-5 lg:col-span-5"
             >
-              <p className="text-eyebrow text-fg-muted">The editor</p>
+              <Chapter number={1}>Live</Chapter>
               <h2
                 id="editor-heading"
                 className="font-display text-title text-balance"
@@ -276,7 +326,8 @@ export default function HomePage() {
                 <Link href={workHref(instrumentWork)} className={textLink}>
                   {instrumentWork.title}
                 </Link>{" "}
-                from the gallery.
+                from the gallery. Move a slider and the editor’s own engine
+                dithers it again, on this page.
               </p>
               <Link href="/editor" className={`${textLink} text-sm`}>
                 Open the editor →
@@ -305,7 +356,7 @@ export default function HomePage() {
         <section aria-labelledby="diffusion-heading" className={band}>
           <DiffusionDemo>
             <div data-reveal className="flex flex-col gap-4">
-              <p className="text-eyebrow text-fg-muted">How dithering works</p>
+              <Chapter number={2}>How it works</Chapter>
               <h2 id="diffusion-heading" className="font-display text-title">
                 One pixel at a time.
               </h2>
@@ -322,6 +373,7 @@ export default function HomePage() {
         <section aria-labelledby="algorithms-heading" className={band}>
           <SectionHead
             id="algorithms-heading"
+            number={3}
             eyebrow="Algorithms"
             title={`${ALGORITHMS.length} algorithms, ${FAMILY_COUNT} families.`}
             link={{
@@ -336,59 +388,109 @@ export default function HomePage() {
             through each family’s best-known algorithm. Every algorithm has its
             own page with a before and after.
           </SectionHead>
-          <ul className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {/* Each card's picture, name, description and list sit in rows
+              shared with its neighbors, so the lists start level. A card
+              takes the rows' gap as it is (a gap of its own would leave its
+              short rows too tall), so what parts one line of cards from the
+              next is the margin under each card's list, taken back after
+              the last line. */}
+          <ul className="-mb-8 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {ALGORITHM_CATEGORIES.map((category) => (
               <FamilyCard key={category.id} category={category.id} />
             ))}
           </ul>
         </section>
 
-        <section aria-labelledby="palettes-heading" className={band}>
+        <section aria-labelledby="color-heading" className={band}>
           <SectionHead
-            id="palettes-heading"
-            eyebrow="Palettes"
-            title={
-              <>
+            id="color-heading"
+            number={4}
+            eyebrow="Color"
+            title="Color, four ways."
+          >
+            Every algorithm works in each of the editor’s four color modes. Here
+            is one of them, {algorithmName(VARIANT_ALGORITHMS[0])}, on the same
+            picture in all four.
+          </SectionHead>
+          <ColorModes />
+
+          {/* What the palette mode holds. */}
+          <section
+            aria-labelledby="palettes-heading"
+            className="border-line mt-16 border-t pt-12 lg:mt-20 lg:pt-16"
+          >
+            <div
+              data-reveal
+              className="mb-10 grid gap-x-8 gap-y-5 lg:mb-12 lg:grid-cols-12 lg:items-end"
+            >
+              <h3
+                id="palettes-heading"
+                className="font-display text-heading text-balance lg:col-span-7"
+              >
                 Game Boy, NES, <span className="whitespace-nowrap">PICO-8</span>
                 , CGA. And yours.
-              </>
-            }
+              </h3>
+              <div className="flex flex-col items-start gap-4 lg:col-span-4 lg:col-start-9">
+                <p className="text-fg-muted leading-relaxed">
+                  Dither straight to the colors of a console, a print process or
+                  your own image. Each palette matches by color or by
+                  brightness.
+                </p>
+                <Link href="/palettes" className={`${textLink} text-sm`}>
+                  All {PALETTE_PRESETS.length} palettes →
+                </Link>
+              </div>
+            </div>
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
+              {FEATURED_PALETTES.map(({ palette: id, work: slug }) => {
+                const palette = getPalettePreset(id);
+                return (
+                  palette && (
+                    <PaletteCard
+                      key={id}
+                      name={palette.name}
+                      href={paletteHref(id)}
+                      work={work(slug)}
+                      colors={palette.colors}
+                      detail={`by ${palette.match}`}
+                    />
+                  )
+                );
+              })}
+              <PaletteCard
+                name="Your colors"
+                href="/palettes#group-dynamic"
+                work={work(EXTRACTED_WORK)}
+                colors={workPalettes[EXTRACTED_WORK]}
+                count={`${MIN_PALETTE_COLORS}–${MAX_PALETTE_COLORS}`}
+                detail="from your image"
+              />
+            </ul>
+          </section>
+        </section>
+
+        <section aria-labelledby="print-heading" className={band}>
+          <SectionHead
+            id="print-heading"
+            number={5}
+            eyebrow="Print"
+            title="From the screen to the press."
             link={{
-              label: `All ${PALETTE_PRESETS.length} palettes`,
-              href: "/palettes",
+              label: `Open ${posterWork.title} in the editor`,
+              href: `/editor?work=${posterWork.slug}`,
             }}
           >
-            Dither straight to the colors of a console, a print process or your
-            own image. Each palette matches by color or by brightness.
+            A press lays down ink or leaves the paper bare, which is what a
+            dither draws. The editor writes the files a print shop asks for: a
+            plate per ink, vectors and real sizes.
           </SectionHead>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
-            {FEATURED_PALETTES.map(({ palette: id, work: slug }) => {
-              const palette = getPalettePreset(id);
-              return (
-                palette && (
-                  <PaletteCard
-                    key={id}
-                    name={palette.name}
-                    href={paletteHref(id)}
-                    work={work(slug)}
-                    colors={palette.colors}
-                    detail={`by ${palette.match}`}
-                  />
-                )
-              );
-            })}
-            <PaletteCard
-              name="Your colors"
-              href="/palettes#group-dynamic"
-              work={work(EXTRACTED_WORK)}
-              colors={workPalettes[EXTRACTED_WORK]}
-              count={`${MIN_PALETTE_COLORS}–${MAX_PALETTE_COLORS}`}
-              detail="from your image"
-            />
-          </ul>
+          <PrintChapter />
         </section>
 
         <section aria-label="Pixel art and animated GIFs" className={band}>
+          <Chapter number={6} className="mb-10 lg:mb-12">
+            Pixel art and GIFs
+          </Chapter>
           {/* Side by side, the two articles share rows: the figures, the
               headings and the copy line up. */}
           <div className="grid gap-16 lg:grid-cols-2 lg:gap-x-8 lg:gap-y-5">
@@ -494,7 +596,7 @@ export default function HomePage() {
         <section aria-labelledby="faq-heading" className={cn(band, "mb-8")}>
           <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
             <div data-reveal className="flex flex-col gap-4 lg:col-span-4">
-              <p className="text-eyebrow text-fg-muted">FAQ</p>
+              <Chapter number={7}>Details</Chapter>
               <h2 id="faq-heading" className="font-display text-title">
                 Questions, answered.
               </h2>
@@ -522,7 +624,23 @@ export default function HomePage() {
                 on GitHub.
               </p>
             </div>
-            <div data-reveal className="lg:col-span-7 lg:col-start-6">
+            <div
+              data-reveal
+              className="flex flex-col gap-12 lg:col-span-7 lg:col-start-6"
+            >
+              <dl className="border-line border-t">
+                {FACTS.map(([term, value]) => (
+                  <div
+                    key={term}
+                    className="border-line grid gap-x-6 gap-y-1 border-b py-3.5 sm:grid-cols-4 sm:items-baseline"
+                  >
+                    <dt className="text-label text-fg">{term}</dt>
+                    <dd className="text-fg-muted text-sm leading-relaxed sm:col-span-3">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
               <FaqList faq={HOME_FAQ} className="max-w-none" />
             </div>
           </div>
@@ -533,14 +651,37 @@ export default function HomePage() {
   );
 }
 
+/**
+ * The line above a chapter's title: its number on the page, then what it is
+ * about.
+ */
+function Chapter({
+  number,
+  className,
+  children,
+}: {
+  number: number;
+  className?: string;
+  children: string;
+}) {
+  return (
+    <p className={cn("text-eyebrow text-fg-muted", className)}>
+      <span className="text-fg">{String(number).padStart(2, "0")}</span> ·{" "}
+      {children}
+    </p>
+  );
+}
+
 function SectionHead({
   id,
+  number,
   eyebrow,
   title,
   link,
   children,
 }: {
   id: string;
+  number: number;
   eyebrow: string;
   title: React.ReactNode;
   link?: { label: string; href: string };
@@ -552,7 +693,7 @@ function SectionHead({
       className="mb-12 grid gap-x-8 gap-y-5 lg:mb-16 lg:grid-cols-12 lg:items-end"
     >
       <div className="flex flex-col gap-4 lg:col-span-7">
-        <p className="text-eyebrow text-fg-muted">{eyebrow}</p>
+        <Chapter number={number}>{eyebrow}</Chapter>
         <h2 id={id} className="font-display text-title text-balance">
           {title}
         </h2>
@@ -583,20 +724,23 @@ function crispVars(size: { width: number; height: number }, max: number) {
 
 function FamilyCard({ category }: { category: AlgorithmCategory }) {
   const family = getCategory(category);
-  const members = ALGORITHMS.filter(
-    (algorithm) => algorithm.category === category,
-  );
   const lead = getAlgorithm(FAMILY_LEADS[category].algorithm);
   const slug = FAMILY_LEADS[category].work;
   const shown = slug ? work(slug) : null;
   if (!family || !lead) return null;
-  const others = members.filter((algorithm) => algorithm.slug !== lead.slug);
+  // Numbered as the catalog counts them, like the instrument's counter.
+  const members = ALGORITHMS.flatMap((algorithm, index) =>
+    algorithm.category === category ? [{ algorithm, number: index + 1 }] : [],
+  );
+  const listed = members.slice(0, FAMILY_LISTED);
+  const more = members.length - listed.length;
+  const familyHref = `/algorithms#family-${category}`;
 
   return (
     <li
       data-reveal
       data-reveal-group="families"
-      className="group relative flex flex-col gap-4"
+      className="group relative row-span-4 grid grid-rows-subgrid"
     >
       {/* Square in four columns; in two, no taller than a card and its
           mat. */}
@@ -626,40 +770,61 @@ function FamilyCard({ category }: { category: AlgorithmCategory }) {
           />
         </div>
       )}
-      <div className="flex flex-col gap-1">
-        <p className="text-hint text-fg-muted flex justify-between gap-2">
+      <h3 className="font-display text-heading flex items-baseline justify-between gap-3">
+        {/* Stretched over the picture and the description. */}
+        <Link
+          href={familyHref}
+          className={`group-hover:text-fg-strong after:absolute after:inset-0 ${focusRing}`}
+        >
           {family.name}
-          <span aria-hidden="true" className="text-readout">
-            {members.length}
+        </Link>
+        <span className="font-pixel text-fg-muted font-normal tracking-normal">
+          <span className="sr-only">: </span>
+          {members.length}
+          <span className="sr-only">
+            {members.length === 1 ? " algorithm" : " algorithms"}
           </span>
-        </p>
-        <h3 className="font-display text-heading">
-          {/* Stretched over the whole card. */}
-          <Link
-            href={`/algorithms/${lead.slug}`}
-            className={`group-hover:text-fg-strong after:absolute after:inset-0 ${focusRing}`}
-          >
-            {lead.shortName}
-          </Link>
-        </h3>
-        <p className="text-readout text-fg-subtle">
-          {[lead.author, lead.year].filter(Boolean).join(" · ")}
-        </p>
-      </div>
+        </span>
+      </h3>
       <p className="text-fg-muted text-sm leading-relaxed">
         {family.description}
       </p>
-      <Link
-        href={`/algorithms#family-${category}`}
-        className={`${textLink} relative z-10 self-start text-sm`}
-      >
-        +{others.length} more
-        <span className="sr-only">
-          {" "}
-          {family.name.toLowerCase()}{" "}
-          {others.length === 1 ? "algorithm" : "algorithms"}
-        </span>
-      </Link>
+      {/* Above the card's link: each row opens its own page. */}
+      <div className="relative z-10 mb-8 flex flex-col items-start gap-3">
+        <ol className="border-line flex w-full flex-col border-b">
+          {listed.map(({ algorithm, number }) => (
+            <li
+              key={algorithm.slug}
+              className="border-line flex items-baseline gap-3 border-t py-2"
+            >
+              <span className="text-readout text-fg-subtle">
+                {String(number).padStart(2, "0")}
+              </span>
+              <Link
+                href={`/algorithms/${algorithm.slug}`}
+                className={`hover:text-fg-strong min-w-0 truncate text-sm font-medium ${focusRing}`}
+              >
+                {algorithm.shortName}
+              </Link>
+              {algorithm.slug === lead.slug && (
+                <span className="text-readout text-fg-subtle ml-auto">
+                  pictured
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+        {more > 0 && (
+          <Link href={familyHref} className={`${textLink} text-sm`}>
+            +{more} more
+            <span className="sr-only">
+              {" "}
+              {family.name.toLowerCase()}{" "}
+              {more === 1 ? "algorithm" : "algorithms"}
+            </span>
+          </Link>
+        )}
+      </div>
     </li>
   );
 }
@@ -692,26 +857,10 @@ function PaletteCard({
           alt={workAlt(shown)}
           className="aspect-square"
         />
-        {/* Loads one color at a time as it scrolls in: 360 ms per strip. */}
-        <div
-          aria-hidden="true"
-          data-strip
-          className="flex h-2"
-          style={
-            { "--swatch-step": `${360 / colors.length}ms` } as CSSProperties
-          }
-        >
-          {colors.map((color, index) => (
-            <span
-              key={index}
-              className="flex-1"
-              style={{ backgroundColor: color, "--i": index } as CSSProperties}
-            />
-          ))}
-        </div>
+        <SwatchStrip colors={colors} />
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <h3 className="text-label min-w-0 truncate">
+        <h4 className="text-label min-w-0 truncate">
           {/* Stretched over the whole card. */}
           <Link
             href={href}
@@ -719,7 +868,7 @@ function PaletteCard({
           >
             {name}
           </Link>
-        </h3>
+        </h4>
         <span className="text-readout text-fg-muted">
           {count} · {detail}
         </span>

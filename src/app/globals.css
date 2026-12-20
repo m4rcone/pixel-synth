@@ -403,14 +403,14 @@
    the container; smaller than 1×, it just fits. Set --crisp-width to the
    image's width and --crisp-ratio to its width over its height; the
    container needs a size (`@container-size`). --crisp-slack above 1 lets
-   it overflow by that much (the container crops it) for a scale up. Without
-   round() it fits. */
+   it overflow by that much (the container crops it) for a scale up, never
+   below 1×; under 1 it leaves room around the picture. Without round() it
+   fits. */
 @utility crisp-fit {
-  --crisp-fit: calc(
-    min(100cqw, 100cqh * var(--crisp-ratio)) * var(--crisp-slack, 1)
-  );
+  --crisp-box: min(100cqw, 100cqh * var(--crisp-ratio));
+  --crisp-fit: calc(var(--crisp-box) * var(--crisp-slack, 1));
   flex: none;
-  width: min(var(--crisp-max), var(--crisp-fit));
+  width: min(var(--crisp-max), var(--crisp-fit), var(--crisp-box));
   max-width: none;
   height: auto;
   @supports (width: round(down, 1px, 1px)) {
@@ -418,7 +418,7 @@
       var(--crisp-max),
       max(
         round(down, var(--crisp-fit), var(--crisp-width)),
-        min(var(--crisp-fit), var(--crisp-width))
+        min(var(--crisp-fit), var(--crisp-box), var(--crisp-width))
       )
     );
   }

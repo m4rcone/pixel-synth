@@ -21,6 +21,11 @@ type CompareSliderProps = {
   beforeSizes: string;
   /** Extra classes for the "after" image (e.g. to change its scaling). */
   afterClassName?: string;
+  /**
+   * Drawn over the "after" image, under the "before" one: a canvas holding a
+   * newer render of it, which fills the frame itself.
+   */
+  afterOverlay?: ReactNode;
   /** Initial share of the "before" image shown, in percent. */
   initial?: number;
   /**
@@ -49,6 +54,7 @@ export function CompareSlider({
   height,
   beforeSizes,
   afterClassName,
+  afterOverlay,
   initial = 50,
   crisp = false,
   labels,
@@ -121,6 +127,7 @@ export function CompareSlider({
         draggable={false}
         className={cn("pixelated", imageClass, afterClassName)}
       />
+      {afterOverlay}
       {labels && (
         <div
           className="absolute inset-0"
