@@ -8,6 +8,7 @@ const PAGES = [
   "/editor",
   "/algorithms",
   "/palettes",
+  "/privacy",
   ...ALGORITHMS.map((algorithm) => `/algorithms/${algorithm.slug}`),
   ...PALETTE_GUIDES.map((guide) => `/palettes/${guide.slug}`),
 ];
@@ -52,6 +53,7 @@ test("Open Graph images render", async ({ request }) => {
     "/algorithms",
     `/algorithms/${ALGORITHMS[0].slug}`,
     `/palettes/${PALETTE_GUIDES[0].slug}`,
+    "/privacy",
   ]) {
     const html = await (await request.get(path)).text();
     const image = html.match(

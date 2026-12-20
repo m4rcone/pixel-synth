@@ -162,6 +162,30 @@ test("the footer links to Ko-fi in a new tab", async ({ page }) => {
   }
 });
 
+test("the footer and the privacy page link up", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: "Privacy", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Your images never leave your device.",
+    }),
+  ).toBeFocused();
+  // The contents link to every section.
+  for (const link of await page
+    .getByRole("navigation", { name: "On this page" })
+    .getByRole("link")
+    .all()) {
+    const id = (await link.getAttribute("href"))!.slice(1);
+    await expect(page.locator(`section[id="${id}"]`)).toHaveCount(1);
+  }
+});
+
 test("the footer links palettes to their own pages", async ({ page }) => {
   await page.goto("/");
   const footer = page.getByRole("contentinfo");

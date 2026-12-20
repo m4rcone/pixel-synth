@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import Script from "next/script";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { LogoMark } from "@/components/logo";
 import { Button } from "@/components/ui/button";
+import { textLink } from "@/components/ui/link-styles";
+import { cn } from "@/lib/utils";
 import { GA_MEASUREMENT_ID } from "@/lib/analytics";
 
 type Consent = "granted" | "denied";
@@ -157,25 +160,37 @@ function ConsentBanner({ reopened }: { reopened: boolean }) {
         PixelSynth uses Google Analytics cookies to count visits and see which
         pages are used. Your images never leave your device either way.
       </p>
-      {/* Two equal choices: neither is the filled one. */}
-      <div className="flex gap-2 pt-1 sm:justify-end">
-        <Button
-          ref={firstButton}
-          size="sm"
-          variant="outline"
-          className="max-sm:flex-1"
-          onClick={() => choose("denied")}
+      {/* Two equal choices: neither is the filled one. The privacy link sits
+          left of them, and under them on phones. */}
+      <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+        <Link
+          href="/privacy"
+          className={cn(
+            textLink,
+            "text-sm max-sm:order-last max-sm:self-center",
+          )}
         >
-          Decline
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="max-sm:flex-1"
-          onClick={() => choose("granted")}
-        >
-          Accept
-        </Button>
+          Privacy
+        </Link>
+        <div className="flex gap-2">
+          <Button
+            ref={firstButton}
+            size="sm"
+            variant="outline"
+            className="max-sm:flex-1"
+            onClick={() => choose("denied")}
+          >
+            Decline
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="max-sm:flex-1"
+            onClick={() => choose("granted")}
+          >
+            Accept
+          </Button>
+        </div>
       </div>
     </section>
   );

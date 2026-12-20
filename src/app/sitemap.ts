@@ -61,5 +61,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
         absoluteUrl(palettePreview(id)),
       ),
     })),
+    {
+      url: absoluteUrl("/privacy"),
+      lastModified: lastModified("/privacy"),
+    },
   ];
 }

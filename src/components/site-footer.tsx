@@ -87,6 +87,7 @@ const COLUMNS: {
         href: siteConfig.links.support,
         external: true,
       },
+      { label: "Privacy", href: "/privacy" },
     ],
   },
 ];

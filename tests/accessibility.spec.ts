@@ -42,6 +42,7 @@ test.describe("accessibility", () => {
     "/palettes/nes",
     "/palettes/riso",
     "/palettes",
+    "/privacy",
   ]) {
     test(`has no axe violations on ${route}`, async ({ page }) => {
       await page.goto(route);

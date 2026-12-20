@@ -10,6 +10,9 @@ export const BUG_REPORT_URL = `${repository}/issues/new?template=bug.yml`;
 /** Ideas category of GitHub Discussions (.github/DISCUSSION_TEMPLATE/ideas.yml). */
 export const FEATURE_IDEA_URL = `${repository}/discussions/new?category=ideas`;
 
+/** Q&A category of GitHub Discussions (.github/ISSUE_TEMPLATE/config.yml). */
+export const QUESTION_URL = `${repository}/discussions/new?category=q-a`;
+
 type Size = { width: number; height: number };
 
 export type BugReportContext = {

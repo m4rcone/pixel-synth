@@ -20,6 +20,7 @@ export const siteConfig = {
     "/": "2026-10-08",
     "/editor": "2026-10-08",
     "/palettes": "2026-10-08",
+    "/privacy": "2026-12-19",
   } as Record<string, string>,
   links: {
     /** Author profile (structured data). */
