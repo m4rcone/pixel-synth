@@ -1,34 +1,69 @@
 import type { PaletteId } from "@/lib/palettes";
 import { decodeSettings, encodeSettings } from "./share";
-import { pixelArtSettings } from "./pixel-art";
+import { PIXEL_ART_PRESET, pixelArtLook } from "./pixel-art";
 import {
   DEFAULT_SETTINGS,
+  processedSize,
+  scaleForPixels,
   type EditorSettings,
   type ScreenSettings,
 } from "./settings";
 
 type Size = { width: number; height: number };
 
+/**
+ * How many pixels a look processes: about this many whatever the image's
+ * shape, like the screen it imitates, or the image's own ("full").
+ */
+export type LookResolution = number | "full";
+
 /** A curated look: what it changes from the defaults. */
 export type Preset = {
   id: string;
   name: string;
-  /** One line on the look, shown under its name. */
+  /** One line on the look, read after its name. */
   description: string;
-  patch: (base: EditorSettings, source: Size | null) => Partial<EditorSettings>;
+  resolution: LookResolution;
+  /** What it changes from the defaults, besides the processing scale. */
+  patch: (base: EditorSettings) => Partial<EditorSettings>;
 };
 
 /**
- * What a preset starts from: the defaults, keeping what belongs to the
- * image rather than the look (the processing scale) and the custom palette,
+ * What a preset starts from: the defaults, keeping the custom palette,
  * which is kept like a document.
  */
 export function presetBase(settings: EditorSettings): EditorSettings {
   return {
     ...DEFAULT_SETTINGS,
-    scale: settings.scale,
     color: { ...DEFAULT_SETTINGS.color, custom: settings.color.custom },
   };
+}
+
+/** The processing scale a look's resolution gives an image of `size`. */
+export function resolutionScale(
+  resolution: LookResolution,
+  size: Size,
+): number {
+  return resolution === "full" ? 1 : scaleForPixels(size, resolution);
+}
+
+/**
+ * The scale a look gives the image: its resolution's, or the current one
+ * where that processes the same size (so a look applied again changes
+ * nothing), has no image to size it for or the look has no resolution.
+ */
+function lookScale(
+  resolution: LookResolution | undefined,
+  settings: EditorSettings,
+  source: Size | null,
+): number {
+  if (resolution === undefined || !source) return settings.scale;
+  const scale = resolutionScale(resolution, source);
+  const next = processedSize(source, scale);
+  const now = processedSize(source, settings.scale);
+  return next.width === now.width && next.height === now.height
+    ? settings.scale
+    : scale;
 }
 
 const screen = (patch: Partial<ScreenSettings>): ScreenSettings => ({
@@ -49,12 +84,14 @@ export const PRESETS: Preset[] = [
     id: "pixel-art",
     name: "Pixel art",
     description: "PICO-8 and Bayer 2×2, about 128 × 96 pixels",
-    patch: (base, source) => pixelArtSettings(base, source),
+    resolution: PIXEL_ART_PRESET.targetPixels,
+    patch: pixelArtLook,
   },
   {
     id: "classic-mac",
     name: "Classic Mac",
-    description: "Atkinson in 1-bit, black on white",
+    description: "Atkinson in 1-bit, black on white, about 512 × 342 pixels",
+    resolution: 512 * 342,
     patch: (base) => ({
       algorithm: "atkinson",
       background: "#FFFFFF",
@@ -67,7 +104,8 @@ export const PRESETS: Preset[] = [
   {
     id: "game-boy",
     name: "Game Boy",
-    description: "Four greens, Bayer 4×4",
+    description: "Four greens and Bayer 4×4, about 160 × 144 pixels",
+    resolution: 160 * 144,
     patch: (base) => ({
       algorithm: "bayer-4-4",
       ...palette(base, "gameboy", "brightness"),
@@ -77,6 +115,7 @@ export const PRESETS: Preset[] = [
     id: "newsprint",
     name: "Newsprint",
     description: "Round halftone dots of black ink on paper",
+    resolution: "full",
     patch: (base) => ({
       algorithm: "halftone",
       screen: screen({ size: 6, angle: 45 }),
@@ -92,6 +131,7 @@ export const PRESETS: Preset[] = [
     id: "cmyk-print",
     name: "CMYK print",
     description: "Four process inks, halftone rosettes",
+    resolution: "full",
     patch: (base) => ({
       algorithm: "halftone",
       screen: screen({ size: 6 }),
@@ -99,27 +139,10 @@ export const PRESETS: Preset[] = [
     }),
   },
   {
-    id: "cyanotype",
-    name: "Cyanotype",
-    description: "Prussian blue, error diffusion",
-    patch: (base) => ({
-      algorithm: "floyd-steinberg",
-      ...palette(base, "cyanotype", "brightness"),
-    }),
-  },
-  {
-    id: "riso",
-    name: "Riso",
-    description: "Pink and blue inks, blue noise grain",
-    patch: (base) => ({
-      algorithm: "blue-noise",
-      ...palette(base, "riso", "brightness"),
-    }),
-  },
-  {
     id: "scanlines",
     name: "Scanlines",
     description: "Green lines lifted by the light, like a CRT",
+    resolution: "full",
     patch: (base) => ({
       algorithm: "line-screen",
       screen: screen({ size: 4, angle: 0, displace: 0.5 }),
@@ -131,14 +154,18 @@ export const PRESETS: Preset[] = [
   },
 ];
 
-/** The settings a preset gives, from the current ones. */
+/** The settings a preset gives, from the current ones, at its resolution. */
 export function presetSettings(
   preset: Preset,
   settings: EditorSettings,
   source: Size | null,
 ): EditorSettings {
   const base = presetBase(settings);
-  return { ...base, ...preset.patch(base, source) };
+  return {
+    ...base,
+    ...preset.patch(base),
+    scale: lookScale(preset.resolution, settings, source),
+  };
 }
 
 /** A look the visitor saved, kept in this browser. */
@@ -147,6 +174,11 @@ export type SavedPreset = {
   name: string;
   /** The settings, as a share code (without the processing scale). */
   code: string;
+  /**
+   * The resolution it was saved at, so it keeps its grain on any image.
+   * Looks saved before it was kept have none: they keep the current scale.
+   */
+  resolution?: LookResolution;
 };
 
 export const MAX_PRESET_NAME = 40;
@@ -158,24 +190,47 @@ export function presetCode(settings: EditorSettings): string {
 }
 
 /**
- * The settings a saved preset gives, keeping the current processing scale
- * (and the custom palette, unless the preset carries one); null when its
- * code can't be read any more.
+ * The resolution a look saved now keeps: the image's own at full scale,
+ * else the pixel count processed; none without an image.
+ */
+export function presetResolution(
+  settings: EditorSettings,
+  source: Size | null,
+): LookResolution | undefined {
+  if (!source) return undefined;
+  if (settings.scale >= 1) return "full";
+  const { width, height } = processedSize(source, settings.scale);
+  return width * height;
+}
+
+/**
+ * The settings a saved preset gives: at its resolution (the current scale
+ * for one saved without), keeping the custom palette unless the preset
+ * carries one; null when its code can't be read any more.
  */
 export function savedPresetSettings(
   preset: SavedPreset,
   settings: EditorSettings,
+  source: Size | null,
 ): EditorSettings | null {
   const shared = decodeSettings(preset.code);
   if (!shared) return null;
   return {
     ...shared.settings,
-    scale: settings.scale,
+    scale: lookScale(preset.resolution, settings, source),
     color: {
       ...shared.settings.color,
       custom: shared.custom ?? settings.color.custom,
     },
   };
+}
+
+/** A saved resolution read back from storage, if it is one. */
+function readResolution(value: unknown): LookResolution | undefined {
+  if (value === "full") return value;
+  return typeof value === "number" && Number.isFinite(value) && value >= 1
+    ? Math.round(value)
+    : undefined;
 }
 
 /** Saved presets read back from storage, anything malformed dropped. */
@@ -195,11 +250,15 @@ export function parseSavedPresets(json: string | null): SavedPreset[] {
           item.name.trim().length > 0,
       )
       .slice(0, MAX_SAVED_PRESETS)
-      .map(({ id, name, code }) => ({
-        id,
-        name: name.slice(0, MAX_PRESET_NAME),
-        code,
-      }));
+      .map(({ id, name, code, resolution }) => {
+        const kept = readResolution(resolution);
+        return {
+          id,
+          name: name.slice(0, MAX_PRESET_NAME),
+          code,
+          ...(kept !== undefined && { resolution: kept }),
+        };
+      });
   } catch {
     return [];
   }

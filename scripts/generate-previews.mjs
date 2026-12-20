@@ -123,7 +123,8 @@ const server = await createServer({
 /**
  * The editor's thumbnails: the undithered sample for the empty editor's
  * sample cards, and the Looks strip, the sample in each curated look as the
- * preset would apply it from the defaults. Both twice the size shown.
+ * preset would apply it from the defaults, at the thumbnail's size (or the
+ * look's own resolution, where that is smaller). Both twice the size shown.
  */
 async function renderEditorThumbnails(sample) {
   const { LOOK_THUMB_SIZE, SAMPLE_IMAGE, SAMPLE_THUMB, lookThumbnail } =
@@ -148,14 +149,12 @@ async function renderEditorThumbnails(sample) {
   const scene =
     sample ?? makeSampleScene(SAMPLE_IMAGE.width, SAMPLE_IMAGE.height);
   const size = { width: SAMPLE_IMAGE.width, height: SAMPLE_IMAGE.height };
-  const start = {
-    ...DEFAULT_SETTINGS,
-    scale: LOOK_THUMB_SIZE.width / SAMPLE_IMAGE.width,
-  };
+  const thumbScale = LOOK_THUMB_SIZE.width / SAMPLE_IMAGE.width;
   rmSync(join(root, "public", "looks"), { recursive: true, force: true });
   mkdirSync(join(root, "public", "looks"), { recursive: true });
   for (const preset of PRESETS) {
-    const settings = presetSettings(preset, start, size);
+    const look = presetSettings(preset, DEFAULT_SETTINGS, size);
+    const settings = { ...look, scale: Math.min(look.scale, thumbScale) };
     const { pixels } = renderPixels(scene, settings, { dither: true });
     const path = lookThumbnail(preset.id);
     writeFileSync(join(root, "public", path.slice(1)), encodePng(pixels));

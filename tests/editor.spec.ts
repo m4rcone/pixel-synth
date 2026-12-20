@@ -266,6 +266,39 @@ test("pixel art preset targets ~12k pixels with PICO-8 and Bayer 2×2", async ({
   );
 });
 
+test("each look sets its own resolution, and saved looks keep theirs", async ({
+  page,
+}) => {
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel(/drop an image/i).setInputFiles(SPHERE);
+  const width = page.getByLabel("Output size");
+  const look = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+
+  await look("Pixel art").click();
+  await expect(width).toHaveValue("111");
+  // Back to the image's own pixels, not pixel art's.
+  await look("Newsprint").click();
+  await expect(width).toHaveValue("250");
+  // About the Game Boy's 160 × 144 pixels: 152 × 152.
+  await look("Game Boy").click();
+  await expect(width).toHaveValue("152");
+
+  // A look saved at pixel art's size comes back at it.
+  await look("Pixel art").click();
+  await page.getByRole("button", { name: "Save look" }).click();
+  await page.getByLabel("Look name").fill("Tiny");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Save look" })).toBeHidden();
+  await look("Newsprint").click();
+  await expect(width).toHaveValue("250");
+  await look("Tiny").click();
+  await expect(width).toHaveValue("111");
+  await expect(look("Tiny")).toHaveAttribute("aria-pressed", "true");
+});
+
 test("output width field sets the processing scale", async ({ page }) => {
   await page.goto("/editor");
   await page.waitForLoadState("networkidle");

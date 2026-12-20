@@ -82,6 +82,27 @@ export function processedSize(
   };
 }
 
+/**
+ * The short side an image brought to a pixel count keeps at least, so a
+ * panorama doesn't collapse into a strip.
+ */
+export const MIN_SHORT_SIDE = 48;
+
+/**
+ * The processing scale that brings an image of `size` to about `pixels`
+ * pixels whatever its shape (its short side at least
+ * {@link MIN_SHORT_SIDE}), within the editor's range and never enlarging.
+ */
+export function scaleForPixels(
+  { width, height }: { width: number; height: number },
+  pixels: number,
+): number {
+  if (width <= 0 || height <= 0) return 1;
+  const byArea = Math.sqrt(pixels / (width * height));
+  const byShortSide = MIN_SHORT_SIDE / Math.min(width, height);
+  return Math.min(1, Math.max(MIN_SCALE, byArea, byShortSide));
+}
+
 /** A catalog algorithm, or "none": plain nearest-color quantization. */
 export type DitherChoice = AlgorithmId | "none";
 

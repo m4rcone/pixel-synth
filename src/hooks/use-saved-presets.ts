@@ -5,6 +5,7 @@ import {
   MAX_PRESET_NAME,
   MAX_SAVED_PRESETS,
   parseSavedPresets,
+  type LookResolution,
   type SavedPreset,
 } from "@/lib/editor/presets";
 
@@ -55,14 +56,18 @@ function subscribe(listener: () => void) {
 export function useSavedPresets() {
   const presets = useSyncExternalStore(subscribe, read, () => NONE);
 
-  const save = useCallback((name: string, code: string) => {
-    const preset = {
-      id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-      name: name.trim().slice(0, MAX_PRESET_NAME),
-      code,
-    };
-    return write([preset, ...read()].slice(0, MAX_SAVED_PRESETS));
-  }, []);
+  const save = useCallback(
+    (name: string, code: string, resolution?: LookResolution) => {
+      const preset: SavedPreset = {
+        id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+        name: name.trim().slice(0, MAX_PRESET_NAME),
+        code,
+        ...(resolution !== undefined && { resolution }),
+      };
+      return write([preset, ...read()].slice(0, MAX_SAVED_PRESETS));
+    },
+    [],
+  );
 
   const remove = useCallback((id: string) => {
     write(read().filter((preset) => preset.id !== id));

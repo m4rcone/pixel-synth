@@ -8,6 +8,7 @@ import { sameValue } from "@/lib/editor/history";
 import {
   MAX_PRESET_NAME,
   presetCode,
+  presetResolution,
   PRESETS,
   presetSettings,
   savedPresetSettings,
@@ -98,7 +99,7 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
         description: "Saved in this browser",
         thumbnail: null,
         apply: (current: EditorSettings) =>
-          savedPresetSettings(preset, current),
+          savedPresetSettings(preset, current, size),
         kind: "saved",
         saved: { preset, index },
       })),
@@ -227,7 +228,7 @@ export function PresetsMenu() {
 
 /** Rendered only while the menu is open. */
 function SaveLookForm() {
-  const { settings } = useEditorState();
+  const { settings, source } = useEditorState();
   const { presets: saved, save, remove } = useSavedPresets();
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
@@ -242,7 +243,12 @@ function SaveLookForm() {
             event.preventDefault();
             const trimmed = name.trim();
             if (!trimmed) return;
-            if (save(trimmed, presetCode(settings))) {
+            const size = source && {
+              width: source.pixels.width,
+              height: source.pixels.height,
+            };
+            const resolution = presetResolution(settings, size);
+            if (save(trimmed, presetCode(settings), resolution)) {
               setName("");
               setMessage(`${trimmed} saved.`);
             } else {
