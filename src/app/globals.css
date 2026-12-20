@@ -23,6 +23,9 @@
   /* The mat: image wells, the editor's canvas, code, segmented tracks. */
   --sunken: #0e0e0e;
   --well: #0e0e0e;
+  /* Behind transparent pixels, as the editor's canvas draws them. */
+  --checker-light: #303030;
+  --checker-dark: #1a1a1a;
 
   /* Ink. */
   --fg: #f2f2f2; /* 16.3:1 on paper */
@@ -393,6 +396,49 @@
     );
     max-width: none;
   }
+}
+
+/* A work on its page: the largest whole scale (1×, 2×, …, up to
+   --crisp-max wide) at which it fits its container both ways, centered by
+   the container; smaller than 1×, it just fits. Set --crisp-width to the
+   image's width and --crisp-ratio to its width over its height; the
+   container needs a size (`@container-size`). Without round() it fits. */
+@utility crisp-fit {
+  --crisp-fit: min(100cqw, 100cqh * var(--crisp-ratio));
+  flex: none;
+  width: min(var(--crisp-max), var(--crisp-fit));
+  max-width: none;
+  height: auto;
+  @supports (width: round(down, 1px, 1px)) {
+    width: min(
+      var(--crisp-max),
+      max(
+        round(down, var(--crisp-fit), var(--crisp-width)),
+        min(var(--crisp-fit), var(--crisp-width))
+      )
+    );
+  }
+}
+
+/* The box a work's page shows it in. */
+@utility h-work {
+  height: clamp(20rem, 46.2vw, 41.5rem);
+}
+
+/* The gallery's grid: as many columns at least 340 px wide as fit. */
+@utility grid-works {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21.25rem), 1fr));
+  gap: clamp(2.5rem, 3.9vw, 3.5rem) 1.5rem;
+}
+
+/* Behind transparent pixels: the editor's checkerboard, 8 px cells. */
+@utility bg-checker {
+  background: repeating-conic-gradient(
+      var(--checker-light) 0 25%,
+      var(--checker-dark) 0 50%
+    )
+    0 0 / 1rem 1rem;
 }
 
 /* ----------------------------------------------------------------------------

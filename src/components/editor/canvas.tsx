@@ -43,7 +43,8 @@ const DIVIDER_GRAB = 16;
 const SPLIT_STEP = 0.05;
 /** Checkerboard behind transparent pixels: cell size (CSS px) and shades. */
 const CHECKER_CELL = 8;
-// Neutral grays, like the image well: no tint over the user's colors.
+// Neutral grays, like the image well: no tint over the user's colors. The
+// gallery's `bg-checker` draws the same (--checker-light, --checker-dark).
 const CHECKER_SHADES = ["#303030", "#1a1a1a"];
 
 /**

@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { isAlgorithmId } from "@/lib/algorithms";
 import { pixelArtSettings } from "@/lib/editor/pixel-art";
 import type { EditorSettings } from "@/lib/editor/settings";
 import { decodeSettings, SHARE_PARAM } from "@/lib/editor/share";
 import { defaultMatch, isPaletteId, resolvePaletteId } from "@/lib/palettes";
+import { getWork } from "@/lib/works";
 import { useLoadSample } from "@/hooks/use-load-sample";
+import { useLoadWork } from "@/hooks/use-load-work";
 import { usePixelArtPreset } from "@/hooks/use-pixel-art-preset";
 
 /**
@@ -21,6 +23,9 @@ import { usePixelArtPreset } from "@/hooks/use-pixel-art-preset";
  * so `?sample=1&preset=pixel-art` opens straight on the pixelated sample;
  * `?sample=animated` loads the animated sample instead.
  * `/editor?s=<code>` (from "Share settings") applies every shared setting.
+ * `/editor?work=<slug>` (a gallery work's "Open in editor") opens the work
+ * with its recipe, in place of any image already open, then leaves the
+ * address: going back to it must not open the work over later edits.
  */
 export function SettingsFromUrl() {
   const params = useSearchParams();
@@ -36,10 +41,13 @@ export function SettingsFromUrl() {
         ? sampleParam
         : null;
   const shared = params.get(SHARE_PARAM);
+  const workSlug = params.get("work");
   const { status, source } = useEditorState();
   const { update, commit, setError, setNextLoadSettings } = useEditorActions();
   const applyPixelArt = usePixelArtPreset();
   const { loadSample } = useLoadSample();
+  const { loadWork } = useLoadWork();
+  const router = useRouter();
   const sampleRequested = useRef(false);
 
   // The preset is sized for the image: apply it now, or with the next one in
@@ -64,6 +72,22 @@ export function SettingsFromUrl() {
     // Only on arrival: a later "close image" must not reload the sample.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sample]);
+
+  useEffect(() => {
+    if (!workSlug) return;
+    const work = getWork(workSlug);
+    if (!work) {
+      setError("This work isn’t in the gallery. Check the link.");
+      return;
+    }
+    void loadWork(work);
+    const rest = new URLSearchParams(params);
+    rest.delete("work");
+    const query = rest.toString();
+    router.replace(query ? `/editor?${query}` : "/editor", { scroll: false });
+    // Only react to a new link, not to the images that follow it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workSlug]);
 
   useEffect(() => {
     if (!shared) return;

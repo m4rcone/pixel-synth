@@ -89,8 +89,10 @@ export type SettingsUpdate =
   | ((settings: EditorSettings) => Partial<EditorSettings>);
 
 /**
- * Settings to apply together with the next image loaded, sized for it (the
- * pixel art preset of a `?preset=` link). `name` is reported to analytics.
+ * Settings to apply together with an image, sized for it: the pixel art
+ * preset of a `?preset=` link, waiting for the next image (its `name` is
+ * reported to analytics), or a gallery work's recipe, which comes with its
+ * own.
  */
 export type NextLoadSettings = {
   name: string;

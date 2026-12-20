@@ -20,7 +20,7 @@ function MenuIcon() {
   );
 }
 
-/** The three places, behind a menu button, where the bar has no room. */
+/** The site's places, behind a menu button, where the bar has no room. */
 export function MobileNav({
   current,
   className,

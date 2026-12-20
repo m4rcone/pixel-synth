@@ -9,6 +9,8 @@ export const OG_SIZE = { width: 1200, height: 630 };
 const PADDING = 64;
 const BAR_HEIGHT = 88;
 const GAP = 64;
+/** The caption's font size, in Geist Mono. */
+const CAPTION_PX = 20;
 
 /** Static instances of the site's fonts (next/og can't read variable ones). */
 const fonts = Promise.all(
@@ -74,7 +76,12 @@ export async function renderOgImage({
 }) {
   const [src, fontData] = await Promise.all([publicDataUrl(image), fonts]);
   const lines = Array.isArray(title) ? title : [title];
-  const column = OG_SIZE.width - PADDING * 2 - GAP - imageSize.width;
+  // The image's side is as wide as the image or its caption, whichever is
+  // wider (Geist Mono's glyphs are 0.6em wide), so a long caption under a
+  // narrow image stays inside the margin.
+  const captionWidth = Math.ceil([...caption].length * CAPTION_PX * 0.6);
+  const aside = Math.max(imageSize.width, captionWidth);
+  const column = OG_SIZE.width - PADDING * 2 - GAP - aside;
   const titlePx = titleSize(lines, column);
 
   return new ImageResponse(
@@ -190,8 +197,21 @@ export async function renderOgImage({
         </div>
 
         {/* The image at actual size, its palette flush under it. */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <div style={{ display: "flex", flexDirection: "column" }}>
+        <div
+          style={{
+            width: aside,
+            display: "flex",
+            flexDirection: "column",
+            gap: 18,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignSelf: "flex-start",
+            }}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
             <img
               src={src}
@@ -213,7 +233,7 @@ export async function renderOgImage({
           <div
             style={{
               fontFamily: "Geist Mono",
-              fontSize: 20,
+              fontSize: CAPTION_PX,
               color: C.fgMuted,
             }}
           >

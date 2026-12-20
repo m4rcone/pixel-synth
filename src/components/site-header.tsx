@@ -10,19 +10,22 @@ import { cn } from "@/lib/utils";
 export { NAV_ITEMS, type NavId };
 
 /**
- * The three places as links. The current one is in ink, after a small
+ * The site's places as links. The current one is in ink, after a small
  * square; the others are graphite.
  */
 export function NavLinks({
   current,
+  tight = false,
   className,
 }: {
   current?: NavId;
+  /** Closer together, beside a page's tools (the editor's bar). */
+  tight?: boolean;
   className?: string;
 }) {
   return (
     <nav aria-label="Primary" className={className}>
-      <ul className="flex items-center gap-1 lg:gap-4">
+      <ul className={cn("flex items-center gap-1", !tight && "lg:gap-4")}>
         {NAV_ITEMS.map((item) => {
           const active = item.id === current;
           return (
@@ -51,7 +54,7 @@ export function NavLinks({
 
 /**
  * The top bar of every page: paper, a hairline below, sticky. The logo and
- * the three places on the left; the page's tools (the editor's file, history
+ * the site's places on the left; the page's tools (the editor's file, history
  * and Export) or the way into the editor on the right. Phones swap the
  * links for a menu.
  */
@@ -93,6 +96,7 @@ export function SiteHeader({
         )}
         <NavLinks
           current={current}
+          tight={tools}
           className={cn(
             "max-md:hidden",
             !tools && "md:ml-4 lg:ml-8",

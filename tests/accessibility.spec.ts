@@ -42,6 +42,11 @@ test.describe("accessibility", () => {
     "/palettes/nes",
     "/palettes/riso",
     "/palettes",
+    "/gallery",
+    // A still, a transparent one and an animation with its pause button.
+    "/gallery/the-great-wave",
+    "/gallery/frankfort-rose",
+    "/gallery/horse-in-motion",
     "/privacy",
   ]) {
     test(`has no axe violations on ${route}`, async ({ page }) => {
@@ -60,6 +65,8 @@ test.describe("accessibility", () => {
       "/algorithms/floyd-steinberg",
       "/palettes",
       "/palettes/game-boy",
+      "/gallery",
+      "/gallery/the-great-wave",
       "/privacy",
       "/no-such-page",
     ]) {
@@ -358,6 +365,8 @@ test.describe("accessibility on a phone", () => {
     "/algorithms/bayer-4-4",
     "/palettes",
     "/palettes/cga",
+    "/gallery",
+    "/gallery/horse-in-motion",
   ]) {
     test(`has no axe violations on ${route}`, async ({ page }) => {
       await page.goto(route);

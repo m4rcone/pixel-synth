@@ -10,6 +10,7 @@
  * title in kebab case and a public URL, /gallery/<slug>: never change one.
  */
 
+import { exportFileName } from "@/lib/editor/file-name";
 import {
   PRESETS,
   presetBase,
@@ -453,30 +454,55 @@ export function workScale(work: Work) {
 }
 
 /**
- * A card's picture: the work itself (its first frame) at the largest whole
- * scale that fits the card, or, when the work is larger than the card, its
- * recipe rendered again at the card's size, to be shown 1:1.
+ * A card's picture, always shown 1:1 (and the work's social image): the
+ * work itself (its first frame) where it fits the card as it is, enlarged in
+ * whole pixels where it fits several times over, or, larger than the card,
+ * its recipe rendered again at the card's size. The generator makes the
+ * last two from `scale`, the processing scale, and `enlarge`.
  */
 export function workCard(work: Work) {
   const result = workResult(work);
-  const factor = Math.floor(fit(result, CARD_BOX));
-  if (factor >= 1) {
+  const settings = workSettings(work);
+  const enlarge = Math.floor(fit(result, CARD_BOX));
+  if (enlarge === 1) {
     return {
       src: result.still,
       width: result.width,
       height: result.height,
-      factor,
-      scale: workSettings(work).scale,
+      enlarge,
+      scale: settings.scale,
     };
   }
-  const scale = Math.min(
-    workSettings(work).scale,
-    fit(work.original, CARD_BOX),
-  );
+  const src = `/gallery/${work.slug}-card.png`;
+  if (enlarge > 1) {
+    return {
+      src,
+      width: result.width * enlarge,
+      height: result.height * enlarge,
+      enlarge,
+      scale: settings.scale,
+    };
+  }
+  const scale = Math.min(settings.scale, fit(work.original, CARD_BOX));
+  return { src, ...processedSize(work.original, scale), enlarge: 1, scale };
+}
+
+/** The work as its page offers it: the file the editor saves at 1×. */
+export function workDownload(work: Work) {
+  const extension = isAnimated(work) ? "gif" : "png";
   return {
-    src: `/gallery/${work.slug}-card.png`,
-    ...processedSize(work.original, scale),
-    factor: 1,
-    scale,
+    href: workResult(work).src,
+    name: exportFileName(
+      workOriginal(work).name,
+      workSettings(work),
+      1,
+      extension,
+    ),
+    format: extension.toUpperCase(),
   };
+}
+
+/** Whether the recipe leaves the paper out: shown on a checkerboard. */
+export function isTransparent(work: Work) {
+  return workSettings(work).background === null;
 }

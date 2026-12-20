@@ -18,9 +18,10 @@ export const siteConfig = {
   /** Pages updated since `updated`, by path. */
   pageUpdates: {
     "/": "2026-10-08",
-    "/editor": "2026-10-08",
+    "/editor": "2026-12-20",
+    "/gallery": "2026-12-20",
     "/palettes": "2026-10-08",
-    "/privacy": "2026-12-19",
+    "/privacy": "2026-12-20",
   } as Record<string, string>,
   links: {
     /** Author profile (structured data). */

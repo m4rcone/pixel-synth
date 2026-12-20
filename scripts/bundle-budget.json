@@ -4,8 +4,11 @@
     "/algorithms": 92,
     "/algorithms/[slug]": 93,
     "/editor": 137,
+    "/gallery": 80,
+    "/gallery/[slug]": 80,
     "/palettes": 92,
     "/palettes/[slug]": 94,
+    "/privacy": 58,
     "worker": 27
   }
 }

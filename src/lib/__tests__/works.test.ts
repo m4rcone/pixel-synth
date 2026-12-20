@@ -3,14 +3,16 @@ import { getAlgorithm } from "@/lib/algorithms";
 import { decodeSettings, encodeSettings } from "@/lib/editor/share";
 import { DEFAULT_SETTINGS } from "@/lib/editor/settings";
 import { isPaletteId } from "@/lib/palettes";
-import { WORK_GUIDES } from "@/lib/work-guides";
+import { sourceCounts, spellNumber, WORK_GUIDES } from "@/lib/work-guides";
 import {
   CARD_BOX,
   getWork,
   isAnimated,
+  isTransparent,
   WORK_BOX,
   WORK_CATEGORIES,
   workCard,
+  workDownload,
   workResult,
   workScale,
   workSettings,
@@ -85,17 +87,55 @@ describe("gallery works", () => {
         expect(work.original.delay, work.slug).toBeGreaterThan(0);
       }
       const card = workCard(work);
-      expect(card.width * card.factor, work.slug).toBeLessThanOrEqual(
-        CARD_BOX.width,
-      );
-      expect(card.height * card.factor, work.slug).toBeLessThanOrEqual(
-        CARD_BOX.height,
-      );
+      expect(card.width, work.slug).toBeLessThanOrEqual(CARD_BOX.width);
+      expect(card.height, work.slug).toBeLessThanOrEqual(CARD_BOX.height);
+      // Enlarged only in whole pixels, and only the work itself.
+      expect(Number.isInteger(card.enlarge), work.slug).toBe(true);
+      if (card.enlarge > 1) {
+        expect(card.width, work.slug).toBe(result.width * card.enlarge);
+        expect(card.scale, work.slug).toBe(workSettings(work).scale);
+      }
     }
+  });
+
+  it("names a download like the editor's own export at 1×", () => {
+    expect(workDownload(getWork("the-great-wave")!)).toEqual({
+      href: "/gallery/the-great-wave.png",
+      name: "the-great-wave-halftone-cmyk.png",
+      format: "PNG",
+    });
+    expect(workDownload(getWork("horse-in-motion")!)).toEqual({
+      href: "/gallery/horse-in-motion.gif",
+      name: "horse-in-motion-bayer-4-4-gameboy.gif",
+      format: "GIF",
+    });
+  });
+
+  it("knows which work leaves the paper out", () => {
+    expect(WORKS.filter(isTransparent).map(({ slug }) => slug)).toEqual([
+      "frankfort-rose",
+    ]);
   });
 });
 
 describe("gallery copy", () => {
+  it("counts every work under one of its sources", () => {
+    const counts = sourceCounts();
+    expect(Object.values(counts).reduce((a, b) => a + b)).toBe(WORKS.length);
+    expect(counts.drawn).toBe(1);
+  });
+
+  it("spells counts in words", () => {
+    expect([0, 1, 13, 20, 23, 99].map(spellNumber)).toEqual([
+      "zero",
+      "one",
+      "thirteen",
+      "twenty",
+      "twenty-three",
+      "ninety-nine",
+    ]);
+  });
+
   it("has a guide for every work and no other", () => {
     expect(Object.keys(WORK_GUIDES).sort()).toEqual(
       WORKS.map((work) => work.slug).sort(),

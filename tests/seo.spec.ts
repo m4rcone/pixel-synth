@@ -2,15 +2,18 @@ import { expect, test } from "@playwright/test";
 import { ALGORITHMS } from "../src/lib/algorithms";
 import { PALETTE_GUIDES } from "../src/lib/palette-guides";
 import { siteConfig } from "../src/lib/site";
+import { WORKS } from "../src/lib/works";
 
 const PAGES = [
   "/",
   "/editor",
   "/algorithms",
   "/palettes",
+  "/gallery",
   "/privacy",
   ...ALGORITHMS.map((algorithm) => `/algorithms/${algorithm.slug}`),
   ...PALETTE_GUIDES.map((guide) => `/palettes/${guide.slug}`),
+  ...WORKS.map((work) => `/gallery/${work.slug}`),
 ];
 
 test("the sitemap lists every page", async ({ request }) => {
@@ -53,6 +56,10 @@ test("Open Graph images render", async ({ request }) => {
     "/algorithms",
     `/algorithms/${ALGORITHMS[0].slug}`,
     `/palettes/${PALETTE_GUIDES[0].slug}`,
+    "/gallery",
+    // A transparent work, and an animated one (its card is a still).
+    "/gallery/frankfort-rose",
+    "/gallery/horse-in-motion",
     "/privacy",
   ]) {
     const html = await (await request.get(path)).text();

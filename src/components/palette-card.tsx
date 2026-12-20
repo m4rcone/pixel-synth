@@ -6,7 +6,7 @@ import { paletteStripes } from "@/lib/palettes";
 import { PALETTE_PREVIEW_FOCUS, PALETTE_PREVIEW_SIZE } from "@/lib/samples";
 
 /**
- * A palette in a gallery: the sample dithered to it, its colors as a strip,
+ * A palette on the palettes page: the sample dithered to it, its colors as a strip,
  * then name, size and matching. The title link covers the card.
  */
 export function PaletteCard({

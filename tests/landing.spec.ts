@@ -44,7 +44,7 @@ test("a palette cartridge opens that palette's page", async ({ page }) => {
   ).toBeFocused();
 });
 
-test("a cartridge without a page opens its card in the gallery", async ({
+test("a cartridge without a page opens its card on the palettes page", async ({
   page,
 }) => {
   await page.goto("/");
@@ -192,7 +192,7 @@ test("the footer links palettes to their own pages", async ({ page }) => {
   await expect(
     footer.getByRole("link", { name: "Game Boy", exact: true }),
   ).toHaveAttribute("href", "/palettes/game-boy");
-  // A palette without a page still lands on its gallery card.
+  // A palette without a page still lands on its card on /palettes.
   await expect(
     footer.getByRole("link", { name: "Grayscale 4", exact: true }),
   ).toHaveAttribute("href", "/palettes#palette-grayscale-4");

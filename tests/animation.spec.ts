@@ -212,7 +212,9 @@ test("the animated sample takes a pending pixel art preset", async ({
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/editor?preset=pixel-art");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: /^Animated sample/ }).click();
+  await page
+    .getByRole("button", { name: "animated sample", exact: true })
+    .click();
 
   // 360×240 → 136×91, every frame rendered with the preset.
   await expect(page.locator('[aria-live="polite"]')).toContainText(

@@ -50,12 +50,15 @@ type EditorActions = {
    * Reads an image file (animated GIFs decode in the render worker) and
    * loads it. Only the latest request loads: one that another upload, paste
    * or sample overtakes resolves to null. `file` can be a function that
-   * fetches it, so a sample counts as requested from the click. Throws an
-   * ImageLoadError with a user-facing message.
+   * fetches it, so a sample counts as requested from the click. `recipe`:
+   * settings the image comes with (a gallery work's), unless a preset is
+   * waiting for the next image. Throws an ImageLoadError with a user-facing
+   * message.
    */
   openImage: (
     file: File | (() => Promise<File>),
     origin: "own" | "sample",
+    recipe?: NextLoadSettings,
   ) => Promise<SourceImage | null>;
   /** Sets (or with null, clears) settings for the next image loaded. */
   setNextLoadSettings: (next: NextLoadSettings | null) => void;
@@ -180,7 +183,12 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       if (held.image !== sourceRef.current) closeSource(held.image);
     };
 
-    const load = (source: SourceImage, own: boolean, offerUndo = true) => {
+    const load = (
+      source: SourceImage,
+      own: boolean,
+      offerUndo = true,
+      recipe?: NextLoadSettings,
+    ) => {
       const previous = sourceRef.current;
       const previousOwn = ownUnsavedRef.current;
       release();
@@ -191,23 +199,47 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       resetView();
       // Playback starts paused for people who prefer reduced motion.
       setPlaying(!!source.animation && !prefersReducedMotion());
-      const next = nextLoad.current;
+      // A preset waiting for the next image (a `?preset=` link) is what the
+      // visitor came to try: it wins over a work's recipe.
+      const waiting = nextLoad.current;
       nextLoad.current = null;
+      const next = waiting ?? recipe ?? null;
+      // The settings it brings, as the reducer applies them: a step to undo
+      // when they change the committed ones.
+      const current = stateRef.current;
+      const brought =
+        next &&
+        current.status === "ready" &&
+        (() => {
+          const { width, height } = source.pixels;
+          const settings = {
+            ...current.settings,
+            ...next.settings(current.settings, { width, height }),
+          };
+          return sameValue(settings, current.committed) ? null : settings;
+        })();
       dispatch({ type: "load", source, next, own });
-      if (next) track("preset_applied", { preset: next.name });
+      if (waiting) track("preset_applied", { preset: waiting.name });
       if (!previous || !offerUndo) return;
 
       const held = { image: previous, own: previousOwn, by: source };
       replaced.current = {
         ...held,
         dismiss: toast({
-          message: "Image replaced. The settings stay.",
+          message: brought
+            ? "Image and settings replaced."
+            : "Image replaced. The settings stay.",
           action: {
             label: "Undo",
             onClick: () => {
               if (replaced.current?.image !== held.image) return;
               if (sourceRef.current !== held.by) return;
               replaced.current = null;
+              // The settings before it too, unless they changed since.
+              if (brought) {
+                latestPreview.current += 1;
+                dispatch({ type: "undo", expect: brought });
+              }
               load(held.image, held.own, false);
             },
           },
@@ -219,11 +251,11 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     };
 
     return {
-      openImage: (file, origin) =>
+      openImage: (file, origin, recipe) =>
         openLatest(latestOpen, file, {
           read: (resolved) => loadImageFile(resolved, getRenderer()),
           close: closeSource,
-          load: (image) => load(image, origin === "own"),
+          load: (image) => load(image, origin === "own", true, recipe),
           setOpening: (opening) => dispatch({ type: "opening", opening }),
         }),
       setNextLoadSettings: (next) => {

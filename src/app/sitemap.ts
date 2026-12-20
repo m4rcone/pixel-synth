@@ -11,6 +11,7 @@ import {
 } from "@/lib/samples";
 import { ALGORITHM_GUIDES } from "@/lib/algorithm-guides";
 import { absoluteUrl, pageUpdated, siteConfig } from "@/lib/site";
+import { workResult, WORKS } from "@/lib/works";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = (path: string, own?: string) =>
@@ -46,6 +47,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
         ),
       ],
     },
+    {
+      url: absoluteUrl("/gallery"),
+      lastModified: lastModified("/gallery"),
+      images: WORKS.map((work) => absoluteUrl(workResult(work).still)),
+    },
+    ...WORKS.map((work) => ({
+      url: absoluteUrl(`/gallery/${work.slug}`),
+      lastModified: lastModified("/gallery"),
+      images: [absoluteUrl(workResult(work).src)],
+    })),
     ...ALGORITHMS.map((algorithm) => ({
       url: absoluteUrl(`/algorithms/${algorithm.slug}`),
       lastModified: lastModified(

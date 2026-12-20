@@ -8,7 +8,6 @@
 //                          and its animated version (GIF)
 //   public/palettes/       palette previews of the sample, pixel art preset
 //   public/looks/          the sample in each of the editor's curated looks
-//                          (and public/samples/…-thumb.png, the sample cards')
 //   public/landing/        hero variants (algorithm × palette), the dithered
 //                          animated sample
 //   src/data/sample-extracted-palette.json  colors of the "From image" preview
@@ -16,7 +15,7 @@
 //                          the app icons, from the mark in src/lib/brand.ts
 //   public/no-signal.png   the 404 page's static
 //   public/gallery/        the gallery's works (src/lib/works.ts) dithered
-//                          with their recipes, the cards' renders, and the
+//                          with their recipes, the cards' pictures, and the
 //                          animations' GIFs and first frames; and the drawn
 //                          work's original (scripts/overworld-scene.mjs)
 //
@@ -133,22 +132,14 @@ const server = await createServer({
 });
 
 /**
- * The editor's thumbnails: the undithered sample for the empty editor's
- * sample cards, and the Looks strip, the sample in each curated look as the
- * preset would apply it from the defaults, at the thumbnail's size (or the
- * look's own resolution, where that is smaller). Both twice the size shown.
+ * The editor's thumbnails: the Looks strip, the sample in each curated look
+ * as the preset would apply it from the defaults, at the thumbnail's size
+ * (or the look's own resolution, where that is smaller), twice the size
+ * shown.
  */
 async function renderEditorThumbnails(sample) {
-  const { LOOK_THUMB_SIZE, SAMPLE_IMAGE, SAMPLE_THUMB, lookThumbnail } =
+  const { LOOK_THUMB_SIZE, SAMPLE_IMAGE, lookThumbnail } =
     await server.ssrLoadModule("/src/lib/samples.ts");
-  writeFileSync(
-    join(root, "public", SAMPLE_THUMB.src.slice(1)),
-    encodePng(
-      makeSampleScene(SAMPLE_THUMB.width, SAMPLE_THUMB.height, { samples: 3 }),
-    ),
-  );
-  console.log(`→ ${SAMPLE_THUMB.src}`);
-
   const { PRESETS, presetSettings } = await server.ssrLoadModule(
     "/src/lib/editor/presets.ts",
   );
@@ -254,6 +245,9 @@ async function renderGallery() {
   const { decodeAnimation, encodeAnimation } = await server.ssrLoadModule(
     "/src/lib/editor/animation.ts",
   );
+  // The editor's own encoder: a palette PNG where the colors allow, so a
+  // work's PNG is the file the editor saves at 1×.
+  const png = await server.ssrLoadModule("/src/lib/editor/png.ts");
 
   const file = (path) => join(root, "public", path.slice(1));
   const sameSize = (path, image, size) => {
@@ -263,9 +257,15 @@ async function renderGallery() {
       );
     }
   };
-  const write = (path, pixels, size) => {
-    sameSize(path, pixels, size);
-    writeFileSync(file(path), encodePng(pixels));
+  /** Writes `pixels` as a PNG, enlarged `factor` times (nearest-neighbor). */
+  const write = async (path, pixels, size, factor = 1) => {
+    sameSize(
+      path,
+      { width: pixels.width * factor, height: pixels.height * factor },
+      size,
+    );
+    const blob = await png.encodePng(pixels, factor);
+    writeFileSync(file(path), Buffer.from(await blob.arrayBuffer()));
     console.log(`→ ${path}`);
   };
   const decode = async (input) => {
@@ -286,7 +286,7 @@ async function renderGallery() {
     if (name !== "originals") rmSync(join(gallery, name), { recursive: true });
   }
   const overworld = WORKS.find((work) => work.slug === "overworld");
-  write(
+  await write(
     workOriginal(overworld).src,
     await decode(Buffer.from(overworldSvg())),
     overworld.original,
@@ -296,7 +296,9 @@ async function renderGallery() {
     const original = workOriginal(work);
     const settings = workSettings(work);
     const result = workResult(work);
+    // The source and the work, each its first frame for an animation.
     let source;
+    let dithered;
     if (isAnimated(work)) {
       const animation = decodeAnimation(readFileSync(file(original.src)));
       if (animation?.frames.length !== original.frames) {
@@ -306,33 +308,35 @@ async function renderGallery() {
       }
       source = animation.frames[0];
       sameSize(original.src, source, original);
-      const dithered = renderAnimation(animation.frames, settings, {
+      const { frames } = renderAnimation(animation.frames, settings, {
         dither: true,
       });
       writeFileSync(
         file(result.src),
-        encodeAnimation(dithered.frames, animation.delays, 0),
+        encodeAnimation(frames, animation.delays, 0),
       );
       console.log(`→ ${result.src}`);
-      write(result.still, dithered.frames[0], result);
-      write(original.still, source, original);
+      dithered = frames[0];
+      await write(result.still, dithered, result);
+      await write(original.still, source, original);
     } else {
       source = await decode(file(original.src));
       sameSize(original.src, source, original);
-      write(
-        result.src,
-        renderPixels(source, settings, { dither: true }).pixels,
-        result,
-      );
+      dithered = renderPixels(source, settings, { dither: true }).pixels;
+      await write(result.src, dithered, result);
     }
+    // The card: the work enlarged, or rendered again at the card's size.
     const card = workCard(work);
     if (card.src !== result.still) {
-      const scaled = { ...settings, scale: card.scale };
-      write(
-        card.src,
-        renderPixels(source, scaled, { dither: true }).pixels,
-        card,
-      );
+      const pixels =
+        card.enlarge > 1
+          ? dithered
+          : renderPixels(
+              source,
+              { ...settings, scale: card.scale },
+              { dither: true },
+            ).pixels;
+      await write(card.src, pixels, card, card.enlarge);
     }
   }
 }

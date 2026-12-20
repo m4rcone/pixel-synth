@@ -31,6 +31,7 @@ const COLUMNS: {
     title: "Editor",
     links: [
       { label: "Open the editor", href: "/editor" },
+      { label: "Gallery", href: "/gallery" },
       { label: "Try the sample", href: "/editor?sample=1" },
       { label: "Try an animated GIF", href: "/editor?sample=animated" },
       { label: "Pixel art preset", href: PIXEL_ART_LINK },

@@ -34,16 +34,6 @@ export const ANIMATED_SAMPLE = {
 } as const;
 
 /**
- * The sample, undithered, on the empty editor's sample cards: 192×128,
- * shown at half that.
- */
-export const SAMPLE_THUMB = {
-  src: "/samples/synthwave-sunset-thumb.png",
-  width: 192,
-  height: 128,
-} as const;
-
-/**
  * The editor's Looks strip: the sample in each curated look
  * (src/lib/editor/presets.ts), 144 px wide, shown at half that. The pixel
  * art look keeps its own pixel count, so it comes out a little smaller.

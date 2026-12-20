@@ -27,7 +27,6 @@ import {
   palettePreview,
   PIXEL_ART_PREVIEW,
   SAMPLE_IMAGE,
-  SAMPLE_THUMB,
 } from "@/lib/samples";
 import { PRESETS } from "@/lib/editor/presets";
 import {
@@ -93,13 +92,6 @@ describe("generated assets", () => {
       expect(pngSize(palettePreview(id))).toEqual(PALETTE_PREVIEW_SIZE);
     },
   );
-
-  it("has the sample card's thumbnail at its declared size", () => {
-    expect(pngSize(SAMPLE_THUMB.src)).toEqual({
-      width: SAMPLE_THUMB.width,
-      height: SAMPLE_THUMB.height,
-    });
-  });
 
   it.each(PRESETS.map((p) => p.id))("has a %s look thumbnail", (id) => {
     const { width, height } = pngSize(lookThumbnail(id));

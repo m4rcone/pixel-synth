@@ -369,3 +369,71 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
 export function getWorkGuide(slug: string): WorkGuide | undefined {
   return WORK_GUIDES[slug];
 }
+
+/** The gallery's sources, by the hosts of the works' source links. */
+const COLLECTIONS = {
+  met: ["www.metmuseum.org"],
+  cleveland: ["clevelandart.org"],
+  nasa: ["images.nasa.gov", "epic.gsfc.nasa.gov"],
+  commons: ["commons.wikimedia.org"],
+  drawn: ["github.com"],
+} satisfies Record<string, string[]>;
+
+/** How many works come from each source, for the gallery's copy. */
+export function sourceCounts(): Record<keyof typeof COLLECTIONS, number> {
+  const hosts = Object.values(WORK_GUIDES).map(
+    (guide) => new URL(guide.source.href).hostname,
+  );
+  const count = (names: string[]) =>
+    hosts.filter((host) => names.includes(host)).length;
+  return {
+    met: count(COLLECTIONS.met),
+    cleveland: count(COLLECTIONS.cleveland),
+    nasa: count(COLLECTIONS.nasa),
+    commons: count(COLLECTIONS.commons),
+    drawn: count(COLLECTIONS.drawn),
+  };
+}
+
+const UNITS = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+];
+const TENS = [
+  "",
+  "",
+  "twenty",
+  "thirty",
+  "forty",
+  "fifty",
+  "sixty",
+  "seventy",
+  "eighty",
+  "ninety",
+];
+
+/** A count in words, as the gallery's copy spells it: "twenty-three". */
+export function spellNumber(n: number): string {
+  if (!Number.isInteger(n) || n < 0 || n > 99) return String(n);
+  if (n < 20) return UNITS[n];
+  const unit = n % 10;
+  return TENS[Math.floor(n / 10)] + (unit ? `-${UNITS[unit]}` : "");
+}

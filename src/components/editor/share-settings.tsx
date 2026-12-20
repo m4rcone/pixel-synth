@@ -25,10 +25,10 @@ export function ShareSettings() {
           type="button"
           aria-label="Share settings"
           disabled={status === "empty"}
-          className={cn(iconButton, "lg:flex lg:w-auto lg:gap-1.5 lg:px-3")}
+          className={cn(iconButton, "xl:flex xl:w-auto xl:gap-1.5 xl:px-3")}
         >
           <Link2 className="size-4.5" aria-hidden="true" />
-          <span aria-hidden="true" className="text-label max-lg:hidden">
+          <span aria-hidden="true" className="text-label max-xl:hidden">
             Share
           </span>
         </button>

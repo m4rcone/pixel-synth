@@ -1,27 +1,51 @@
 "use client";
 
 import type { ChangeEvent } from "react";
-import { LoaderCircle, Lock, Play, Upload } from "lucide-react";
-import { useEditorState } from "@/contexts/editor-context";
+import Link from "next/link";
+import { LoaderCircle, Lock, Upload } from "lucide-react";
+import { resetSettings, useEditorState } from "@/contexts/editor-context";
+import { sameValue } from "@/lib/editor/history";
 import {
   MAX_IMAGE_SIZE,
   SUPPORTED_FORMATS_SHORT,
   SUPPORTED_IMAGE_TYPES,
 } from "@/lib/editor/load-image";
-import { ANIMATED_SAMPLE, SAMPLE_IMAGE, SAMPLE_THUMB } from "@/lib/samples";
 import { cn } from "@/lib/utils";
+import {
+  getWork,
+  isTransparent,
+  workCard,
+  workResult,
+  WORKS,
+  type Work,
+} from "@/lib/works";
 import { useCommandKey } from "@/hooks/use-command-key";
 import { useImageDrop, useOpenOwnImage } from "@/hooks/use-image-drop";
 import { useLoadSample } from "@/hooks/use-load-sample";
+import { useLoadWork } from "@/hooks/use-load-work";
 import { buttonVariants } from "@/components/ui/button";
-import { focusRing } from "@/components/ui/link-styles";
+import { focusRing, textLink } from "@/components/ui/link-styles";
+
+/** The works to start from, and where each thumbnail's crop centers. */
+const STARTERS = [
+  { slug: "the-great-wave", focus: "32% 38%" },
+  { slug: "overworld", focus: "70% 40%" },
+  { slug: "earthrise", focus: "50% 30%" },
+  { slug: "wheat-field-with-cypresses", focus: "50% 50%" },
+  { slug: "free-flight", focus: "52% 22%" },
+  { slug: "frankfort-rose", focus: "55% 22%" },
+].map(({ slug, focus }) => ({ work: getWork(slug)!, focus }));
 
 export function ImageDropzone() {
-  const { opening } = useEditorState();
+  const { opening, settings } = useEditorState();
   const { isDragging, handlers } = useImageDrop();
   const openFile = useOpenOwnImage();
   const { loadSample, loading: loadingSample } = useLoadSample();
+  const { loadWork, loading: loadingWork } = useLoadWork();
   const command = useCommandKey();
+  // Settings of their own (from a link, or tried before an image): a work
+  // brings only its picture, so they see those settings on it.
+  const ownSettings = !sameValue(settings, resetSettings(settings));
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -29,9 +53,9 @@ export function ImageDropzone() {
     if (file) void openFile(file, "upload");
   }
 
-  // Unavailable while a sample loads, but never `disabled`: a focused
-  // button that turns disabled drops focus to the page.
-  const sampleBusy = loadingSample !== null;
+  // Unavailable while a sample or work loads, but never `disabled`: a
+  // focused button that turns disabled drops focus to the page.
+  const sampleBusy = loadingSample !== null || loadingWork !== null;
   // The user's own image (an upload, paste or drop) is being read.
   const openingOwn = opening && !sampleBusy;
 
@@ -40,7 +64,7 @@ export function ImageDropzone() {
     <div
       {...handlers}
       className={cn(
-        "relative flex min-h-140 items-center justify-center px-6 pt-12 pb-28 transition-colors sm:pb-24 lg:h-full",
+        "@container relative flex min-h-140 items-center justify-center px-6 pt-12 pb-28 transition-colors sm:pb-24 lg:h-full",
         isDragging && "bg-raised/60",
       )}
     >
@@ -52,7 +76,7 @@ export function ImageDropzone() {
         )}
       />
 
-      <div className="relative flex w-full max-w-xl flex-col items-center text-center">
+      <div className="relative flex w-full max-w-5xl flex-col items-center text-center">
         <DitheredPicture
           className={cn(
             "h-12 w-16 transition-colors",
@@ -112,33 +136,42 @@ export function ImageDropzone() {
           )}
         </div>
 
-        <p id="dropzone-samples" className="text-eyebrow text-fg-muted mt-14">
-          No image handy? Try one
+        <p id="dropzone-works" className="text-eyebrow text-fg-muted mt-14">
+          {ownSettings
+            ? "No image handy? Try your settings on a work"
+            : "No image handy? Start from a work"}
         </p>
         <ul
-          aria-labelledby="dropzone-samples"
-          className="mt-4 grid w-full gap-3 sm:grid-cols-2"
+          aria-labelledby="dropzone-works"
+          className="mt-5 grid w-full gap-3 text-left @xl:grid-cols-2 @4xl:grid-cols-3"
         >
-          <li>
-            <SampleCard
-              title="Synthwave sunset"
-              meta={`PNG · ${SAMPLE_IMAGE.width} × ${SAMPLE_IMAGE.height}`}
-              loading={loadingSample === "still"}
-              busy={sampleBusy}
-              onClick={() => loadSample("still")}
-            />
-          </li>
-          <li>
-            <SampleCard
-              title="Animated sample"
-              meta={`GIF · ${ANIMATED_SAMPLE.frames} frames`}
-              animated
-              loading={loadingSample === "animated"}
-              busy={sampleBusy}
-              onClick={() => loadSample("animated")}
-            />
-          </li>
+          {STARTERS.map(({ work, focus }) => (
+            <li key={work.slug} className="min-w-0">
+              <WorkButton
+                work={work}
+                focus={focus}
+                loading={loadingWork === work.slug}
+                busy={sampleBusy}
+                onClick={() => loadWork(work, { recipe: !ownSettings })}
+              />
+            </li>
+          ))}
         </ul>
+        <p className="text-fg-muted mt-5 text-sm">
+          <Link href="/gallery" className={textLink}>
+            All {WORKS.length} works in the gallery
+          </Link>{" "}
+          · or try the{" "}
+          <button
+            type="button"
+            onClick={() => !sampleBusy && loadSample("animated")}
+            aria-disabled={sampleBusy}
+            className={cn(textLink, "aria-disabled:cursor-default")}
+          >
+            {loadingSample === "animated" ? "loading…" : "animated sample"}
+          </button>{" "}
+          (GIF)
+        </p>
       </div>
 
       {/* Readouts along the bottom of the frame: formats, size limit and
@@ -162,57 +195,61 @@ export function ImageDropzone() {
   );
 }
 
-/** One of the samples to try: its thumbnail, name and what it is. */
-function SampleCard({
-  title,
-  meta,
-  animated = false,
+/**
+ * A work to start from: a crop of its card 1:1, its title and recipe. With
+ * the visitor's own settings, only its picture opens.
+ */
+function WorkButton({
+  work,
+  focus,
   loading,
   busy,
   onClick,
 }: {
-  title: string;
-  meta: string;
-  animated?: boolean;
+  work: Work;
+  /** The crop's center, as an object-position. */
+  focus: string;
   loading: boolean;
   busy: boolean;
   onClick: () => void;
 }) {
+  // The picture at 1×: the work itself where its card enlarges it.
+  const card = workCard(work);
+  const src = card.enlarge > 1 ? workResult(work).still : card.src;
   return (
     <button
       type="button"
       onClick={() => !busy && onClick()}
       aria-disabled={busy}
       className={cn(
-        "bg-surface border-line hover:border-line-strong flex w-full items-center gap-3 rounded-xl border p-2 pr-4 text-left transition-colors aria-disabled:cursor-default",
+        "bg-surface border-line hover:border-line-strong flex w-full items-center gap-3.5 rounded-xl border p-2.5 text-left transition-colors aria-disabled:cursor-default",
         busy && !loading && "opacity-60",
         focusRing,
       )}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={SAMPLE_THUMB.src}
+        src={src}
         alt=""
-        width={SAMPLE_THUMB.width / 2}
-        height={SAMPLE_THUMB.height / 2}
-        className="bg-well h-16 w-24 shrink-0"
+        width={112}
+        height={84}
+        className={cn(
+          "pixelated h-21 w-28 shrink-0 object-none",
+          isTransparent(work) ? "bg-checker" : "bg-well",
+        )}
+        style={{ objectPosition: focus }}
       />
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="text-label text-fg flex items-center gap-1.5">
+        <span className="text-cta text-fg flex items-center gap-1.5 font-semibold">
           {loading && (
             <LoaderCircle
-              className="size-3.5 animate-spin"
+              className="size-3.5 shrink-0 animate-spin"
               aria-hidden="true"
             />
           )}
-          {loading ? "Loading…" : title}
+          {loading ? "Loading…" : work.title}
         </span>
-        <span className="text-readout text-fg-muted flex items-center gap-1.5 whitespace-nowrap">
-          {animated && (
-            <Play className="size-3 fill-current" aria-hidden="true" />
-          )}
-          {meta}
-        </span>
+        <span className="text-readout text-fg-muted">{work.short}</span>
       </span>
     </button>
   );

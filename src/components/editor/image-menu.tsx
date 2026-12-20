@@ -42,10 +42,10 @@ const item = cn(
  * The file pill: the image's name and sizes. It shrinks, truncating the
  * name, to leave the logo and links room; from lg it sits halfway between
  * the links and the tools, and from xl at the bar's center, narrow enough to
- * clear the links.
+ * clear the links (wider from 2xl, where the center is farther from them).
  */
 const pill =
-  "md:bg-raised md:hover:bg-hover md:flex md:h-9 md:w-auto md:max-w-md md:min-w-0 md:shrink md:gap-2 md:px-3.5 md:mr-auto lg:mx-auto xl:absolute xl:left-1/2 xl:mx-0 xl:max-w-sm xl:-translate-x-1/2";
+  "md:bg-raised md:hover:bg-hover md:flex md:h-9 md:w-auto md:max-w-md md:min-w-0 md:shrink md:gap-2 md:px-3.5 md:mr-auto lg:mx-auto xl:absolute xl:left-1/2 xl:mx-0 xl:max-w-76 xl:-translate-x-1/2 2xl:max-w-sm";
 
 /**
  * The image's menu, behind its file pill (an ellipsis on phones): open or

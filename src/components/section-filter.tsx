@@ -133,6 +133,28 @@ export function FilterSection({
   );
 }
 
+/**
+ * An item of one list the bar filters (the gallery's works), shown while
+ * All or its own option is picked.
+ */
+export function FilterItem({
+  value,
+  className,
+  children,
+}: {
+  /** The option that shows it. */
+  value: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [selected] = useContext(FilterContext);
+  return (
+    <li hidden={selected !== null && selected !== value} className={className}>
+      {children}
+    </li>
+  );
+}
+
 function Chip({
   pressed,
   onClick,

@@ -8,7 +8,7 @@
  */
 type Events = {
   image_loaded: {
-    source: "upload" | "paste" | "sample" | "sample_animated";
+    source: "upload" | "paste" | "sample" | "sample_animated" | "work";
     animated: boolean;
   };
   export: { format: "png" | "gif"; scale: number };

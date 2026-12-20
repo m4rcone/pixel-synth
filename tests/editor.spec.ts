@@ -373,15 +373,29 @@ test("'None' is offered as a no-dithering choice", async ({ page }) => {
   );
 });
 
-test("the empty editor loads the sample image", async ({ page }) => {
+test("the empty editor starts from a work, with its settings", async ({
+  page,
+}) => {
   await page.goto("/editor");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: /^Synthwave sunset/ }).click();
+  await expect(
+    page.getByText("No image handy? Start from a work"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^The Great Wave/ }).click();
 
   await expect(
     page.getByRole("application", { name: "Processed image canvas" }),
   ).toBeVisible();
-  await expect(page.getByLabel("Output size")).toHaveValue("1800");
+  await expect(page.getByLabel("Output size")).toHaveValue("800");
+  await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
+    "Halftone",
+  );
+  await expect(
+    page.getByRole("button", { name: "CMYK", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Image menu/ })).toContainText(
+    "the-great-wave.jpg",
+  );
 });
 
 test("?palette= switches to palette mode with that palette", async ({
@@ -389,7 +403,11 @@ test("?palette= switches to palette mode with that palette", async ({
 }) => {
   await page.goto("/editor?palette=gameboy&algorithm=bayer-4-4");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: /^Synthwave sunset/ }).click();
+  // Settings of the visitor's own: a work brings only its picture.
+  await expect(
+    page.getByText("No image handy? Try your settings on a work"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^The Great Wave/ }).click();
 
   await expect(
     page.getByRole("button", { name: "Palette", exact: true }),
@@ -434,7 +452,7 @@ test("palette cards open the editor with that palette", async ({ page }) => {
   await page.getByRole("link", { name: "Use Cyanotype in the editor" }).click();
   await expect(page).toHaveURL(/\/editor\?palette=cyanotype$/);
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: /^Synthwave sunset/ }).click();
+  await page.getByRole("button", { name: /^Free flight/ }).click();
   await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
     "Cyanotype",
   );
@@ -447,11 +465,12 @@ test("the palettes page link applies the full pixel art preset", async ({
   await page.waitForLoadState("networkidle");
   await page.getByRole("link", { name: "Try the pixel art preset" }).click();
   await expect(page).toHaveURL(/\/editor\?preset=pixel-art$/);
-  // The visitor picks the image: here, the sample.
-  await page.getByRole("button", { name: /^Synthwave sunset/ }).click();
+  // The visitor picks the image, here a work: the waiting preset wins over
+  // its recipe.
+  await page.getByRole("button", { name: /^Earthrise/ }).click();
 
-  // Sample 1800×1200 → 136×91, rendered on arrival.
-  await expect(page.getByLabel("Output size")).toHaveValue("136");
+  // Earthrise 800×600 → 128×96, rendered on arrival.
+  await expect(page.getByLabel("Output size")).toHaveValue("128");
   await expect(
     page.getByRole("button", { name: "Reset", exact: true }),
   ).toBeVisible();
@@ -556,7 +575,7 @@ test("a settings link reopens the editor with the same look", async ({
   const { pathname, search } = new URL(link);
   await other.goto(pathname + search);
   await other.waitForLoadState("networkidle");
-  await other.getByRole("button", { name: /^Synthwave sunset/ }).click();
+  await other.getByRole("button", { name: /^The Great Wave/ }).click();
 
   // Dithered right away, with every shared setting.
   await expect(
@@ -1194,11 +1213,11 @@ test("an image loaded with a pending preset renders once", async ({ page }) => {
   });
   await page.goto("/editor?preset=pixel-art");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: /^Synthwave sunset/ }).click();
+  await page.getByRole("button", { name: /^Earthrise/ }).click();
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
-  await expect(page.getByLabel("Output size")).toHaveValue("136");
+  await expect(page.getByLabel("Output size")).toHaveValue("128");
   expect(
     await page.evaluate(
       () => (window as unknown as { renders: number }).renders,
