@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import extractedColors from "@/data/sample-extracted-palette.json";
 import { getAlgorithm } from "@/lib/algorithms";
 import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
+import { paletteDescription } from "@/lib/palette-descriptions";
 import {
   guideForPalette,
   paletteGroupId,
@@ -110,7 +111,7 @@ const structuredData = [
         position: index + 1,
         url: absoluteUrl(paletteHref(palette.id)),
         name: palette.name,
-        description: palette.description,
+        description: paletteDescription(palette.id),
         image: absoluteUrl(palettePreview(palette.id)),
       })),
     },
@@ -314,7 +315,7 @@ function PresetCard({
       href={guide ? `/palettes/${guide.slug}` : `/editor?palette=${preset.id}`}
       opensEditor={!guide}
       meta={`${preset.colors.length} · ${MATCH_LABEL[preset.match]}`}
-      description={preset.description}
+      description={paletteDescription(preset.id)}
       colors={preset.colors}
       preview={{
         src: palettePreview(preset.id),

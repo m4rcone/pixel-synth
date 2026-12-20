@@ -26,6 +26,7 @@ import { getAlgorithm, getCategory } from "@/lib/algorithms";
 import { relativeLuminance } from "@/lib/editor/color";
 import { hexToRgb } from "@/lib/editor/pixels";
 import { faqStructuredData } from "@/lib/faq";
+import { paletteDescription } from "@/lib/palette-descriptions";
 import {
   getPaletteGuide,
   gplFile,
@@ -489,7 +490,7 @@ export default async function PaletteGuidePage({
                         name={other.name}
                         href={`/palettes/${other.slug}`}
                         meta={`${preset.colors.length} · by ${preset.match}`}
-                        description={preset.description}
+                        description={paletteDescription(preset.id)}
                         colors={preset.colors}
                         preview={{
                           src: palettePreview(preset.id),
