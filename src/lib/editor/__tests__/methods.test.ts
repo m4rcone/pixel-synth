@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ALGORITHMS, type AlgorithmId } from "@/lib/algorithms";
+import {
+  ALGORITHMS,
+  unmixedAlgorithm,
+  type AlgorithmId,
+  type AlgorithmInfo,
+} from "@/lib/algorithms";
 import { separate } from "../cmyk";
 import {
   linearLuminance,
@@ -209,6 +214,67 @@ describe("new error diffusions", () => {
     expect(Math.abs(mean(out, 0) / 255 - 64 / 255)).toBeLessThan(0.06);
     expect(colorsOf(out)).toEqual(new Set(["0,0,0", "255,255,255"]));
   });
+});
+
+describe("palette mixing", () => {
+  /** Hues across, light down: colors a palette has to mix. */
+  const colorful = (width = 48, height = 32) => {
+    const pixels = createPixels(width, height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const u = x / (width - 1);
+        const v = y / (height - 1);
+        pixels.data.set(
+          [u * 255, v * 255, (1 - u) * 255, 255],
+          (y * width + x) * 4,
+        );
+      }
+    }
+    return pixels;
+  };
+  const render = (
+    algorithm: string,
+    color: Partial<typeof DEFAULT_SETTINGS.color>,
+  ) =>
+    renderPixels(
+      colorful(),
+      {
+        ...DEFAULT_SETTINGS,
+        algorithm: algorithm as AlgorithmId,
+        color: { ...DEFAULT_SETTINGS.color, ...color },
+      },
+      { dither: true },
+    ).pixels.data;
+  const mixing = (ALGORITHMS as readonly AlgorithmInfo[]).filter(
+    (algorithm) => algorithm.unmixed,
+  );
+
+  it("names a real algorithm for each that mixes", () => {
+    expect(mixing.map((algorithm) => algorithm.slug)).toEqual([
+      "knoll",
+      "yliluoma",
+    ]);
+    for (const algorithm of mixing) {
+      expect(unmixedAlgorithm(algorithm), algorithm.slug).not.toBeNull();
+    }
+  });
+
+  it.each(mixing.map((algorithm) => [algorithm.slug, algorithm] as const))(
+    "%s gives its Bayer matrix's pixels with no colors to mix, not with them",
+    (slug, algorithm) => {
+      const bayer = unmixedAlgorithm(algorithm)!.slug;
+      const pico8 = { mode: "palette", palette: "pico8" } as const;
+      for (const color of [
+        { mode: "mono" },
+        { mode: "cmyk" },
+        { ...pico8, match: "brightness" },
+      ] as const) {
+        expect(render(slug, color), color.mode).toEqual(render(bayer, color));
+      }
+      const byColor = { ...pico8, match: "color" } as const;
+      expect(render(slug, byColor)).not.toEqual(render(bayer, byColor));
+    },
+  );
 });
 
 describe("threshold, scan order and seed", () => {

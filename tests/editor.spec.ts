@@ -1523,3 +1523,32 @@ test("presets apply a look in one step that undo takes back", async ({
     .click();
   await expect(mine).toHaveCount(0);
 });
+
+test("Knoll and Yliluoma say when they come down to their Bayer matrix", async ({
+  page,
+}) => {
+  await page.goto("/editor?sample=1&algorithm=yliluoma");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  const hint = page.getByText("Yliluoma mixes palette colors");
+  await expect(hint).toContainText(
+    "in 1-bit it gives the same result as Bayer 8×8",
+  );
+  await expect(
+    page.getByRole("combobox", { name: "Algorithm" }),
+  ).toHaveAccessibleDescription(/Bayer 8×8/);
+
+  // With colors to mix, the hint goes.
+  await page.getByRole("button", { name: "Use PICO-8" }).click();
+  await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
+    "PICO-8",
+  );
+  await expect(hint).toBeHidden();
+
+  // Matched by brightness, there is nothing to mix again.
+  await page.getByRole("button", { name: "Brightness", exact: true }).click();
+  await expect(hint).toContainText("matched by brightness");
+  await page.getByRole("button", { name: "Match by color" }).click();
+  await expect(hint).toBeHidden();
+});

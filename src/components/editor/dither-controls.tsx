@@ -1,7 +1,12 @@
 "use client";
 
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
-import { getAlgorithm } from "@/lib/algorithms";
+import {
+  getAlgorithm,
+  previewPalette,
+  unmixedAlgorithm,
+} from "@/lib/algorithms";
+import { isPaletteId } from "@/lib/palettes";
 import {
   DEFAULT_SETTINGS,
   effectiveScan,
@@ -12,6 +17,7 @@ import {
   type ScreenSettings,
   type ScreenShape,
 } from "@/lib/editor/settings";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
@@ -32,6 +38,12 @@ const SHAPES: { value: ScreenShape; label: string }[] = [
 /** Line Screen distances are in line spacings, so they scale with the screen. */
 const lines = (value: number) =>
   `${Number.isInteger(value) ? value : value.toFixed(2)} ${value === 1 ? "line" : "lines"}`;
+/** Why an algorithm that mixes palette colors has none to mix here. */
+const UNMIXED_WHY = {
+  mono: "in 1-bit it gives",
+  cmyk: "CMYK dithers each ink alone, so it gives",
+  palette: "matched by brightness, it gives",
+} as const;
 const LINEAR_HINT =
   "Dithers the light itself, so midtones keep their brightness. Off, the classic look: midtones come out lighter.";
 
@@ -41,10 +53,11 @@ export function DitherControls() {
   const disabled = status === "empty";
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
-  const category =
+  const algorithm =
     settings.algorithm !== "none"
-      ? getAlgorithm(settings.algorithm)?.category
+      ? getAlgorithm(settings.algorithm)
       : undefined;
+  const category = algorithm?.category;
   const errorDiffusion = category === "error-diffusion";
   const setScreen = (set: typeof update, patch: Partial<ScreenSettings>) =>
     set(({ screen }) => ({ screen: { ...screen, ...patch } }));
@@ -54,6 +67,23 @@ export function DitherControls() {
   const scan = effectiveScan(settings.algorithm, settings.scan);
   // Palettes pick the nearest color; the threshold is 1-bit's (mono, inks).
   const thresholded = settings.color.mode !== "palette";
+  // Knoll and Yliluoma mix palette colors: with none to mix, they give their
+  // Bayer matrix's very pixels, so the hint says so and offers colors.
+  const { mode, match } = settings.color;
+  const unmixed =
+    algorithm && !(mode === "palette" && match === "color")
+      ? unmixedAlgorithm(algorithm)
+      : null;
+  const mixPalette = algorithm && previewPalette(algorithm);
+  const mixWith =
+    mode === "palette"
+      ? { label: "Match by color", palette: settings.color.palette }
+      : mixPalette && isPaletteId(mixPalette.id)
+        ? { label: `Use ${mixPalette.name}`, palette: mixPalette.id }
+        : undefined;
+  const hints = [shimmers && "algorithm-hint", unmixed && "algorithm-mix-hint"]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className="flex flex-col gap-4">
@@ -65,13 +95,41 @@ export function DitherControls() {
           value={settings.algorithm}
           onChange={(algorithm) => apply({ algorithm })}
           disabled={disabled}
-          describedBy={shimmers ? "algorithm-hint" : undefined}
+          describedBy={hints || undefined}
         />
         {shimmers && (
           <p id="algorithm-hint" className="text-fg-muted text-hint">
             Error diffusion can shimmer between frames; Bayer or Blue Noise stay
             stable.
           </p>
+        )}
+        {unmixed && algorithm && (
+          <div className="flex flex-col items-start gap-2">
+            <p id="algorithm-mix-hint" className="text-fg-muted text-hint">
+              {algorithm.shortName} mixes palette colors: {UNMIXED_WHY[mode]}{" "}
+              the same result as {unmixed.name}.
+            </p>
+            {mixWith && (
+              <Button
+                type="button"
+                variant="quiet"
+                size="sm"
+                disabled={disabled}
+                onClick={() =>
+                  apply(({ color }) => ({
+                    color: {
+                      ...color,
+                      mode: "palette",
+                      palette: mixWith.palette,
+                      match: "color",
+                    },
+                  }))
+                }
+              >
+                {mixWith.label}
+              </Button>
+            )}
+          </div>
         )}
       </div>
 

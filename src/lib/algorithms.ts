@@ -64,6 +64,12 @@ export type AlgorithmInfo = {
    * differ from others with one: in 1-bit, Knoll is Bayer 4×4.
    */
   previewPalette?: { id: string; name: string };
+  /**
+   * For the algorithms that mix palette colors: the one they come down to
+   * where there are no colors to mix (1-bit, CMYK's inks, a palette matched
+   * by brightness), pixel for pixel.
+   */
+  unmixed?: string;
 };
 
 /**
@@ -300,6 +306,7 @@ export const ALGORITHMS = [
     author: "Thomas Knoll (Adobe)",
     preview: "/specimens/knoll.png",
     previewPalette: { id: "pico8", name: "PICO-8" },
+    unmixed: "bayer-4-4",
   },
   {
     slug: "yliluoma",
@@ -314,6 +321,7 @@ export const ALGORITHMS = [
     author: "Joel Yliluoma",
     preview: "/specimens/yliluoma.png",
     previewPalette: { id: "pico8", name: "PICO-8" },
+    unmixed: "bayer-8-8",
   },
   {
     slug: "random-dither",
@@ -403,6 +411,14 @@ export function getCategory(category: AlgorithmCategory) {
 /** The palette an algorithm's preview is drawn with; null for 1-bit. */
 export function previewPalette(algorithm: AlgorithmInfo) {
   return algorithm.previewPalette ?? null;
+}
+
+/**
+ * What an algorithm that mixes palette colors gives where there are none
+ * to mix (see `unmixed`); null for the others.
+ */
+export function unmixedAlgorithm(algorithm: AlgorithmInfo): Algorithm | null {
+  return algorithm.unmixed ? (getAlgorithm(algorithm.unmixed) ?? null) : null;
 }
 
 /** How the preview is drawn: "1-bit", or the palette's name. */
