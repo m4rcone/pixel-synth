@@ -31,6 +31,12 @@ export const ALGORITHM_CATEGORIES = [
     description:
       "A grid of dots or lines, turned to an angle like a print screen, grows with the tone. Screen size, angle and dot shape are adjustable.",
   },
+  {
+    id: "ascii",
+    name: "ASCII",
+    description:
+      "The image is cut into cells and each becomes a character of a built-in pixel font, picked by its tone. Choose the characters, type your own or flow a text across the image.",
+  },
 ] as const;
 
 export type AlgorithmCategory = (typeof ALGORITHM_CATEGORIES)[number]["id"];
@@ -46,10 +52,11 @@ export type AlgorithmInfo = {
   description: string;
   /**
    * How involved the method is, not its speed: "low" for a fixed threshold
-   * per pixel, "medium" for error diffusion (sequential, with an error
-   * buffer) or a rotated screen, "high" when the threshold matrix itself is
-   * built by optimization (void-and-cluster) or each color's mix of palette
-   * colors is searched for (Knoll, Yliluoma).
+   * per pixel or a character per cell, "medium" for error diffusion
+   * (sequential, with an error buffer), a rotated screen or edges found
+   * first, "high" when the threshold matrix itself is built by optimization
+   * (void-and-cluster) or each color's mix of palette colors is searched
+   * for (Knoll, Yliluoma).
    */
   complexity: "low" | "medium" | "high";
   year: string | null;
@@ -387,6 +394,32 @@ export const ALGORITHMS = [
     year: null,
     author: null,
     preview: "/specimens/cross-hatch.png",
+  },
+  {
+    slug: "ascii",
+    name: "ASCII",
+    shortName: "ASCII",
+    category: "ascii",
+    era: "classic",
+    description:
+      "Turns the image into characters: each cell takes the one whose ink matches its tone, from a ramp like .:-=+*#%@, block shades, digits, your own characters or your text.",
+    complexity: "low",
+    year: "1960s",
+    author: null,
+    preview: "/specimens/ascii.png",
+  },
+  {
+    slug: "edge-ascii",
+    name: "Edge ASCII",
+    shortName: "Edge ASCII",
+    category: "ascii",
+    era: "modern",
+    description:
+      "ASCII with drawn outlines: cells an edge crosses take the line character that follows it (| / - \\), the rest shade by tone.",
+    complexity: "medium",
+    year: null,
+    author: null,
+    preview: "/specimens/edge-ascii.png",
   },
 ] as const satisfies readonly AlgorithmInfo[];
 

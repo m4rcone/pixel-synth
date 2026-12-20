@@ -1,7 +1,8 @@
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { INKS } from "../cmyk";
-import { renderPixels, renderSeparation } from "../pipeline";
+import { renderPixels } from "../pipeline";
+import { renderSeparation } from "../separation";
 import { createPixels, type Pixels } from "../pixels";
 import {
   composeInks,

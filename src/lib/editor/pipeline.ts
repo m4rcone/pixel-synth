@@ -1,7 +1,8 @@
 import { getPalettePreset } from "@/lib/palettes";
-import { ditherCmyk, inkMasks } from "./cmyk";
+import { cellGray, cellsText, grayCells } from "./ascii";
+import { ditherCmyk } from "./cmyk";
 import { linearLuminance } from "./color";
-import { blueNoiseMatrix, dither } from "./dither";
+import { blueNoiseMatrix, dither, getMethod } from "./dither";
 import { applyFilters } from "./filters";
 import { ditherToPalette, extractPalette } from "./palette-dither";
 import {
@@ -12,13 +13,6 @@ import {
   transparentMask,
   type Pixels,
 } from "./pixels";
-import {
-  inkList,
-  separateBands,
-  separateBits,
-  separatePalette,
-  type Separation,
-} from "./plates";
 import { resizeArea } from "./resize";
 import {
   DEFAULT_SEED,
@@ -27,7 +21,7 @@ import {
   processedSize,
   type EditorSettings,
 } from "./settings";
-import { toneBands, toneMap } from "./tone-mapping";
+import { toneMap } from "./tone-mapping";
 
 export type RenderResult = {
   /**
@@ -132,15 +126,15 @@ export function renderPixels(
     return { pixels: paletteDither(pixels, settings, palette), palette };
   }
 
-  const { bits, gray } = monoDither(pixels, settings);
+  const { bits, gray, blend } = monoDither(pixels, settings);
   const out = createPixels(pixels.width, pixels.height);
-  toneMap(bits, gray, pixels.data, out.data, pixels.width, settings);
+  toneMap(bits, gray, pixels.data, out.data, pixels.width, settings, blend);
   pixels = out;
   return { pixels, palette: null };
 }
 
 /** The palette dither of an image the pipeline prepared. */
-function paletteDither(
+export function paletteDither(
   pixels: Pixels,
   settings: EditorSettings,
   palette: string[],
@@ -152,94 +146,84 @@ function paletteDither(
     settings.color.match,
     settings.diffusion,
     settings.screen,
-    { scan: settings.scan, seed: settings.seed, linear: settings.linear },
+    {
+      scan: settings.scan,
+      seed: settings.seed,
+      linear: settings.linear,
+      ascii: settings.ascii,
+    },
   );
 }
 
 /**
  * The 1-bit dither of an image the pipeline prepared, and the gray the tone
  * bands follow: the gray as it looks, while the dither, in linear light,
- * follows the light itself.
+ * follows the light itself. ASCII's bands follow each cell's gray, without
+ * blending (`blend`), so a character is one color.
  */
-function monoDither(pixels: Pixels, settings: EditorSettings) {
+export function monoDither(pixels: Pixels, settings: EditorSettings) {
+  const { width, height } = pixels;
   const gray = luminance(pixels);
+  const transparent = transparentMask(pixels);
   const bits = dither(
     settings.linear ? linearLuminance(pixels) : gray,
-    pixels.width,
-    pixels.height,
+    width,
+    height,
     settings.algorithm,
     settings.diffusion,
     // Screen dots take the shape of whatever the tone map draws as dots.
     { ...settings.screen, light: !dotsAreInk(settings) },
     0,
-    transparentMask(pixels),
-    { threshold: settings.threshold, scan: settings.scan, seed: settings.seed },
+    transparent,
+    {
+      threshold: settings.threshold,
+      scan: settings.scan,
+      seed: settings.seed,
+      ascii: settings.ascii,
+    },
   );
-  return { bits, gray };
+  if (getMethod(settings.algorithm).kind !== "ascii") {
+    return { bits, gray, blend: true };
+  }
+  return {
+    bits,
+    gray: cellGray(gray, width, height, settings.ascii.size, transparent),
+    blend: false,
+  };
 }
 
-export type SeparationOptions = Pick<RenderOptions, "palette" | "stages"> & {
-  /**
-   * In a palette, every color is an ink and nothing is left to the paper
-   * (see `inkList`).
-   */
-  paperless?: boolean;
-};
-
 /**
- * The same render as {@link renderPixels}, as the paper and one plate per
- * ink (see `Separation`): what the plates export writes. `pixels` is the
- * image the dither saw (shared with the stage cache: never write into it),
- * for a vector export to read the tone between pixels.
+ * The characters of an ASCII render as text, a line per row: each cell's
+ * character by its brightness, heavier for light where the render draws
+ * light characters (1-bit with dots lighter than the background, a palette
+ * unless `ascii.dark`) and for dark elsewhere. In 1-bit, the very characters
+ * of the image.
  */
-export function renderSeparation(
+export function renderText(
   source: Pixels,
   settings: EditorSettings,
-  { palette: fixedPalette, stages, paperless }: SeparationOptions = {},
-): { separation: Separation; palette: string[] | null; pixels: Pixels } {
+  stages?: StageCache,
+): string {
+  const method = getMethod(settings.algorithm);
+  if (method.kind !== "ascii") throw new Error("Not ASCII");
   const pixels = prepare(source, settings, true, stages);
-  const { width, height } = pixels;
-  const cutout = transparentMask(pixels);
-
-  if (settings.color.mode === "cmyk") {
-    return {
-      separation: separateBits(
-        inkMasks(pixels, settings),
-        width,
-        height,
-        inkList(settings, null),
-        cutout,
-      ),
-      palette: null,
-      pixels,
-    };
-  }
-
-  if (settings.color.mode === "palette") {
-    const palette = fixedPalette ?? resolvePalette(pixels, settings);
-    return {
-      separation: separatePalette(
-        paletteDither(pixels, settings, palette),
-        inkList(settings, palette, paperless),
-        cutout,
-      ),
-      palette,
-      pixels,
-    };
-  }
-
-  const { bits, gray } = monoDither(pixels, settings);
-  return {
-    separation: separateBands(
-      toneBands(bits, gray, width, settings),
-      width,
-      height,
-      inkList(settings, null),
-      cutout,
+  const { mode } = settings.color;
+  return cellsText(
+    grayCells(
+      settings.linear ? linearLuminance(pixels) : luminance(pixels),
+      pixels.width,
+      pixels.height,
+      { ...settings.ascii, outline: method.outline },
+      {
+        light:
+          mode === "mono"
+            ? !dotsAreInk(settings)
+            : mode === "palette" && !settings.ascii.dark,
+        bias: mode === "palette" ? 0 : settings.threshold - 128,
+      },
+      transparentMask(pixels),
     ),
-    palette: null,
-    pixels,
-  };
+  );
 }
 
 /**
@@ -247,7 +231,7 @@ export function renderSeparation(
  * sees. With `stages`, each stage is cached and the result may be shared:
  * never write into it.
  */
-function prepare(
+export function prepare(
   source: Pixels,
   settings: EditorSettings,
   dither: boolean,
@@ -363,7 +347,10 @@ export function renderAnimation(
  */
 const extracted = new WeakMap<Pixels, Map<number, string[]>>();
 
-function resolvePalette(pixels: Pixels, { color }: EditorSettings): string[] {
+export function resolvePalette(
+  pixels: Pixels,
+  { color }: EditorSettings,
+): string[] {
   if (color.palette === "extracted") {
     let byCount = extracted.get(pixels);
     if (!byCount) extracted.set(pixels, (byCount = new Map()));

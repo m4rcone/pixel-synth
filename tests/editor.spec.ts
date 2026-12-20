@@ -649,6 +649,128 @@ test("error diffusion strength shows only for diffusion algorithms", async ({
   await expect(saturation).toHaveAttribute("aria-valuetext", "-1.00");
 });
 
+test("ASCII takes a character set, a size and a text, and saves as text", async ({
+  page,
+}) => {
+  await page.goto("/editor?sample=1&algorithm=ascii");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  // Characters have no error to diffuse and no screen to turn.
+  await expect(
+    page.getByRole("slider", { name: "Error diffusion" }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("slider", { name: "Screen size" })).toHaveCount(
+    0,
+  );
+
+  const size = page.getByRole("slider", { name: "Character size" });
+  await expect(size).toHaveAttribute("aria-valuetext", "8 px");
+  await expect(page.getByText("300 × 150 characters")).toBeVisible();
+  let last = await canvasPrint(page);
+  await size.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(size).toHaveAttribute("aria-valuetext", "16 px");
+  await expect(page.getByText("150 × 75 characters")).toBeVisible();
+  await expect
+    .poll(() => canvasPrint(page), { message: "the size changes the image" })
+    .not.toBe(last);
+
+  const set = page.getByRole("combobox", { name: "Character set" });
+  for (const name of ["Detailed", "Blocks", "Digits", "Custom", "Your text"]) {
+    last = await canvasPrint(page);
+    await set.click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await expect(set).toHaveText(name);
+    await expect
+      .poll(() => canvasPrint(page), { message: `${name} changes the image` })
+      .not.toBe(last);
+  }
+
+  // What the font can't draw is dropped as it is typed, and the typing is
+  // one step of history.
+  const text = page.getByRole("textbox", { name: "Your text" });
+  await expect(text).toHaveValue("PixelSynth");
+  last = await canvasPrint(page);
+  await text.fill("Olá,  mundo ✨");
+  await expect(text).toHaveValue("Ola, mundo ");
+  await text.press("Enter");
+  await expect
+    .poll(() => canvasPrint(page), { message: "the text changes the image" })
+    .not.toBe(last);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(text).toHaveValue("PixelSynth");
+  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(text).toHaveValue("Ola, mundo ");
+
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await dialog.getByRole("button", { name: "Text", exact: true }).click();
+  await expect(dialog).toContainText("150 to a line and 75 lines");
+  await expect(dialog.getByRole("group", { name: "Size" })).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save text" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("synthwave-sunset-ascii.txt");
+  const lines = readFileSync(await file.path(), "utf8").split("\n");
+  expect(lines).toHaveLength(76);
+  expect(lines.slice(0, 75).every((line) => line.length === 150)).toBe(true);
+  expect(lines.join("")).toMatch(/Ola, mundo/);
+
+  // Other algorithms have no characters to save.
+  await page.getByRole("combobox", { name: "Algorithm" }).click();
+  await page.getByRole("option", { name: "Bayer 4×4" }).click();
+  await expect(set).toHaveCount(0);
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(
+    dialog.getByRole("button", { name: "PNG", exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Text", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("Edge ASCII traces edges, and a palette picks which way characters read", async ({
+  page,
+}) => {
+  await page.goto("/editor?sample=1&algorithm=edge-ascii");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  const edges = page.getByRole("slider", { name: "Edges" });
+  await expect(edges).toHaveAttribute("aria-valuetext", "50");
+  let last = await canvasPrint(page);
+  await edges.focus();
+  await page.keyboard.press("End");
+  await expect(edges).toHaveAttribute("aria-valuetext", "100");
+  await expect
+    .poll(() => canvasPrint(page), { message: "edges change the image" })
+    .not.toBe(last);
+
+  // In 1-bit the dot and background colors say which way characters read.
+  const polarity = page.getByRole("group", { name: "Characters" });
+  await expect(polarity).toHaveCount(0);
+  await page.getByRole("button", { name: "Palette", exact: true }).click();
+  await expect(
+    polarity.getByRole("button", { name: "Light on dark" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("slider", { name: "Threshold" })).toHaveCount(0);
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  last = await canvasPrint(page);
+  await polarity.getByRole("button", { name: "Dark on light" }).click();
+  await expect
+    .poll(() => canvasPrint(page), { message: "polarity changes the image" })
+    .not.toBe(last);
+
+  // ASCII shares everything but the edges.
+  await page.getByRole("combobox", { name: "Algorithm" }).click();
+  await page.getByRole("option", { name: "ASCII", exact: true }).click();
+  await expect(edges).toHaveCount(0);
+  await expect(polarity).toBeVisible();
+});
+
 test("halftone screens show their size, angle and shape", async ({ page }) => {
   await page.goto("/editor?sample=1&algorithm=halftone");
   await expect(page.locator('[aria-live="polite"]')).toContainText(

@@ -6,14 +6,14 @@
  * Outbound clicks (GitHub) are already counted by GA's enhanced
  * measurement.
  */
-export type ExportFormat = "png" | "gif" | "svg" | "plates";
+export type ExportFormat = "png" | "gif" | "svg" | "plates" | "txt";
 
 type Events = {
   image_loaded: {
     source: "upload" | "paste" | "sample" | "sample_animated" | "work";
     animated: boolean;
   };
-  /** `plates`: a ZIP with a PNG per ink. */
+  /** `plates`: a ZIP with a file per ink; `txt`: an ASCII render's text. */
   export: { format: ExportFormat; scale: number };
   /**
    * `canvas`: the browser drew no image (past its canvas limits); `colors`:

@@ -1,26 +1,10 @@
 import { SRGB_TO_LINEAR } from "./color";
 import { dither } from "./dither";
+import { inkAngle, INKS } from "./inks";
 import { createPixels, hexToRgb, transparentMask, type Pixels } from "./pixels";
 import type { EditorSettings } from "./settings";
 
-/**
- * The four process inks, in printing order. Colors are the usual sRGB
- * stand-ins for process inks on coated paper. `offset` is each screen's
- * angle from the black screen: with black at 45°, cyan 15°, magenta 75° and
- * yellow 0°, the classic angles that keep the four screens from beating
- * into moiré (they form small rosettes instead).
- */
-export const INKS = [
-  { id: "cyan", name: "Cyan", color: "#00aeef", offset: -30 },
-  { id: "magenta", name: "Magenta", color: "#ec008c", offset: 30 },
-  { id: "yellow", name: "Yellow", color: "#fff200", offset: -45 },
-  { id: "black", name: "Black", color: "#231f20", offset: 0 },
-] as const;
-
-/** Screen angle (0–180°) of an ink, given the screen angle set for black. */
-export function inkAngle(screenAngle: number, offset: number) {
-  return (((screenAngle + offset) % 180) + 180) % 180;
-}
+export { inkAngle, INKS };
 
 /**
  * Ink coverage of every pixel, one plane per ink, stored as the luminance
@@ -77,11 +61,13 @@ export const OVERPRINTS = (() => {
 /**
  * Dithers each ink separately with the chosen algorithm: per pixel, a bit
  * mask of the inks it carries (bit n = INKS[n]). Screens turn to each ink's
- * angle; ordered and random dithers shift their pattern per ink.
+ * angle; ordered and random dithers shift their pattern per ink, and ASCII
+ * its grid, so the inks' characters sit between each other's.
  */
 export function inkMasks(src: Pixels, settings: EditorSettings): Uint8Array {
   const { width, height } = src;
-  const { algorithm, diffusion, screen, threshold, scan, seed } = settings;
+  const { algorithm, diffusion, screen, threshold, scan, seed, ascii } =
+    settings;
   const masks = new Uint8Array(width * height);
   const transparent = transparentMask(src);
 
@@ -99,7 +85,7 @@ export function inkMasks(src: Pixels, settings: EditorSettings): Uint8Array {
       },
       n,
       transparent,
-      { threshold, scan, seed },
+      { threshold, scan, seed, ascii },
     );
     const bit = 1 << n;
     for (let p = 0; p < bits.length; p++) {

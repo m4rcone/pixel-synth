@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AlgorithmPicker } from "./algorithm-picker";
+import { AsciiControls } from "./ascii-controls";
 import { InfoTip } from "./info-tip";
 import { SeedField } from "./seed-field";
 import { SliderField } from "./slider-field";
@@ -327,6 +328,10 @@ export function DitherControls() {
             </div>
           )}
         </>
+      )}
+
+      {category === "ascii" && (
+        <AsciiControls outline={settings.algorithm === "edge-ascii"} />
       )}
 
       <div className="flex items-center gap-2">

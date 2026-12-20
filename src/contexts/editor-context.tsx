@@ -120,6 +120,11 @@ type EditorActions = {
     options: SvgOptions,
   ) => Promise<Blob>;
   /**
+   * A frame of an ASCII render with `settings` as plain text: a character
+   * per cell, a line per row.
+   */
+  exportText: (settings: EditorSettings, frame: number) => Promise<Blob>;
+  /**
    * The animation rendered with `settings` as a GIF, enlarged `factor`
    * times, made in the render worker. Throws a TooManyColorsError past 256
    * colors.
@@ -331,6 +336,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         getRenderer().exportPlates(settings, frame, factor, options),
       exportSvg: (settings, frame, options) =>
         getRenderer().exportSvg(settings, frame, options),
+      exportText: (settings, frame) =>
+        getRenderer().exportText(settings, frame),
       exportGif: (settings, factor, onProgress) => {
         const animation = sourceRef.current?.animation;
         if (!animation) return Promise.reject(new Error("No animation"));

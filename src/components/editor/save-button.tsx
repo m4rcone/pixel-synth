@@ -47,7 +47,7 @@ import {
   printHeight,
 } from "@/lib/editor/print";
 import { ExportUnsupportedError } from "@/lib/editor/render-client";
-import { processedSize } from "@/lib/editor/settings";
+import { characterCount, processedSize } from "@/lib/editor/settings";
 import { cn } from "@/lib/utils";
 
 type Format = ExportFormat;
@@ -58,7 +58,19 @@ const FILES: Record<Format, { extension: string; kind?: string }> = {
   png: { extension: "png" },
   svg: { extension: "svg" },
   plates: { extension: "zip", kind: "plates" },
+  txt: { extension: "txt" },
 };
+
+/**
+ * What a text export can't carry, by color mode: a text has one character
+ * per cell and no colors, so with either it follows the image's brightness.
+ */
+const TEXT_NOTES = {
+  mono: "",
+  palette:
+    " The colors stay behind: each character is picked by brightness alone.",
+  cmyk: " The four inks’ characters share no grid: the text has one, picked by brightness.",
+} as const;
 
 /**
  * Pixels past which a vector file of them gets heavy: every pixel of a
@@ -89,8 +101,14 @@ function canCopyImages() {
 export function SaveButton() {
   const state = useEditorState();
   const { result, settings, source, print } = state;
-  const { exportPng, exportGif, exportPlates, exportSvg, markSaved } =
-    useEditorActions();
+  const {
+    exportPng,
+    exportGif,
+    exportPlates,
+    exportSvg,
+    exportText,
+    markSaved,
+  } = useEditorActions();
   const { frame } = useCanvasContext();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -129,8 +147,18 @@ export function SaveButton() {
         : "Wait for every frame to render to save a GIF."
       : null;
   const saveGif = format === "gif" && !!gifFrames;
+  const family =
+    settings.algorithm === "none"
+      ? null
+      : getAlgorithm(settings.algorithm)?.category;
+  // Only characters can be saved as text.
+  const characters = family === "ascii";
   // A GIF that can't be saved yet leaves the frame's PNG.
-  const kind: Format = saveGif ? "gif" : format === "gif" ? "png" : format;
+  const kind: Format = saveGif
+    ? "gif"
+    : format === "gif" || (format === "txt" && !characters)
+      ? "png"
+      : format;
   const ready = saveGif || stillReady;
 
   // Every result (each frame of an animation) has the size the settings
@@ -165,21 +193,21 @@ export function SaveButton() {
     return { choices, suggested };
   };
   const { choices, suggested } = sizes(kind);
-  // Vectors have no pixels to enlarge: they take any size.
+  // Vectors have no pixels to enlarge: they take any size. Neither has text.
   const vector = kind === "svg" || (kind === "plates" && plateFiles === "svg");
-  const scale = vector ? 1 : factor;
-  const tooLarge = vector ? [] : choices.filter((choice) => !choice.fits);
+  const text = kind === "txt";
+  const sized = !vector && !text;
+  const scale = sized ? factor : 1;
+  const tooLarge = sized ? choices.filter((choice) => !choice.fits) : [];
   const dpi =
-    print && kind !== "gif" && !vector ? printDpi(width * scale, print) : null;
+    print && kind !== "gif" && sized ? printDpi(width * scale, print) : null;
   const density =
     print && kind !== "gif" ? pixelsPerMeter(width * scale, print) : undefined;
   // A screen's dots are drawn as their own outlines; any other look, pixel
   // by pixel.
-  const smooth = vectorDots(
-    settings,
-    settings.algorithm !== "none" &&
-      getAlgorithm(settings.algorithm)?.category === "screen",
-  );
+  const smooth = vectorDots(settings, family === "screen");
+  // A text has a character per cell.
+  const grid = text ? characterCount(width, height, settings.ascii.size) : null;
   const { extension, kind: holds } = FILES[kind];
   const suggestedName = source
     ? exportFileName(source.name, settings, scale, extension, holds).slice(
@@ -215,7 +243,7 @@ export function SaveButton() {
 
   function fail() {
     setError(
-      vector
+      !sized
         ? "Your browser couldn’t write this file. Lower the resolution and try again."
         : `Your browser couldn’t create a ${width * scale} × ${height * scale} image. Choose a smaller size.`,
     );
@@ -267,7 +295,9 @@ export function SaveButton() {
             })
           : kind === "svg"
             ? await exportSvg(settings, shown, { print })
-            : await framePng(still);
+            : text
+              ? await exportText(settings, shown)
+              : await framePng(still);
       if (!blob) {
         track("export_failed", { format: kind, reason: "canvas" });
         return fail();
@@ -299,27 +329,40 @@ export function SaveButton() {
     }
   }
 
-  /** Copies the shown frame as a PNG, at the chosen size. */
+  /**
+   * Copies the shown frame: as a PNG at the chosen size, or an ASCII
+   * render's characters as text.
+   */
   function copy() {
     if (saving || !still || !stillReady) return;
     setError(null);
     setSaving(true);
     // Built within the click, the blob still to come.
-    const png = framePng(still).then((blob) => {
+    const blob = (
+      text ? exportText(settings, animation ? frame : 0) : framePng(still)
+    ).then((blob) => {
       if (!blob) throw new Error("Canvas unavailable");
-      return blob;
+      // The clipboard takes plain text without a character set.
+      return text ? new Blob([blob], { type: "text/plain" }) : blob;
     });
     navigator.clipboard
-      .write([new ClipboardItem({ "image/png": png })])
+      .write([new ClipboardItem({ [text ? "text/plain" : "image/png"]: blob })])
       .then(() => {
         setOpen(false);
+        if (text) {
+          return toast({
+            message: "Text copied. Paste it where the font is monospaced.",
+          });
+        }
         toast({ message: "Image copied. Paste it anywhere." });
         track("image_copied", { scale });
       })
       .catch((error: unknown) => {
         console.error(error);
         setError(
-          "Your browser couldn’t copy the image. Save it instead, or choose a smaller size.",
+          text
+            ? "Your browser couldn’t copy the text. Save it instead."
+            : "Your browser couldn’t copy the image. Save it instead, or choose a smaller size.",
         );
       })
       .finally(() => setSaving(false));
@@ -431,6 +474,20 @@ export function SaveButton() {
                   "Plates"
                 ),
               },
+              ...(characters
+                ? [
+                    {
+                      value: "txt" as const,
+                      label: animation ? (
+                        <>
+                          Text<span className="sr-only"> (this frame)</span>
+                        </>
+                      ) : (
+                        "Text"
+                      ),
+                    },
+                  ]
+                : []),
             ]}
             value={kind}
             onChange={choose}
@@ -508,7 +565,7 @@ export function SaveButton() {
             )}
           </div>
         )}
-        {!vector && (
+        {sized && (
           <div
             role="group"
             aria-label="Size"
@@ -588,22 +645,27 @@ export function SaveButton() {
               ? `A ZIP with ${plateFiles === "svg" ? "an SVG" : "a PNG"} per ink${plateColors === "black" ? ", black where it prints," : ""} and the image they print, all in register. `
               : kind === "svg"
                 ? `A vector file with a layer per ${settings.color.mode === "palette" ? "color" : "ink"}. `
-                : "Lossless PNG. "}
-          {vector
-            ? `${
-                smooth
-                  ? "The screen’s dots are drawn as smooth outlines"
-                  : "Every pixel is drawn as a square"
-              }, sharp at any size.${
-                !smooth && width * height > HEAVY_VECTOR_PIXELS
-                  ? " An image this large makes a heavy file: a lower resolution keeps it light."
-                  : ""
-              }`
-            : "Enlarged without smoothing, so every pixel stays a crisp block."}
+                : text
+                  ? ""
+                  : "Lossless PNG. "}
+          {grid
+            ? `The characters as plain text, ${grid.columns} to a line and ${grid.rows} lines, for a monospaced font.${TEXT_NOTES[settings.color.mode]}`
+            : vector
+              ? `${
+                  smooth
+                    ? "The screen’s dots are drawn as smooth outlines"
+                    : "Every pixel is drawn as a square"
+                }, sharp at any size.${
+                  !smooth && width * height > HEAVY_VECTOR_PIXELS
+                    ? " An image this large makes a heavy file: a lower resolution keeps it light."
+                    : ""
+                }`
+              : "Enlarged without smoothing, so every pixel stays a crisp block."}
           {tooLarge.length > 0 &&
             ` ×${tooLarge.map((choice) => choice.factor).join(", ×")} ${tooLarge.length > 1 ? "are" : "is"} too large ${kind === "gif" ? "for a GIF this long" : "for browsers to draw"}.`}
           {printed &&
             kind !== "gif" &&
+            !text &&
             ` Opens at ${printed}.${dpi !== null && dpi < MIN_PRINT_DPI - 0.5 ? ` Under ${MIN_PRINT_DPI} DPI, a printer may soften the pixels’ edges.` : ""}`}
         </p>
         {error && (
@@ -613,7 +675,7 @@ export function SaveButton() {
         )}
         <div className="border-line flex flex-col gap-3 border-t pt-4">
           <div className="flex gap-2">
-            {copyable && kind === "png" && (
+            {copyable && (kind === "png" || text) && (
               <Button
                 variant="quiet"
                 onClick={copy}
@@ -652,8 +714,10 @@ export function SaveButton() {
                         ? "Save plates"
                         : kind === "svg"
                           ? "Save SVG"
-                          : "Save PNG"}
-                    {!vector && (
+                          : text
+                            ? "Save text"
+                            : "Save PNG"}
+                    {sized && (
                       <>
                         <span aria-hidden="true">{` · ${pixels}`}</span>
                         <span className="sr-only">

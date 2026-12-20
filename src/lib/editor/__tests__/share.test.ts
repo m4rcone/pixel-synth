@@ -9,7 +9,14 @@ import {
 } from "../share";
 
 const encode = (data: unknown) =>
-  btoa(JSON.stringify(data))
+  btoa(
+    // A hand-made link can hold any character, as a JSON escape.
+    JSON.stringify(data).replace(
+      /[^\0-\xff]/g,
+      (character) =>
+        `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    ),
+  )
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
@@ -30,6 +37,14 @@ const changed: EditorSettings = {
     displace: 1.5,
     wave: 0.4,
     wavelength: 20,
+  },
+  ascii: {
+    size: 3,
+    set: "text",
+    custom: " .oO@",
+    text: "Hello, world",
+    edges: 80,
+    dark: true,
   },
   filters: {
     blackPoint: 12,
@@ -184,6 +199,50 @@ describe("settings links", () => {
       decodeSettings(encode({ v: 1, screen: { size: 9.6 } }))!.settings.screen
         .size,
     ).toBe(10);
+  });
+
+  it("clamps the characters and keeps only what the font draws", () => {
+    const { ascii } = decodeSettings(
+      encode({
+        v: 1,
+        ascii: {
+          size: 9.4,
+          set: "runes",
+          custom: "  aç\u00e3o  \u2728 #",
+          text: `  Ol\u00e1,\n\nmundo ${"x".repeat(400)}`,
+          edges: -20,
+          dark: "yes",
+        },
+      }),
+    )!.settings;
+    expect(ascii).toEqual({
+      ...DEFAULT_SETTINGS.ascii,
+      size: 4,
+      custom: " acao#",
+      text: `Ola, mundo ${"x".repeat(269)}`,
+      edges: 0,
+    });
+    expect(
+      decodeSettings(encode({ v: 1, ascii: { size: 2.4, edges: 33.3 } }))!
+        .settings.ascii,
+    ).toEqual({ ...DEFAULT_SETTINGS.ascii, size: 2, edges: 33 });
+  });
+
+  it("writes typed characters as a link reads them", () => {
+    // btoa takes Latin-1 only: what the font can't draw never gets there.
+    const typed = {
+      ...DEFAULT_SETTINGS,
+      ascii: {
+        ...DEFAULT_SETTINGS.ascii,
+        custom: "\u2591\u2592 \u00e9#",
+        text: "\u65e5\u672c",
+      },
+    };
+    expect(decodeSettings(encodeSettings(typed))?.settings.ascii).toEqual({
+      ...DEFAULT_SETTINGS.ascii,
+      custom: " e#",
+      text: "",
+    });
   });
 
   it("carries CMYK mode and clamps its black amount", () => {

@@ -6,10 +6,14 @@ import type { AlgorithmCategory, AlgorithmId } from "@/lib/algorithms";
  * instrument's work is INSTRUMENT_WORK in src/lib/samples.ts.
  */
 
-/** Each family's best-known algorithm, and a work dithered with it. */
+/**
+ * Each family's best-known algorithm, and a work dithered with it; null
+ * where the gallery has none yet, and the instrument's work through the
+ * algorithm stands in.
+ */
 export const FAMILY_LEADS: Record<
   AlgorithmCategory,
-  { algorithm: AlgorithmId; work: string }
+  { algorithm: AlgorithmId; work: string | null }
 > = {
   "error-diffusion": { algorithm: "floyd-steinberg", work: "nikola-tesla" },
   ordered: { algorithm: "bayer-8-8", work: "stately-saturn" },
@@ -18,6 +22,7 @@ export const FAMILY_LEADS: Record<
     work: "the-tetons-and-the-snake-river",
   },
   screen: { algorithm: "halftone", work: "free-flight" },
+  ascii: { algorithm: "ascii", work: null },
 };
 
 /** The best-known palettes, each with a work in it; the title names the first four. */

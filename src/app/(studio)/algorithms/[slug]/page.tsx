@@ -498,6 +498,11 @@ function methodSummary(slug: AlgorithmId) {
         ? "Angled line screen"
         : "Two angled line screens";
   }
+  if (method.kind === "ascii") {
+    return method.outline
+      ? "A line character per edge cell, tone elsewhere"
+      : "A character per cell, by tone";
+  }
   return "Random threshold";
 }
 

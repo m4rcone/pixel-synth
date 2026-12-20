@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
 import type { AlgorithmId } from "@/lib/algorithms";
+import {
+  asciiRamp,
+  CELL,
+  cellCharacter,
+  glyphPicture,
+} from "@/lib/editor/ascii";
 import { RIEMERSMA_QUEUE, RIEMERSMA_WEIGHTS } from "@/lib/editor/diffuse";
 import { getMethod, screenSpot } from "@/lib/editor/dither";
 import {
@@ -86,6 +92,17 @@ function methodRows(method: Method): { label: string; value: string }[] {
         label: method.draws === "dots" ? "Default screen" : "Default lines",
         value: `${size} px at ${angle}°`,
       },
+    ];
+  }
+  if (method.kind === "ascii") {
+    return [
+      { label: "Cell", value: `${CELL.width}×${CELL.height} px` },
+      method.outline
+        ? { label: "Edge filter", value: "Sobel, 3×3" }
+        : {
+            label: "Default ramp",
+            value: `${asciiRamp(DEFAULT_SETTINGS.ascii).length} characters`,
+          },
     ];
   }
   return [{ label: "Thresholds", value: "Random, seeded" }];
@@ -229,11 +246,115 @@ function describe(method: Method): {
             : `Ranks in one ${size}×${size} cell at 0°: the middle rows ink first, a line that widens; at ${Math.round(HATCH_START * 100)}% ink the middle columns start across it, and once both are as thick they widen together.`,
     };
   }
+  if (method.kind === "ascii" && method.outline) {
+    return {
+      title: "Line characters",
+      diagram: (
+        <GlyphTable
+          caption="The line character of each edge direction"
+          characters={["|", "/", "-", "\\"]}
+          label="Edge"
+          values={["Upright", "Rising", "Level", "Falling"]}
+        />
+      ),
+      note: "The character a cell takes when an edge crosses it, by the edge’s direction; each covers 45°. The other cells take a character by tone.",
+    };
+  }
+  if (method.kind === "ascii") {
+    const ramp = Array.from(asciiRamp(DEFAULT_SETTINGS.ascii), cellCharacter);
+    return {
+      title: "Character ramp",
+      diagram: (
+        <GlyphTable
+          caption="The standard ramp, lightest first, with the pixels each character inks"
+          characters={ramp}
+          label="Ink"
+          values={ramp.map((character) => String(inkOf(character)))}
+        />
+      ),
+      note: `The standard ramp, sorted by the pixels each character inks in its ${CELL.width}×${CELL.height} cell. The ${ramp.length} characters share the tones equally, from blank to full.`,
+    };
+  }
   return {
     title: "Thresholds",
     diagram: null,
     note: "A random threshold for every pixel, from a seeded generator: the grain holds still while you edit, and Reroll draws a new one.",
   };
+}
+
+/** Pixels a character inks in its cell. */
+const inkOf = (character: string) =>
+  glyphPicture(character).join("").split("#").length - 1;
+
+/**
+ * Characters of the built-in font, each drawn pixel by pixel over its name
+ * and a value.
+ */
+function GlyphTable({
+  caption,
+  characters,
+  label,
+  values,
+}: {
+  caption: string;
+  characters: string[];
+  label: string;
+  values: string[];
+}) {
+  return (
+    <table className="shrink-0 border-collapse">
+      <caption className="sr-only">{caption}</caption>
+      <tbody>
+        <tr>
+          <th scope="row" className="sr-only">
+            Character
+          </th>
+          {characters.map((character) => (
+            <td key={character} className="px-1 pb-2 text-center">
+              <svg
+                viewBox={`0 0 ${CELL.width} ${CELL.height}`}
+                className="bg-well text-fg mx-auto h-8 w-6"
+                shapeRendering="crispEdges"
+                aria-hidden="true"
+              >
+                {glyphPicture(character).map((row, y) =>
+                  [...row].map(
+                    (pixel, x) =>
+                      pixel === "#" && (
+                        <rect
+                          key={`${x} ${y}`}
+                          x={x}
+                          y={y}
+                          width={1}
+                          height={1}
+                          fill="currentColor"
+                        />
+                      ),
+                  ),
+                )}
+              </svg>
+              <span className="sr-only">
+                {character === " " ? "Space" : character}
+              </span>
+            </td>
+          ))}
+        </tr>
+        <tr>
+          <th scope="row" className="sr-only">
+            {label}
+          </th>
+          {values.map((value, index) => (
+            <td
+              key={characters[index]}
+              className="text-readout text-fg-muted px-1 text-center"
+            >
+              {value}
+            </td>
+          ))}
+        </tr>
+      </tbody>
+    </table>
+  );
 }
 
 /** "sixteenths", "42nds": what a kernel's weights are counted in. */
@@ -531,6 +652,36 @@ export function pseudocode(algorithm: AlgorithmId): string {
       `  t = (M[y mod ${size}][x mod ${size}] + 0.5) / ${size * size} * 255`,
       decide,
       withPalette,
+    ].join("\n");
+  }
+
+  if (method.kind === "ascii" && method.outline) {
+    return [
+      `for each cell of ${CELL.width}×${CELL.height} pixels:`,
+      "  xx = yy = xy = 0",
+      "  for each pixel of the cell:",
+      "    (gx, gy) = Sobel gradient of the gray",
+      "    xx += gx * gx;  yy += gy * gy;  xy += gx * gy",
+      "  strong = xx + yy >= bar² * pixels  # bar: the Edges setting",
+      "  steady = hypot(xx - yy, 2 * xy) >= 0.4 * (xx + yy)",
+      "  if strong and steady:",
+      "    a = atan2(2 * xy, xx - yy) / 2  # the gradient's direction",
+      "    draw | / - or \\, whichever runs across a",
+      "  else:",
+      "    draw the cell's character by tone, as ASCII does",
+    ].join("\n");
+  }
+
+  if (method.kind === "ascii") {
+    return [
+      "ramp = the set's characters, sorted by ink, lightest first",
+      `for each cell of ${CELL.width}×${CELL.height} pixels:`,
+      "  g = mean gray of the cell's pixels",
+      "  t = g / 255  # or 1 - g / 255 for dark characters",
+      "  n = length(ramp)",
+      "  draw ramp[min(n - 1, floor(t * n))] in the cell",
+      "# with a palette, a cell is two colors: the darkest behind,",
+      "# and in front the one whose mix with it comes closest",
     ].join("\n");
   }
 

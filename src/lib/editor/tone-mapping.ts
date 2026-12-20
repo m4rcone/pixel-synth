@@ -18,13 +18,15 @@ const BLEND_OFFSET = 32;
  * {@link TONE_BANDS}). Dots mark the light areas (lit pixels), or the dark
  * ones when they are ink (see {@link dotsAreInk}). Each dot takes the band
  * of the source luminance it came from, the bands blended near their
- * boundaries.
+ * boundaries (`blend`; without it each dot takes its band outright, as the
+ * characters of an ASCII render do, whose gray is their cell's).
  */
 export function toneBands(
   bits: Uint8Array,
   gray: Float32Array,
   width: number,
   settings: EditorSettings,
+  blend = true,
 ): Uint8Array {
   const { tones, colorCount } = settings;
   const dot = dotsAreInk(settings) ? 0 : 255;
@@ -43,7 +45,9 @@ export function toneBands(
       // Blue-noise jitter spreads each boundary over BAND_BLEND levels.
       const x = ((p % width) + BLEND_OFFSET) % size;
       const y = (((p / width) | 0) + BLEND_OFFSET) % size;
-      const jitter = ((ranks[y * size + x] + 0.5) / levels - 0.5) * BAND_BLEND;
+      const jitter = blend
+        ? ((ranks[y * size + x] + 0.5) / levels - 0.5) * BAND_BLEND
+        : 0;
       const lum = gray[p] + jitter;
       band =
         colorCount >= 3 && lum <= shadowMax ? 3 : lum <= midtoneMax ? 2 : 1;
@@ -65,11 +69,12 @@ export function toneMap(
   out: Uint8ClampedArray,
   width: number,
   settings: EditorSettings,
+  blend = true,
 ) {
   const { tones, background } = settings;
   const [backR, backG, backB] = background ? hexToRgb(background) : [0, 0, 0];
   const colors = TONE_BANDS.map((slot) => hexToRgb(tones[slot].color));
-  const bands = toneBands(bits, gray, width, settings);
+  const bands = toneBands(bits, gray, width, settings, blend);
 
   for (let p = 0, i = 0; p < bands.length; p++, i += 4) {
     out[i + 3] = source[i + 3];

@@ -2,7 +2,7 @@
 
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { getAlgorithm } from "@/lib/algorithms";
-import { inkAngle, INKS } from "@/lib/editor/cmyk";
+import { inkAngle, INKS } from "@/lib/editor/inks";
 import { DEFAULT_SETTINGS } from "@/lib/editor/settings";
 import { InfoTip } from "./info-tip";
 import { SliderField } from "./slider-field";

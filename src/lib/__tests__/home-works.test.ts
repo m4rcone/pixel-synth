@@ -25,6 +25,9 @@ describe("the landing's works", () => {
     (category) => {
       const lead = FAMILY_LEADS[category];
       expect(getAlgorithm(lead.algorithm)?.category).toBe(category);
+      // Without a work of its own, the instrument's stands in: every
+      // algorithm has a variant of it (assets.test.ts checks the files).
+      if (lead.work === null) return;
       expect(workSettings(work(lead.work)).algorithm).toBe(lead.algorithm);
     },
   );

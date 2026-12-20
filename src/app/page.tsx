@@ -62,6 +62,12 @@ import { getWork, workResult, type Work } from "@/lib/works";
 
 const SAMPLE_LINK = "/editor?sample=1";
 
+/** The number of families, spelled out for the algorithms' title. */
+const FAMILY_COUNT =
+  ["no", "one", "two", "three", "four", "five", "six"][
+    ALGORITHM_CATEGORIES.length
+  ] ?? String(ALGORITHM_CATEGORIES.length);
+
 const algorithmName = (slug: string) => getAlgorithm(slug)?.shortName ?? slug;
 
 /** A gallery work the page shows (a unit test checks they exist). */
@@ -94,7 +100,8 @@ const MAX_EXPORT_FACTOR = EXPORT_FACTORS.at(-1);
 const STATS: { value: string; label: string }[] = [
   {
     value: String(ALGORITHMS.length),
-    label: "dithering algorithms, from Floyd–Steinberg to halftone screens",
+    label:
+      "dithering algorithms, from Floyd–Steinberg to halftone screens and ASCII",
   },
   {
     value: String(PALETTE_PRESETS.length),
@@ -316,7 +323,7 @@ export default function HomePage() {
           <SectionHead
             id="algorithms-heading"
             eyebrow="Algorithms"
-            title={`${ALGORITHMS.length} algorithms, four families.`}
+            title={`${ALGORITHMS.length} algorithms, ${FAMILY_COUNT} families.`}
             link={{
               label: `Compare all ${ALGORITHMS.length}`,
               href: "/algorithms",
@@ -329,7 +336,7 @@ export default function HomePage() {
             through each family’s best-known algorithm. Every algorithm has its
             own page with a before and after.
           </SectionHead>
-          <ul className="grid gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-4">
+          <ul className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {ALGORITHM_CATEGORIES.map((category) => (
               <FamilyCard key={category.id} category={category.id} />
             ))}
@@ -580,7 +587,8 @@ function FamilyCard({ category }: { category: AlgorithmCategory }) {
     (algorithm) => algorithm.category === category,
   );
   const lead = getAlgorithm(FAMILY_LEADS[category].algorithm);
-  const shown = work(FAMILY_LEADS[category].work);
+  const slug = FAMILY_LEADS[category].work;
+  const shown = slug ? work(slug) : null;
   if (!family || !lead) return null;
   const others = members.filter((algorithm) => algorithm.slug !== lead.slug);
 
@@ -592,11 +600,32 @@ function FamilyCard({ category }: { category: AlgorithmCategory }) {
     >
       {/* Square in four columns; in two, no taller than a card and its
           mat. */}
-      <WorkPicture
-        work={shown}
-        alt={workAlt(shown)}
-        className="bg-well aspect-square max-h-78"
-      />
+      {shown ? (
+        <WorkPicture
+          work={shown}
+          alt={workAlt(shown)}
+          className="bg-well aspect-square max-h-78"
+        />
+      ) : (
+        // No work of the gallery in this family yet: the instrument's,
+        // through its lead algorithm, at a whole scale that covers the box.
+        <div className="bg-well @container relative aspect-square max-h-78 overflow-hidden">
+          <Image
+            src={instrumentVariant(lead.slug, VARIANT_PALETTES[0])}
+            alt={`${instrumentWork.title}, ${getWorkGuide(instrumentWork.slug)?.by}, dithered with ${lead.name} in 1-bit`}
+            width={VARIANT_SIZE.width}
+            height={VARIANT_SIZE.height}
+            unoptimized
+            className="crisp-cover"
+            style={
+              {
+                "--crisp-width": `${VARIANT_SIZE.width}px`,
+                "--crisp-max": `${VARIANT_SIZE.width * 2}px`,
+              } as CSSProperties
+            }
+          />
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <p className="text-hint text-fg-muted flex justify-between gap-2">
           {family.name}

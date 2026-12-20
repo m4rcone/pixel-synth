@@ -84,6 +84,98 @@ export const SCREEN_LIMITS = {
   wavelength: { min: 2, max: 64 },
 } as const;
 
+/**
+ * The characters an ASCII algorithm draws with: a ramp from light to heavy
+ * ("standard", " .:-=+*#%@"; "detailed", every printable character;
+ * "blocks", the shades ░▒▓█; "digits"), the visitor's own characters
+ * ("custom"), or their text, repeated in reading order and drawn heavier
+ * where the image is darker ("text"). New ones go last: shared links and
+ * saved looks name them.
+ */
+export const ASCII_SETS = [
+  "standard",
+  "detailed",
+  "blocks",
+  "digits",
+  "custom",
+  "text",
+] as const;
+
+export type AsciiSet = (typeof ASCII_SETS)[number];
+
+/** Character settings, for the ASCII algorithms only. */
+export type AsciiSettings = {
+  /**
+   * How many processed pixels one pixel of the font takes: characters are
+   * 6 × 8 pixels at 1, in whole multiples so they stay crisp.
+   */
+  size: number;
+  set: AsciiSet;
+  /** The characters of the "custom" set, in any order. */
+  custom: string;
+  /** The text of the "text" set. */
+  text: string;
+  /**
+   * Edge ASCII: how readily a cell takes a line character (| / - \) for the
+   * edge that crosses it, 0–100. Higher draws fainter edges too.
+   */
+  edges: number;
+  /**
+   * In a palette: dark characters on the palette's lightest color, instead
+   * of light ones on its darkest. (In 1-bit the dot and background colors
+   * decide; CMYK's inks are always dark on white.)
+   */
+  dark: boolean;
+};
+
+/**
+ * The cell a character sits in, in pixels of the font: its 5 × 7 glyph, a
+ * blank column and a blank row.
+ */
+export const ASCII_CELL = { width: 6, height: 8 } as const;
+
+/**
+ * How many characters an image is cut into, for a character size: what is
+ * left over at the right and the bottom gets cells of its own.
+ */
+export function characterCount(width: number, height: number, size: number) {
+  return {
+    columns: Math.ceil(width / (ASCII_CELL.width * size)),
+    rows: Math.ceil(height / (ASCII_CELL.height * size)),
+  };
+}
+
+/** Range of the character settings, shared by the controls and shared links. */
+export const ASCII_LIMITS = {
+  size: { min: 1, max: 4 },
+  edges: { min: 0, max: 100 },
+  /** Most characters a custom set or a text keeps. */
+  custom: 64,
+  text: 280,
+} as const;
+
+/**
+ * Typed characters as the built-in font can draw them: accents dropped
+ * ("ção" reads "cao"), anything but printable ASCII removed, white space
+ * collapsed (`spaces`: kept as single spaces, for a text; removed but for
+ * one, for a character set), cut to `max` characters.
+ */
+export function asciiCharacters(input: string, max: number, spaces: boolean) {
+  const plain = input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s/g, " ")
+    .replace(/[^ -~]/g, "")
+    .replace(/ +/g, " ");
+  const kept = spaces
+    ? plain.trimStart()
+    : // One space at most, where the first one was: a blank is a character.
+      plain.replace(/ /g, (space, at: number) =>
+        plain.indexOf(" ") === at ? space : "",
+      );
+  return kept.slice(0, max);
+}
+
 /** Smallest processing scale the editor allows. */
 export const MIN_SCALE = 0.05;
 
@@ -231,6 +323,7 @@ export type EditorSettings = {
    */
   linear: boolean;
   screen: ScreenSettings;
+  ascii: AsciiSettings;
   filters: Filters;
   colorCount: 1 | 2 | 3;
   /**
@@ -285,6 +378,14 @@ export const DEFAULT_SETTINGS: EditorSettings = {
     displace: 0,
     wave: 0,
     wavelength: 12,
+  },
+  ascii: {
+    size: 1,
+    set: "standard",
+    custom: "PIXEL.",
+    text: "PixelSynth",
+    edges: 50,
+    dark: false,
   },
   filters: DEFAULT_FILTERS,
   colorCount: 1,

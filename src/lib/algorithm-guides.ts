@@ -58,6 +58,10 @@ export const FAMILY_HEADLINES: Record<
     method: "Ink that grows with the tone.",
     use: "The look of a printed page.",
   },
+  ascii: {
+    method: "A character for every cell.",
+    use: "Pictures you can type.",
+  },
 };
 
 const algo = (slug: AlgorithmId, text?: string): FaqPart => ({
@@ -1247,6 +1251,125 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         question: "Can I export the hatching as vectors?",
         answer: [
           "Yes. Choose SVG in the export dialog: with one line color or in CMYK, the lines are drawn as smooth outlines, a layer per ink, sharp at any size.",
+        ],
+      },
+    ],
+    updated: "2026-12-20",
+  },
+
+  ascii: {
+    description:
+      "ASCII art from any image: each cell becomes the character that matches its tone. Use a ramp, blocks, digits, your own characters or text. Free, in your browser.",
+    intro:
+      "ASCII art draws an image with characters instead of dots. The image is cut into cells and each one takes the character whose weight matches its tone, from a blank up to # or @. It is how the computers of the 1960s printed pictures at all, on printers that only knew text; ASCII itself, the character set, dates from 1963.",
+    method: [
+      "The image is cut into a grid of cells, 6 × 8 pixels each at the smallest size. A cell’s pixels are averaged to one gray, and that gray picks a character from a ramp sorted by how much ink each character has in the font: the characters share the tones equally, lightest first. The character is drawn with PixelSynth’s own 5 × 7 pixel font, in whole multiples of its size so it stays crisp.",
+      "The standard ramp is the classic ten characters, in the order of this font’s ink: a space, then . - : + = * % @ #. Detailed uses all 95 printable characters, Blocks the shades ░▒▓█ and Digits the numerals. Your own characters are sorted the same way. A text works differently: its letters keep their order, repeating across the image line after line, and the tone decides how heavy each is drawn, from left out to twice as bold.",
+      "With one dot color the characters are that color on the background; with two or three, each character takes the color of its cell’s tone band. In a palette every cell is two colors: the palette’s darkest behind (or its lightest, for dark characters) and, in front, the color whose mix with it comes closest to the cell. In CMYK each ink is a layer of characters of its own, shifted half a cell from the others.",
+    ],
+    use: {
+      bestFor: [
+        "terminal and retro-computer looks, posters and zines, and pictures you can paste as text.",
+      ],
+      worksWith: [
+        "1-bit in green or amber on black, ",
+        palette("gameboy", "Game Boy"),
+        " and ",
+        palette("c64", "Commodore 64"),
+        ", and a lower resolution: fewer, larger characters read better.",
+      ],
+      watchOut: [
+        "detail finer than a cell is lost: an image 1,200 px wide is 200 characters across. Portraits need the face to fill the frame.",
+      ],
+      animation: [
+        "Stable. A cell’s character depends only on its own pixels, so still areas keep their characters from frame to frame.",
+      ],
+    },
+    compare: [
+      { slug: "ascii", look: "Characters by tone" },
+      { slug: "edge-ascii", look: "Characters, with traced outlines" },
+      { slug: "halftone", look: "Dots instead of characters" },
+      { slug: "bayer-4-4", look: "Pixel patterns on a fixed grid" },
+    ],
+    faq: [
+      {
+        question: "How do I convert an image to ASCII art?",
+        answer: [
+          "Open the editor with ASCII selected and drop in your image. Lower the resolution until the characters are the size you want, pick a character set, then adjust brightness and contrast: ASCII keeps only a handful of tones, so a punchy image reads best.",
+        ],
+      },
+      {
+        question: "Can I save the result as text?",
+        answer: [
+          "Yes. In the export dialog choose Text: you get a .txt file with one character per cell, to paste anywhere that uses a monospaced font. The image exports (PNG, SVG, GIF) keep the colors and the pixel font.",
+        ],
+      },
+      {
+        question: "Can I use my own characters or a text?",
+        answer: [
+          "Yes. Choose Custom and type the characters: they are sorted from lightest to heaviest for you. Or choose Your text: the words repeat across the image in reading order and get bolder where the tone is fuller. Accented letters are drawn without their accents, since the font covers the 95 printable ASCII characters.",
+        ],
+      },
+      {
+        question: "Which font does it use?",
+        answer: [
+          "A 5 × 7 pixel font drawn for PixelSynth, in a 6 × 8 cell. It is built in, so the result is the same in every browser and exports as crisp pixels at any scale.",
+        ],
+      },
+    ],
+    updated: "2026-12-20",
+  },
+
+  "edge-ascii": {
+    description:
+      "Edge ASCII traces an image’s outlines with | / - \\ and shades the rest with characters by tone, like hand-typed ASCII art. Free, in your browser.",
+    intro:
+      "Edge ASCII adds drawing to ASCII art. Where an edge crosses a cell, the cell takes the line character that follows it, a |, /, - or \\, the way people typing ASCII art by hand trace a contour. Everywhere else the cell is shaded by its tone, as in plain ASCII.",
+    method: [
+      "First the edges. The gray is smoothed a little, so the contour between two areas stays while the grain inside them goes. Then, for every pixel, a Sobel filter measures how fast the gray changes and in which direction. Each cell gathers its pixels’ gradients into a structure tensor, which gives the cell’s dominant direction and how well its pixels agree on it. A cell with a strong gradient that holds one direction is an edge, and takes the character that runs along it: | for an upright edge, - for a level one, / or \\ for the diagonals.",
+      "The Edges setting moves the bar a gradient has to pass, from only the hardest contours to faint ones. Cells that stay under it, and cells whose pixels disagree (a corner, a texture), are shaded by tone with the chosen character set, as in ASCII, minus the four line characters: a dash that stood for a tone would read as an edge.",
+    ],
+    use: {
+      bestFor: [
+        "line-art and comic looks, logos, architecture and portraits with clear contours.",
+      ],
+      worksWith: [
+        "a little blur before it, to quiet texture; ",
+        algo("ascii"),
+        "’s character sets, sizes and colors, which it shares; 1-bit or ",
+        palette("gameboy", "Game Boy"),
+        ".",
+      ],
+      watchOut: [
+        "busy textures (grass, hair, film grain) pass as edges and fill with lines: lower Edges, or blur slightly.",
+      ],
+      animation: [
+        "Mostly stable. An edge that sits right at the bar can come and go between frames.",
+      ],
+    },
+    compare: [
+      { slug: "edge-ascii", look: "Characters, with traced outlines" },
+      { slug: "ascii", look: "Characters by tone only" },
+      { slug: "cross-hatch", look: "Pen lines, crossed in the shadows" },
+      { slug: "line-screen", look: "Lines that thicken with the tone" },
+    ],
+    faq: [
+      {
+        question: "What is Edge ASCII?",
+        answer: [
+          "ASCII art whose outlines are drawn with line characters instead of being left to the shading. It reads more like a drawing, and contours stay sharp even with few characters.",
+        ],
+      },
+      {
+        question: "How do I get only the outlines?",
+        answer: [
+          "Choose the Custom character set and clear its field. With no characters to shade with, only the line characters are drawn, on a blank background.",
+        ],
+      },
+      {
+        question: "Can I save it as text?",
+        answer: [
+          "Yes. Choose Text in the export dialog for a .txt file with one character per cell, lines included.",
         ],
       },
     ],

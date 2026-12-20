@@ -1,4 +1,5 @@
 import type { AlgorithmId } from "@/lib/algorithms";
+import { asciiBits } from "./ascii";
 import {
   diffuseCurve,
   diffuseDots,
@@ -11,6 +12,7 @@ import { warpedScreenThreshold, type ScreenSpot } from "./screen";
 import {
   DEFAULT_SEED,
   DEFAULT_SETTINGS,
+  type AsciiSettings,
   type DitherChoice,
   type ScanOrder,
   type ScreenSettings,
@@ -57,6 +59,11 @@ type Method =
    * (lines, with a second set across them in the shadows).
    */
   | { kind: "screen"; draws: "dots" | "lines" | "hatch" }
+  /**
+   * ASCII: a character per cell, picked by the cell's tone; with `outline`
+   * (Edge ASCII), a line character where an edge crosses the cell.
+   */
+  | { kind: "ascii"; outline: boolean }
   | { kind: "none" };
 
 const lazy = <T>(make: () => T) => {
@@ -133,6 +140,8 @@ const METHODS: Record<AlgorithmId, Method> = {
   halftone: { kind: "screen", draws: "dots" },
   "line-screen": { kind: "screen", draws: "lines" },
   "cross-hatch": { kind: "screen", draws: "hatch" },
+  ascii: { kind: "ascii", outline: false },
+  "edge-ascii": { kind: "ascii", outline: true },
 };
 
 export type AlgorithmMethod = Method;
@@ -198,6 +207,8 @@ export type DitherOptions = {
   scan?: ScanOrder;
   /** Seed of random dither (before the phase shift). */
   seed?: number;
+  /** The characters of the ASCII algorithms. */
+  ascii?: AsciiSettings;
 };
 
 /**
@@ -262,7 +273,8 @@ export function diffuseWith(
  * put their dots on the same pixels. Error diffusion skips the pixels marked
  * in `transparent` (see `transparentMask`). Palette methods (Knoll,
  * Yliluoma) are their Bayer matrix here: with two colors, the only mix is
- * the gray level.
+ * the gray level. The ASCII algorithms draw characters, lit or unlit as a
+ * screen's dots are (`screen.light`), on a grid each phase shifts.
  */
 export function dither(
   gray: Float32Array,
@@ -273,12 +285,29 @@ export function dither(
   screen: ScreenOptions = { ...DEFAULT_SETTINGS.screen, light: false },
   phase = 0,
   transparent: Uint8Array | null = null,
-  { threshold = 128, scan = "auto", seed = DEFAULT_SEED }: DitherOptions = {},
+  {
+    threshold = 128,
+    scan = "auto",
+    seed = DEFAULT_SEED,
+    ascii = DEFAULT_SETTINGS.ascii,
+  }: DitherOptions = {},
 ): Uint8Array {
   const method = getMethod(algorithm);
-  const out = new Uint8Array(width * height);
   // How far the threshold sits from the classic midpoint.
   const bias = threshold - 128;
+
+  if (method.kind === "ascii") {
+    return asciiBits(
+      gray,
+      width,
+      height,
+      { ...ascii, outline: method.outline },
+      { light: screen.light, bias, phase },
+      transparent,
+    );
+  }
+
+  const out = new Uint8Array(width * height);
 
   if (method.kind === "screen") {
     const level = warpedScreenThreshold(

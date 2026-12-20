@@ -4,7 +4,7 @@ import { getMethod } from "../dither";
 import { vectorDots } from "../export";
 import { inkShapes, plateSvg, separationSvg } from "../export-svg";
 import { fieldOutline, pixelOutline } from "../outline";
-import { renderSeparation } from "../pipeline";
+import { renderSeparation } from "../separation";
 import { createPixels, createRandom, type Pixels } from "../pixels";
 import { createRenderCore, type WorkerResponse } from "../render-core";
 import { DEFAULT_SETTINGS, type EditorSettings } from "../settings";

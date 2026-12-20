@@ -4,7 +4,7 @@ import { sameValue } from "./history";
 import {
   createStageCache,
   renderPixels,
-  renderSeparation,
+  renderText,
   resolveAnimationPalette,
   type StageCache,
 } from "./pipeline";
@@ -72,6 +72,13 @@ export type WorkerRequest =
       frame: number;
       options: SvgOptions;
     }
+  /** A frame of an ASCII render as plain text: a character per cell. */
+  | {
+      type: "export-text";
+      id: number;
+      settings: EditorSettings;
+      frame: number;
+    }
   /** Every frame as an animated GIF, enlarged `factor` times. */
   | {
       type: "export-gif";
@@ -125,6 +132,9 @@ const STAGE_BUDGET = 64 * 2 ** 20;
  * 2000 × 2000); an animation past this renders again when saved.
  */
 const RESULT_BUDGET = 48 * 2 ** 20;
+
+/** The type of a text export: its block shades are not ASCII. */
+const TEXT_TYPE = "text/plain;charset=utf-8";
 
 class ExportUnsupportedError extends Error {}
 
@@ -329,6 +339,12 @@ export function createRenderCore(
     if (options.files === "png" && typeof CompressionStream === "undefined") {
       throw new ExportUnsupportedError("No CompressionStream");
     }
+    // The less common exports load when one is asked for: the render as
+    // plates and its writer.
+    const [{ renderSeparation }, { platesZip }] = await Promise.all([
+      import("./separation"),
+      import("./export-plates"),
+    ]);
     if (!frames[frame]) throw new Error("No source image");
     const cache = stagesFor(settings);
     const { separation, pixels } = renderSeparation(frames[frame], settings, {
@@ -336,8 +352,6 @@ export function createRenderCore(
       stages: cache,
       paperless: options.paperless,
     });
-    // The writers of the less common exports load when one is asked for.
-    const { platesZip } = await import("./export-plates");
     post({
       type: "exported",
       id,
@@ -351,19 +365,34 @@ export function createRenderCore(
     frame,
     options,
   }: Extract<WorkerRequest, { type: "export-svg" }>) {
+    const [{ renderSeparation }, { inkShapes, separationSvg, SVG_TYPE }] =
+      await Promise.all([import("./separation"), import("./export-svg")]);
     if (!frames[frame]) throw new Error("No source image");
     const cache = stagesFor(settings);
     const { separation, pixels } = renderSeparation(frames[frame], settings, {
       palette: sharedPalette(settings, cache),
       stages: cache,
     });
-    const { inkShapes, separationSvg, SVG_TYPE } = await import("./export-svg");
     const pieces = separationSvg(
       separation,
       inkShapes(pixels, settings, separation),
       options,
     );
     post({ type: "exported", id, blob: new Blob(pieces, { type: SVG_TYPE }) });
+  }
+
+  function exportText({
+    id,
+    settings,
+    frame,
+  }: Extract<WorkerRequest, { type: "export-text" }>) {
+    if (!frames[frame]) throw new Error("No source image");
+    const text = renderText(frames[frame], settings, stagesFor(settings));
+    post({
+      type: "exported",
+      id,
+      blob: new Blob([text], { type: TEXT_TYPE }),
+    });
   }
 
   async function exportGif({
@@ -459,6 +488,8 @@ export function createRenderCore(
           return await exportPlates(message);
         case "export-svg":
           return await exportSvg(message);
+        case "export-text":
+          return exportText(message);
         case "export-gif":
           return await exportGif(message);
         case "decode-gif": {

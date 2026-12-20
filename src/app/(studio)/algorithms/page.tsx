@@ -20,7 +20,7 @@ import {
   siteConfig,
 } from "@/lib/site";
 
-const description = `Compare ${ALGORITHMS.length} dithering algorithms on one image: Floyd–Steinberg, Atkinson, Bayer, blue noise, halftone and more, each with its kernel or threshold matrix.`;
+const description = `Compare ${ALGORITHMS.length} dithering algorithms on one image: Floyd–Steinberg, Atkinson, Bayer, blue noise, halftone, ASCII and more, each with how it decides.`;
 
 export const metadata: Metadata = pageMetadata({
   title: "Dithering Algorithms Compared",
@@ -83,8 +83,8 @@ export default function AlgorithmsPage() {
               <p className="text-body text-fg-muted max-w-xl">
                 {ALGORITHMS.length} techniques, each shown on the same specimen:
                 a CRT terminal on a checkered table. Compare error diffusion,
-                ordered, noise-based and halftone screen dithering before
-                applying them in the editor.
+                ordered and noise-based dithering, halftone screens and ASCII
+                before applying them in the editor.
               </p>
               <p className="text-readout text-fg-muted">
                 Same specimen · {PREVIEW_SIZE} × {PREVIEW_SIZE} px

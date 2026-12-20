@@ -33,11 +33,13 @@ test.describe("accessibility", () => {
     "/algorithms/floyd-steinberg",
     "/algorithms/blue-noise",
     "/algorithms/random-dither",
-    // Each kind of method diagram: variable weights, curve, classes, mixes.
+    // Each kind of method diagram: variable weights, curve, classes, mixes,
+    // characters.
     "/algorithms/ostromoukhov",
     "/algorithms/riemersma",
     "/algorithms/dot-diffusion",
     "/algorithms/knoll",
+    "/algorithms/ascii",
     "/palettes/game-boy",
     "/palettes/nes",
     "/palettes/riso",
@@ -281,6 +283,26 @@ test.describe("accessibility", () => {
     await expectNoAccessibilityViolations(page);
   });
 
+  test("ASCII controls and the text export have no axe violations", async ({
+    page,
+  }) => {
+    await page.goto("/editor?algorithm=edge-ascii&palette=gameboy");
+    await uploadTinyImage(page);
+    await page.getByRole("combobox", { name: "Character set" }).click();
+    await page.getByRole("option", { name: "Custom" }).click();
+    await expect(
+      page.getByRole("textbox", { name: "Your characters" }),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Save image" });
+    await dialog.getByRole("button", { name: "Text", exact: true }).click();
+    await expect(
+      dialog.getByRole("button", { name: "Save text" }),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+
   test("CMYK controls have no axe violations", async ({ page }) => {
     await page.goto("/editor?algorithm=halftone");
     await uploadTinyImage(page);
@@ -363,6 +385,7 @@ test.describe("accessibility on a phone", () => {
     "/editor",
     "/algorithms",
     "/algorithms/bayer-4-4",
+    "/algorithms/edge-ascii",
     "/palettes",
     "/palettes/cga",
     "/gallery",

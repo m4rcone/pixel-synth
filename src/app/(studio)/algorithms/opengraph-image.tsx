@@ -11,7 +11,7 @@ export default function OpengraphImage() {
   return renderOgImage({
     eyebrow: `Library · ${ALGORITHMS.length} algorithms`,
     title: "Dithering algorithms.",
-    subtitle: `${ALGORITHMS.length} techniques, compared on one image: error diffusion, ordered, noise and halftone screens.`,
+    subtitle: `${ALGORITHMS.length} techniques, compared on one image: error diffusion, ordered, noise, halftone screens and ASCII.`,
     image: SHOWN.preview,
     caption: `${SHOWN.shortName} · 1-bit`,
   });

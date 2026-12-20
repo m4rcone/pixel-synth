@@ -60,7 +60,7 @@ const GLANCE: [term: string, value: string][] = [
 // there is a new line here.
 const EDITOR_EVENTS = [
   "an image opened: from a file, a paste, a sample or the gallery, and whether it’s animated",
-  "a file saved: its format (PNG, GIF, SVG or plates) and scale, or why saving failed",
+  "a file saved: its format (PNG, GIF, SVG, plates or text) and scale, or why saving failed",
   "an image copied, and at what scale",
   "a look applied: which built-in one, or “saved” for one of yours",
   "a share link copied",
@@ -182,8 +182,9 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
     body: (
       <P>
         Three things are kept in this browser’s local storage, on your device,
-        and never sent anywhere: your cookie choice, the looks you save and your
-        custom palette. Clearing the site’s data removes them.
+        and never sent anywhere: your cookie choice, the looks you save (their
+        settings, with any characters or text you typed) and your custom
+        palette. Clearing the site’s data removes them.
       </P>
     ),
   },
@@ -193,9 +194,10 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
     body: (
       <P>
         A share link carries your settings in its address, after{" "}
-        <Code>?s=</Code>, and never your image. Anyone you send it to can read
-        those settings, and when it is opened, the address is counted with the
-        visit, settings included.
+        <Code>?s=</Code>, and never your image. Settings include what you type
+        into them: the characters or the text of an ASCII look. Anyone you send
+        the link to can read them, and when it is opened, the address is counted
+        with the visit, settings included.
       </P>
     ),
   },

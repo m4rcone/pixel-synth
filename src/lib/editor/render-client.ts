@@ -321,6 +321,11 @@ export class RenderClient {
     }));
   }
 
+  /** A frame of an ASCII render as plain text: a character per cell. */
+  exportText(settings: EditorSettings, frame: number): Promise<Blob> {
+    return this.run((id) => ({ type: "export-text", id, settings, frame }));
+  }
+
   /**
    * The animation as a GIF, enlarged `factor` times. Throws a
    * {@link TooManyColorsError} past 256 colors.

@@ -1,4 +1,4 @@
-import { INKS } from "./cmyk";
+import { INKS } from "./inks";
 import { createPixels, hexToRgb, luma, type Pixels, type Rgb } from "./pixels";
 import { dotsAreInk, TONE_BANDS, type EditorSettings } from "./settings";
 

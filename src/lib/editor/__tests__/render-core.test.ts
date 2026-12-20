@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { encodeAnimation } from "../animation";
-import { renderPixels, resolveAnimationPalette } from "../pipeline";
+import { renderPixels, renderText, resolveAnimationPalette } from "../pipeline";
 import { createPixels, type Pixels } from "../pixels";
 import { encodePng } from "../png";
 import {
@@ -162,6 +162,30 @@ describe("render engine", () => {
       if (response?.type !== "exported") return;
       expect(await response.blob.arrayBuffer()).toEqual(expected);
     }
+  });
+
+  it("saves the characters of an ASCII render as text", async () => {
+    const source = gradient(30, 16);
+    const settings: EditorSettings = {
+      ...DEFAULT_SETTINGS,
+      algorithm: "ascii",
+    };
+    const e = engine();
+    await e.send({ type: "source", source: 1, frames: copy([source]) });
+    await e.send({ type: "export-text", id: 1, settings, frame: 0 });
+    const response = e.settled(1);
+    expect(response?.type).toBe("exported");
+    if (response?.type !== "exported") return;
+    expect(response.blob.type).toBe("text/plain;charset=utf-8");
+    expect(await response.blob.text()).toBe(renderText(source, settings));
+    // A look without characters has no text to save.
+    await e.send({
+      type: "export-text",
+      id: 2,
+      settings: DEFAULT_SETTINGS,
+      frame: 0,
+    });
+    expect(e.settled(2)?.type).toBe("error");
   });
 
   it("saves the GIF the frames make, with progress", async () => {

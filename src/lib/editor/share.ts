@@ -6,6 +6,9 @@ import {
   MIN_PALETTE_COLORS,
 } from "@/lib/palettes";
 import {
+  ASCII_LIMITS,
+  ASCII_SETS,
+  asciiCharacters,
   COLOR_MODES,
   DEFAULT_SETTINGS,
   FILTER_LIMITS,
@@ -23,9 +26,11 @@ import { HEX_COLOR } from "./pixels";
 
 /**
  * Settings links: `/editor?s=<code>`. The code is base64url JSON holding only
- * what differs from the defaults. It never carries the image. Decoding treats
- * the value as untrusted: every field is validated and clamped, unknown fields
- * are ignored (links made before images rendered on load carry a `d` flag).
+ * what differs from the defaults. It never carries the image, but it does
+ * carry what was typed into the settings: the characters and the text of the
+ * ASCII sets. Decoding treats the value as untrusted: every field is
+ * validated and clamped, unknown fields are ignored (links made before
+ * images rendered on load carry a `d` flag).
  */
 export const SHARE_PARAM = "s";
 
@@ -62,6 +67,13 @@ export function encodeSettings(settings: EditorSettings): string {
     if (diff) tones[slot] = diff;
   }
 
+  // As a link reads them back; and btoa only takes Latin-1.
+  const ascii = {
+    ...settings.ascii,
+    custom: asciiCharacters(settings.ascii.custom, ASCII_LIMITS.custom, false),
+    text: asciiCharacters(settings.ascii.text, ASCII_LIMITS.text, true),
+  };
+
   const data: Diff = {
     v: VERSION,
     ...(settings.algorithm !== base.algorithm
@@ -79,6 +91,9 @@ export function encodeSettings(settings: EditorSettings): string {
     ...(settings.linear !== base.linear ? { linear: settings.linear } : {}),
     ...(diffObject(settings.screen, base.screen)
       ? { screen: diffObject(settings.screen, base.screen) }
+      : {}),
+    ...(diffObject(ascii, base.ascii)
+      ? { ascii: diffObject(ascii, base.ascii) }
       : {}),
     ...(diffObject(settings.filters, base.filters)
       ? { filters: diffObject(settings.filters, base.filters) }
@@ -180,6 +195,26 @@ export function decodeSettings(code: string): SharedSettings | null {
     settings.screen.wavelength =
       number(screen.wavelength, wavelength.min, wavelength.max) ??
       base.screen.wavelength;
+  }
+
+  if (isObject(data.ascii)) {
+    const { ascii } = data;
+    const { size, edges, custom, text } = ASCII_LIMITS;
+    const cell = number(ascii.size, size.min, size.max);
+    if (cell !== undefined) settings.ascii.size = Math.round(cell);
+    settings.ascii.set = oneOf(ascii.set, ASCII_SETS) ?? base.ascii.set;
+    // Typed by someone: only what the font can draw gets through.
+    if (typeof ascii.custom === "string") {
+      settings.ascii.custom = asciiCharacters(ascii.custom, custom, false);
+    }
+    if (typeof ascii.text === "string") {
+      settings.ascii.text = asciiCharacters(ascii.text, text, true);
+    }
+    const sensitivity = number(ascii.edges, edges.min, edges.max);
+    if (sensitivity !== undefined) {
+      settings.ascii.edges = Math.round(sensitivity);
+    }
+    if (typeof ascii.dark === "boolean") settings.ascii.dark = ascii.dark;
   }
 
   if (isObject(data.filters)) {

@@ -1,4 +1,5 @@
 import type { PaletteMatch } from "@/lib/palettes";
+import { asciiToPalette } from "./ascii";
 import {
   linearLuminance,
   linearRgb,
@@ -27,6 +28,7 @@ import { screenThreshold, warpedScreenThreshold } from "./screen";
 import {
   DEFAULT_SEED,
   DEFAULT_SETTINGS,
+  type AsciiSettings,
   type DitherChoice,
   type ScanOrder,
   type ScreenSettings,
@@ -39,6 +41,8 @@ export type PaletteOptions = {
   seed?: number;
   /** Dither in linear light (see `EditorSettings.linear`). */
   linear?: boolean;
+  /** The characters of the ASCII algorithms. */
+  ascii?: AsciiSettings;
 };
 
 type Method = ReturnType<typeof getMethod>;
@@ -54,6 +58,7 @@ type Method = ReturnType<typeof getMethod>;
  *
  * Knoll and Yliluoma lay out mixes of palette colors with their matrix.
  * Halftone screens draw darker dots between each pair of neighboring colors.
+ * The ASCII algorithms give every cell two colors (see `asciiToPalette`).
  * Alpha is copied from the source; error diffusion skips transparent pixels.
  */
 export function ditherToPalette(
@@ -69,19 +74,34 @@ export function ditherToPalette(
   const out = createPixels(src.width, src.height);
   const method = getMethod(algorithm);
   const { indices, order } =
-    match === "brightness"
-      ? ditherRamp(src, method, palette, diffusion, screen, options)
-      : {
-          indices: ditherColor(
+    method.kind === "ascii"
+      ? {
+          indices: asciiToPalette(
             src,
-            method,
             palette,
-            diffusion,
-            screen,
-            options,
+            match,
+            {
+              ...(options.ascii ?? DEFAULT_SETTINGS.ascii),
+              outline: method.outline,
+            },
+            !!options.linear,
+            transparentMask(src),
           ),
           order: palette,
-        };
+        }
+      : match === "brightness"
+        ? ditherRamp(src, method, palette, diffusion, screen, options)
+        : {
+            indices: ditherColor(
+              src,
+              method,
+              palette,
+              diffusion,
+              screen,
+              options,
+            ),
+            order: palette,
+          };
 
   for (let p = 0, i = 0; p < indices.length; p++, i += 4) {
     const [r, g, b] = order[indices[p]];

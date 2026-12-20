@@ -108,7 +108,9 @@ describe("error kernels", () => {
 });
 
 describe("dither", () => {
-  it.each(ALGORITHMS.map((a) => a.slug))(
+  // Characters stand for a tone by their weight; the heaviest inks under
+  // half its cell (see ascii.test.ts).
+  it.each(ALGORITHMS.filter((a) => a.category !== "ascii").map((a) => a.slug))(
     "%s outputs only 0/255 and preserves average tone",
     (slug) => {
       const size = 64;
