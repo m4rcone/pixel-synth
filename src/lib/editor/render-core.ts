@@ -1,8 +1,4 @@
-import {
-  decodeAnimation,
-  encodeAnimationFrames,
-  type Animation,
-} from "./animation";
+import type { Animation } from "./animation";
 import { GifLimitError, TooManyColorsError } from "./gif/errors";
 import { sameValue } from "./history";
 import {
@@ -370,13 +366,16 @@ export function createRenderCore(
     post({ type: "exported", id, blob: new Blob(pieces, { type: SVG_TYPE }) });
   }
 
-  function exportGif({
+  async function exportGif({
     id,
     settings,
     delays,
     loop,
     factor,
   }: Extract<WorkerRequest, { type: "export-gif" }>) {
+    // The GIF codec loads with the first animation: most images are stills.
+    // Before anything is read here, so the export runs in one go after it.
+    const { encodeAnimationFrames } = await import("./animation");
     if (frames.length < 2) throw new Error("No animation");
     const source = frames;
     const own =
@@ -461,8 +460,9 @@ export function createRenderCore(
         case "export-svg":
           return await exportSvg(message);
         case "export-gif":
-          return exportGif(message);
+          return await exportGif(message);
         case "decode-gif": {
+          const { decodeAnimation } = await import("./animation");
           const animation = decodeAnimation(message.bytes);
           return post(
             { type: "decoded", id: message.id, animation },
