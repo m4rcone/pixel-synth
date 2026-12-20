@@ -86,7 +86,7 @@ export const SCREEN_LIMITS = {
 
 /**
  * The characters an ASCII algorithm draws with: a ramp from light to heavy
- * ("standard", " .:-=+*#%@"; "detailed", every printable character;
+ * ("standard", " .-:+=*%@#"; "detailed", every printable character;
  * "blocks", the shades ░▒▓█; "digits"), the visitor's own characters
  * ("custom"), or their text, repeated in reading order and drawn heavier
  * where the image is darker ("text"). New ones go last: shared links and
@@ -176,6 +176,23 @@ export function asciiCharacters(input: string, max: number, spaces: boolean) {
   return kept.slice(0, max);
 }
 
+/**
+ * A pattern that repeats without a seam: "repeat" takes the image for a tile
+ * whose edges already meet, and keeps the filters and the dither going
+ * across them; "mirror" first lays it out as four mirrored copies, so any
+ * image meets itself. New ones go last: shared links and saved looks name
+ * them.
+ */
+export const TILE_MODES = ["off", "repeat", "mirror"] as const;
+
+export type TileMode = (typeof TILE_MODES)[number];
+
+/**
+ * Range of the misregistration, shared by the slider and shared links: how
+ * far each ink sits from its place, in processed pixels.
+ */
+export const MISREGISTER_LIMITS = { min: 0, max: 8 } as const;
+
 /** Smallest processing scale the editor allows. */
 export const MIN_SCALE = 0.05;
 
@@ -191,6 +208,65 @@ export function processedSize(
   return {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+/**
+ * The pixels the patterns that have a period take to repeat: a threshold
+ * matrix's side, the side of dot diffusion's classes, or a character's cell
+ * ("cell"). The others fit any size: error diffusion, noise and the screens
+ * (which turn a little to fit), and the large blue-noise mask, with no
+ * period to see. The engine's methods (dither.ts) agree; a unit test
+ * checks.
+ */
+export const TILE_PERIODS: Partial<Record<DitherChoice, number | "cell">> = {
+  "bayer-2-2": 2,
+  "bayer-4-4": 4,
+  "bayer-8-8": 8,
+  "clustered-dot-halftone-ordered": 4,
+  knoll: 4,
+  yliluoma: 8,
+  "void-and-cluster": 16,
+  "dot-diffusion": 8,
+  ascii: "cell",
+  "edge-ascii": "cell",
+};
+
+/**
+ * The pixels a look's pattern takes to repeat, across and down (1: any size
+ * fits).
+ */
+export function tilePeriod({
+  algorithm,
+  ascii,
+}: Pick<EditorSettings, "algorithm" | "ascii">) {
+  const period = TILE_PERIODS[algorithm] ?? 1;
+  return period === "cell"
+    ? {
+        width: ASCII_CELL.width * ascii.size,
+        height: ASCII_CELL.height * ascii.size,
+      }
+    : { width: period, height: period };
+}
+
+/**
+ * The size a render comes out at: {@link processedSize}, and for a
+ * repeating tile each side brought to the nearest whole number of the
+ * pattern's periods (a few pixels at most), so the pattern doesn't break
+ * where two tiles meet.
+ */
+export function renderSize(
+  source: { width: number; height: number },
+  settings: Pick<EditorSettings, "scale" | "tile" | "algorithm" | "ascii">,
+) {
+  const size = processedSize(source, settings.scale);
+  if (settings.tile === "off") return size;
+  const period = tilePeriod(settings);
+  const fit = (length: number, step: number) =>
+    Math.max(step, Math.round(length / step) * step);
+  return {
+    width: fit(size.width, period.width),
+    height: fit(size.height, period.height),
   };
 }
 
@@ -333,6 +409,14 @@ export type EditorSettings = {
   background: string | null;
   tones: Record<ToneSlot, Tone>;
   color: ColorSettings;
+  /**
+   * How far each ink sits from its place, in processed pixels, as plates
+   * slip on a press (riso, screen print); 0 is in register. Each ink goes
+   * its own way, drawn from the seed. For looks of two inks or more: CMYK,
+   * a palette, 1-bit with more than one dot color.
+   */
+  misregister: number;
+  tile: TileMode;
 };
 
 /** Range of each filter, shared by the sliders and shared-link validation. */
@@ -403,6 +487,8 @@ export const DEFAULT_SETTINGS: EditorSettings = {
     custom: DEFAULT_CUSTOM_COLORS,
     black: 0.5,
   },
+  misregister: 0,
+  tile: "off",
 };
 
 /**

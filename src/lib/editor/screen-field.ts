@@ -1,12 +1,16 @@
 import { smoothChannel } from "./filters";
 import {
   MIN_THRESHOLD,
+  screenLattice,
   SPOTS,
   TABLE,
+  waveLattice,
   type ScreenImage,
   type ScreenSpot,
+  type ScreenTile,
 } from "./screen";
 import type { ScreenSettings } from "./settings";
+import { edgeIndex } from "./tile";
 
 /**
  * The share of a cell's area whose spot value is lower, for every cell of
@@ -44,18 +48,18 @@ const areaCache = new Map<ScreenSpot, Float32Array>();
  * the time it reaches that point. The outlines a vector export draws are
  * this field's level lines. On the pixel grid the dither ranks pixels
  * instead (`screenThreshold`), so the two agree in tone everywhere and in
- * shape wherever a cell is many pixels wide.
+ * shape wherever a cell is many pixels wide. With `tile`, the screen closes
+ * on a repeating tile of that size, as the dither's does.
  */
 export function screenField(
   screen: ScreenSettings,
   spot: ScreenSpot,
   light: boolean,
   image?: ScreenImage,
+  tile: ScreenTile | null = null,
 ): (x: number, y: number) => number {
-  const { size, angle, displace, wave, wavelength } = screen;
-  const radians = (angle * Math.PI) / 180;
-  const cos = Math.cos(radians) / size;
-  const sin = Math.sin(radians) / size;
+  const { size, displace, wave } = screen;
+  const { u: du, v: dv } = screenLattice(screen, tile);
   const clamp = (t: number) =>
     Math.min(1, Math.max(MIN_THRESHOLD, light ? t : 1 - t));
 
@@ -65,17 +69,28 @@ export function screenField(
     let push: Float32Array | null = null;
     if (image && displace > 0) {
       push = Float32Array.from(image.gray);
-      smoothChannel(push, image.width, image.height, Math.round(size / 2));
+      smoothChannel(
+        push,
+        image.width,
+        image.height,
+        Math.round(size / 2),
+        !!tile,
+      );
     }
     const lift = displace / 255;
-    const turn = (2 * Math.PI) / wavelength;
+    const waves = waveLattice(screen, tile);
+    const turn = 2 * Math.PI;
     return (x, y) => {
-      let v = x * sin + y * cos;
+      let v = x * dv.x + y * dv.y;
       if (warped) {
         if (push) {
-          v += sampleBilinear(push, image.width, image.height, x, y) * lift;
+          v +=
+            sampleBilinear(push, image.width, image.height, x, y, !!tile) *
+            lift;
         }
-        if (wave > 0) v += wave * Math.sin((x * cos - y * sin) * turn);
+        if (wave > 0) {
+          v += wave * Math.sin((x * waves.x + y * waves.y) * turn);
+        }
       }
       return clamp(Math.abs(v - Math.floor(v) - 0.5) * 2);
     };
@@ -86,8 +101,8 @@ export function screenField(
   const table = areas;
   const last = TABLE - 1;
   return (x, y) => {
-    const u = x * cos - y * sin;
-    const v = x * sin + y * cos;
+    const u = x * du.x + y * du.y;
+    const v = x * dv.x + y * dv.y;
     // Folded: from the cell's center (0) to its edge (1), in table cells.
     const a = Math.abs(u - Math.floor(u) - 0.5) * 2 * TABLE - 0.5;
     const b = Math.abs(v - Math.floor(v) - 0.5) * 2 * TABLE - 0.5;
@@ -107,7 +122,8 @@ export function screenField(
 /**
  * A plane of one value per pixel read at any point, in pixels (a pixel's
  * center is at .5), between the four pixels around it; past the edge, the
- * edge's value.
+ * edge's value, or with `wrap` what the other side holds (a repeating
+ * tile).
  */
 export function sampleBilinear(
   plane: Float32Array,
@@ -115,15 +131,18 @@ export function sampleBilinear(
   height: number,
   x: number,
   y: number,
+  wrap = false,
 ) {
-  const fx = Math.min(width - 1, Math.max(0, x - 0.5));
-  const fy = Math.min(height - 1, Math.max(0, y - 0.5));
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  const x1 = Math.min(width - 1, x0 + 1);
-  const y1 = Math.min(height - 1, y0 + 1);
-  const tx = fx - x0;
-  const ty = fy - y0;
+  const fx = wrap ? x - 0.5 : Math.min(width - 1, Math.max(0, x - 0.5));
+  const fy = wrap ? y - 0.5 : Math.min(height - 1, Math.max(0, y - 0.5));
+  const column = Math.floor(fx);
+  const row = Math.floor(fy);
+  const x0 = edgeIndex(column, width, wrap);
+  const y0 = edgeIndex(row, height, wrap);
+  const x1 = edgeIndex(column + 1, width, wrap);
+  const y1 = edgeIndex(row + 1, height, wrap);
+  const tx = fx - column;
+  const ty = fy - row;
   const top = plane[y0 * width + x0] * (1 - tx) + plane[y0 * width + x1] * tx;
   const bottom =
     plane[y1 * width + x0] * (1 - tx) + plane[y1 * width + x1] * tx;

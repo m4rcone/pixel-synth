@@ -12,7 +12,7 @@ import { clonePixels, type Pixels } from "./pixels";
 import type { PlatesOptions } from "./export-plates";
 import type { SvgOptions } from "./export-svg";
 import { encodePng } from "./png";
-import { processedSize, type EditorSettings } from "./settings";
+import { renderSize, type EditorSettings } from "./settings";
 
 /**
  * A rendered frame on its way to the page: a bitmap made here when the
@@ -182,7 +182,7 @@ export function createRenderCore(
 
   /** Bytes of one rendered frame. */
   const frameBytes = (settings: EditorSettings) => {
-    const { width, height } = processedSize(frames[0], settings.scale);
+    const { width, height } = renderSize(frames[0], settings);
     return width * height * 4;
   };
 

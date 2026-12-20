@@ -1,14 +1,17 @@
 import { getPalettePreset } from "@/lib/palettes";
 import { cellGray, cellsText, grayCells } from "./ascii";
-import { ditherCmyk } from "./cmyk";
+import { inkMasks, overprint } from "./cmyk";
 import { linearLuminance } from "./color";
-import { blueNoiseMatrix, dither, getMethod } from "./dither";
+import { blueNoiseMatrix, diffusesError, dither, getMethod } from "./dither";
 import { applyFilters } from "./filters";
+import { inkList, INKS } from "./inks";
+import { inkOffsets, printShifted, shiftMasks } from "./misregister";
 import { ditherToPalette, extractPalette } from "./palette-dither";
 import {
   clonePixels,
   createPixels,
   binaryAlpha,
+  hexToRgb,
   luminance,
   transparentMask,
   type Pixels,
@@ -19,9 +22,18 @@ import {
   dotsAreInk,
   hasActiveFilters,
   processedSize,
+  renderSize,
   type EditorSettings,
 } from "./settings";
-import { toneMap } from "./tone-mapping";
+import {
+  continueTile,
+  mirrorQuarter,
+  mirrorTile,
+  stitchTile,
+  stitchTilePixels,
+  TILE_MARGIN,
+} from "./tile";
+import { toneBands, toneMap } from "./tone-mapping";
 
 export type RenderResult = {
   /**
@@ -101,7 +113,8 @@ export function createStageCache(budget: number): StageCache {
 /**
  * The full image pipeline, as a pure function:
  *
- *   source → (downscale) → filters → dither (mono + tone map | palette | CMYK)
+ *   source → (downscale, tile) → filters → dither (mono + tone map |
+ *   palette | CMYK) → (misregistration)
  *
  * Without `dither`, only the filters are applied.
  */
@@ -110,27 +123,122 @@ export function renderPixels(
   settings: EditorSettings,
   { dither: shouldDither, palette: fixedPalette, stages }: RenderOptions,
 ): RenderResult {
-  let pixels = prepare(source, settings, shouldDither, stages);
+  const pixels = prepare(source, settings, shouldDither, stages);
 
   if (!shouldDither) {
     // The caller owns the result: not the cached stage.
     return { pixels: stages ? clonePixels(pixels) : pixels, palette: null };
   }
 
+  const { width, height } = pixels;
+  const wrap = settings.tile !== "off";
+
   if (settings.color.mode === "cmyk") {
-    return { pixels: ditherCmyk(pixels, settings), palette: null };
+    let masks = cmykDither(pixels, settings);
+    const offsets = inkOffsets(
+      INKS.length,
+      settings.misregister,
+      settings.seed,
+    );
+    if (offsets.length) {
+      // No ink comes from the pixels that aren't there.
+      const cutout = transparentMask(pixels);
+      if (cutout) masks = masks.map((mask, p) => (cutout[p] ? 0 : mask));
+      masks = shiftMasks(masks, width, height, offsets, wrap);
+    }
+    return { pixels: overprint(masks, pixels), palette: null };
   }
 
   if (settings.color.mode === "palette") {
     const palette = fixedPalette ?? resolvePalette(pixels, settings);
-    return { pixels: paletteDither(pixels, settings, palette), palette };
+    const rendered = paletteDither(pixels, settings, palette);
+    const { paper, blend, inks } = inkList(settings, palette);
+    const offsets = inkOffsets(
+      inks.length,
+      settings.misregister,
+      settings.seed,
+    );
+    if (!offsets.length) return { pixels: rendered, palette };
+    // From a packed RGB to its ink; the paper's color stays 0.
+    const inkOf = new Map<number, number>();
+    const colors = inks.map((ink, n) => {
+      const color = hexToRgb(ink.color);
+      inkOf.set((color[0] << 16) | (color[1] << 8) | color[2], n + 1);
+      return color;
+    });
+    const plate = new Uint16Array(width * height);
+    const { data } = rendered;
+    for (let p = 0, i = 0; p < plate.length; p++, i += 4) {
+      plate[p] =
+        inkOf.get((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]) ?? 0;
+    }
+    return {
+      pixels: printShifted(
+        plate,
+        width,
+        height,
+        colors,
+        paper ? hexToRgb(paper) : null,
+        blend,
+        offsets,
+        wrap,
+        transparentMask(pixels),
+      ),
+      palette,
+    };
   }
 
   const { bits, gray, blend } = monoDither(pixels, settings);
-  const out = createPixels(pixels.width, pixels.height);
-  toneMap(bits, gray, pixels.data, out.data, pixels.width, settings, blend);
-  pixels = out;
-  return { pixels, palette: null };
+  const offsets = inkOffsets(
+    settings.colorCount,
+    settings.misregister,
+    settings.seed,
+  );
+  if (offsets.length) {
+    const list = inkList(settings, null);
+    return {
+      pixels: printShifted(
+        toneBands(bits, gray, width, settings, blend),
+        width,
+        height,
+        list.inks.map((ink) => hexToRgb(ink.color)),
+        list.paper ? hexToRgb(list.paper) : null,
+        list.blend,
+        offsets,
+        wrap,
+        transparentMask(pixels),
+      ),
+      palette: null,
+    };
+  }
+  const out = createPixels(width, height);
+  toneMap(bits, gray, pixels.data, out.data, width, settings, blend);
+  return { pixels: out, palette: null };
+}
+
+/**
+ * How far an image is continued past its edges for the dither: on a
+ * repeating tile, error diffusion needs the error the neighboring tiles
+ * would send in (see `tile.ts`).
+ */
+const tileMargin = (settings: EditorSettings) =>
+  settings.tile !== "off" && diffusesError(getMethod(settings.algorithm))
+    ? TILE_MARGIN
+    : 0;
+
+/**
+ * The inks of an image the pipeline prepared, in CMYK: a bit mask per pixel
+ * (see `inkMasks`).
+ */
+export function cmykDither(pixels: Pixels, settings: EditorSettings) {
+  const margin = tileMargin(settings);
+  if (!margin) return inkMasks(pixels, settings);
+  return stitchTile(
+    inkMasks(continueTile(pixels, margin), settings),
+    pixels.width,
+    pixels.height,
+    margin,
+  );
 }
 
 /** The palette dither of an image the pipeline prepared. */
@@ -139,8 +247,9 @@ export function paletteDither(
   settings: EditorSettings,
   palette: string[],
 ) {
-  return ditherToPalette(
-    pixels,
+  const margin = tileMargin(settings);
+  const rendered = ditherToPalette(
+    margin ? continueTile(pixels, margin) : pixels,
     settings.algorithm,
     palette,
     settings.color.match,
@@ -151,8 +260,12 @@ export function paletteDither(
       seed: settings.seed,
       linear: settings.linear,
       ascii: settings.ascii,
+      wrap: settings.tile !== "off",
     },
   );
+  return margin
+    ? stitchTilePixels(rendered, pixels.width, pixels.height, margin)
+    : rendered;
 }
 
 /**
@@ -165,23 +278,27 @@ export function monoDither(pixels: Pixels, settings: EditorSettings) {
   const { width, height } = pixels;
   const gray = luminance(pixels);
   const transparent = transparentMask(pixels);
-  const bits = dither(
-    settings.linear ? linearLuminance(pixels) : gray,
-    width,
-    height,
+  const margin = tileMargin(settings);
+  const image = margin ? continueTile(pixels, margin) : pixels;
+  const dithered = dither(
+    settings.linear ? linearLuminance(image) : margin ? luminance(image) : gray,
+    image.width,
+    image.height,
     settings.algorithm,
     settings.diffusion,
     // Screen dots take the shape of whatever the tone map draws as dots.
     { ...settings.screen, light: !dotsAreInk(settings) },
     0,
-    transparent,
+    margin ? transparentMask(image) : transparent,
     {
       threshold: settings.threshold,
       scan: settings.scan,
       seed: settings.seed,
       ascii: settings.ascii,
+      wrap: settings.tile !== "off",
     },
   );
+  const bits = margin ? stitchTile(dithered, width, height, margin) : dithered;
   if (getMethod(settings.algorithm).kind !== "ascii") {
     return { bits, gray, blend: true };
   }
@@ -220,6 +337,7 @@ export function renderText(
             ? !dotsAreInk(settings)
             : mode === "palette" && !settings.ascii.dark,
         bias: mode === "palette" ? 0 : settings.threshold - 128,
+        wrap: settings.tile !== "off",
       },
       transparentMask(pixels),
     ),
@@ -228,8 +346,10 @@ export function renderText(
 
 /**
  * Downscale, filters and (when dithering) binary alpha: what the dither step
- * sees. With `stages`, each stage is cached and the result may be shared:
- * never write into it.
+ * sees. A repeating tile comes at the size its pattern fits (`renderSize`),
+ * mirrored into four copies if asked, and its filters go around its edges.
+ * With `stages`, each stage is cached and the result may be shared: never
+ * write into it.
  */
 export function prepare(
   source: Pixels,
@@ -237,8 +357,18 @@ export function prepare(
   dither: boolean,
   stages?: StageCache,
 ): Pixels {
-  const size = processedSize(source, settings.scale);
-  const downscale = dither && settings.scale < 1;
+  // What isn't dithered isn't a tile either: the image as it came.
+  const tile = dither ? settings.tile : "off";
+  const size =
+    tile === "off"
+      ? processedSize(source, settings.scale)
+      : renderSize(source, settings);
+  const downscale =
+    dither &&
+    (settings.scale < 1 ||
+      tile === "mirror" ||
+      size.width !== source.width ||
+      size.height !== source.height);
   const filters = hasActiveFilters(settings.filters) ? settings.filters : null;
   // The seed only shows through the noise filter, whose grain before seeds
   // could be rerolled (seed 1) stays the default's.
@@ -255,17 +385,29 @@ export function prepare(
     : settings.algorithm === "none"
       ? "cut"
       : "stipple";
-  const resized = () => resizeArea(source, size.width, size.height);
+  const resized = () =>
+    tile === "mirror"
+      ? mirrorTile(
+          resizeArea(
+            source,
+            mirrorQuarter(size.width),
+            mirrorQuarter(size.height),
+          ),
+          size.width,
+          size.height,
+        )
+      : resizeArea(source, size.width, size.height);
+  const shape = `${size.width}x${size.height}${tile === "mirror" ? " mirror" : ""}`;
   const compute = () => {
     const base = !downscale
       ? source
       : stages
-        ? stages.get(source, `resize ${size.width}x${size.height}`, resized)
+        ? stages.get(source, `resize ${shape}`, resized)
         : resized();
     // Filters and alpha write in place: never into the source or a stage
     // someone else may share.
     const pixels = base === source || stages ? clonePixels(base) : base;
-    if (filters) applyFilters(pixels, filters, seed);
+    if (filters) applyFilters(pixels, filters, seed, tile !== "off");
     if (alpha !== "keep") {
       binaryAlpha(pixels, alpha === "cut" ? null : blueNoiseMatrix);
     }
@@ -278,6 +420,7 @@ export function prepare(
     downscale,
     filters,
     seed,
+    tile,
   ]);
   return stages.get(source, `${key} ${alpha}`, compute);
 }

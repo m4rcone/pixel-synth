@@ -7,7 +7,7 @@ import { useCanvasContext } from "@/contexts/canvas-context";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useOpenOwnImage } from "@/hooks/use-image-drop";
 import { SUPPORTED_IMAGE_TYPES } from "@/lib/editor/load-image";
-import { processedSize } from "@/lib/editor/settings";
+import { renderSize } from "@/lib/editor/settings";
 import { NAV_ITEMS } from "@/components/site-header";
 import {
   AlertDialog,
@@ -55,7 +55,7 @@ const pill =
  */
 export function ImageMenu() {
   const { status, source, settings } = useEditorState();
-  const processed = source && processedSize(source.pixels, settings.scale);
+  const processed = source && renderSize(source.pixels, settings);
   const { discard } = useEditorActions();
   const { resetView, setCompare, setSplit } = useCanvasContext();
   const openOwn = useOpenOwnImage();

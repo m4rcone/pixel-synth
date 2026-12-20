@@ -43,6 +43,11 @@ export type PaletteOptions = {
   linear?: boolean;
   /** The characters of the ASCII algorithms. */
   ascii?: AsciiSettings;
+  /**
+   * The image is a repeating tile: screens close on it, and what a method
+   * reads around a pixel goes around the edges (see `DitherOptions.wrap`).
+   */
+  wrap?: boolean;
 };
 
 type Method = ReturnType<typeof getMethod>;
@@ -86,6 +91,7 @@ export function ditherToPalette(
             },
             !!options.linear,
             transparentMask(src),
+            !!options.wrap,
           ),
           order: palette,
         }
@@ -120,7 +126,12 @@ function ditherRamp(
   palette: Rgb[],
   diffusion: number,
   screen: ScreenSettings,
-  { scan = "auto", seed = DEFAULT_SEED, linear = false }: PaletteOptions,
+  {
+    scan = "auto",
+    seed = DEFAULT_SEED,
+    linear = false,
+    wrap = false,
+  }: PaletteOptions,
 ): { indices: Uint8Array; order: Rgb[] } {
   const { width, height } = src;
   const count = palette.length;
@@ -195,7 +206,7 @@ function ditherRamp(
     return { indices: out, order };
   }
 
-  const offset = thresholdOffsets(method, src, screen, seed);
+  const offset = thresholdOffsets(method, src, screen, seed, wrap);
   if (!levels) {
     for (let p = 0; p < out.length; p++) {
       out[p] = quantize(gray[p] + offset(p) * step);
@@ -225,7 +236,12 @@ function ditherColor(
   palette: Rgb[],
   diffusion: number,
   screen: ScreenSettings,
-  { scan = "auto", seed = DEFAULT_SEED, linear = false }: PaletteOptions,
+  {
+    scan = "auto",
+    seed = DEFAULT_SEED,
+    linear = false,
+    wrap = false,
+  }: PaletteOptions,
 ): Uint8Array {
   const { width, height, data } = src;
   const size = width * height;
@@ -288,7 +304,7 @@ function ditherColor(
   // Threshold methods nudge every channel by the same amount; the spread
   // shrinks as the palette gets denser.
   const spread = 255 / Math.sqrt(palette.length);
-  const offset = thresholdOffsets(method, src, screen, seed);
+  const offset = thresholdOffsets(method, src, screen, seed, wrap);
   for (let p = 0; p < size; p++) {
     const t = offset(p) * spread;
     const i = p * 4;
@@ -562,6 +578,7 @@ function thresholdOffsets(
   src: Pixels,
   screen: ScreenSettings,
   seed: number,
+  wrap: boolean,
 ): (p: number) => number {
   const { width, height } = src;
   if (method.kind === "ordered") {
@@ -578,12 +595,14 @@ function thresholdOffsets(
     // Ink dots: the cell center rounds to the darker color first.
     const threshold =
       spot === "line" && (screen.displace > 0 || screen.wave > 0)
-        ? warpedScreenThreshold(screen, spot, false, {
-            gray: luminance(src),
-            width,
-            height,
-          })
-        : screenThreshold(screen, spot, false);
+        ? warpedScreenThreshold(
+            screen,
+            spot,
+            false,
+            { gray: luminance(src), width, height },
+            wrap,
+          )
+        : screenThreshold(screen, spot, false, wrap ? { width, height } : null);
     return (p) => 0.5 - threshold(p % width, (p / width) | 0);
   }
   if (method.kind === "random") {

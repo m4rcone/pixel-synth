@@ -86,24 +86,28 @@ function inkFields(
   if (method.kind !== "screen") throw new Error("Not a screen");
   const spot = screenSpot(method, settings.screen.shape);
   const bias = settings.threshold - 128;
+  // A repeating tile: the screen closes on it and the tone goes around.
+  const wrap = settings.tile !== "off";
   const dots = (
     plane: Float32Array,
     screen: ScreenSettings,
     light: boolean,
   ): InkField => {
     const tone = spreadOpaque(plane, cutout, width, height);
-    const level = screenField(screen, spot, light, {
-      gray: tone,
-      width,
-      height,
-    });
+    const level = screenField(
+      screen,
+      spot,
+      light,
+      { gray: tone, width, height },
+      wrap ? { width, height } : null,
+    );
+    const gray = (x: number, y: number) =>
+      sampleBilinear(tone, width, height, x, y, wrap);
     // The dither turns a pixel dark where its gray is under the threshold:
     // ink there, or the dot itself where dots are light.
     return light
-      ? (x, y) =>
-          sampleBilinear(tone, width, height, x, y) - level(x, y) * 255 - bias
-      : (x, y) =>
-          level(x, y) * 255 + bias - sampleBilinear(tone, width, height, x, y);
+      ? (x, y) => gray(x, y) - level(x, y) * 255 - bias
+      : (x, y) => level(x, y) * 255 + bias - gray(x, y);
   };
   if (settings.color.mode === "cmyk") {
     return separate(pixels, settings.color.black, settings.linear).map(

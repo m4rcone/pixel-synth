@@ -1,6 +1,15 @@
-import { INKS } from "./inks";
-import { createPixels, hexToRgb, luma, type Pixels, type Rgb } from "./pixels";
-import { dotsAreInk, TONE_BANDS, type EditorSettings } from "./settings";
+import { hexId, type Ink, type InkBlend, type InkList } from "./inks";
+import type { Offset } from "./misregister";
+import { createPixels, hexToRgb, type Pixels, type Rgb } from "./pixels";
+
+export {
+  inkList,
+  paperIndex,
+  type Ink,
+  type InkBlend,
+  type InkList,
+} from "./inks";
+export type { Offset } from "./misregister";
 
 /**
  * An image as a printer sees it: a sheet of paper and the inks laid on it,
@@ -21,90 +30,10 @@ export type Separation = {
   cutout: Uint8Array | null;
 };
 
-/**
- * How inks that land on the same pixel combine: `multiply`, transparent
- * inks on light paper, each one darkening what is under it; `opaque`, light
- * inks on dark paper, the later one covering; `add`, lights on black.
- */
-export type InkBlend = "multiply" | "opaque" | "add";
-
-/** An ink as a list shows it, before any pixel is known. */
-export type Ink = {
-  /** A name for file names: "cyan", "midtones", or the color ("ff004d"). */
-  id: string;
-  name: string;
-  /** #rrggbb */
-  color: string;
-};
-
 export type Plate = Ink & {
   /** 1 where the ink prints, one value per pixel. */
   mask: Uint8Array;
 };
-
-export type InkList = {
-  paper: string | null;
-  blend: InkBlend;
-  inks: Ink[];
-};
-
-const hexId = (color: string) => color.replace(/^#/, "").toLowerCase();
-
-/** The index of the lightest color: the one a palette leaves to the paper. */
-export function paperIndex(palette: readonly string[]) {
-  let lightest = 0;
-  let most = -1;
-  palette.forEach((color, index) => {
-    const value = luma(hexToRgb(color));
-    if (value > most) {
-      most = value;
-      lightest = index;
-    }
-  });
-  return lightest;
-}
-
-/**
- * The paper and the inks a look prints with, in printing order. `palette`:
- * the colors a palette render resolved to. In a palette the lightest color
- * is the paper, unless `paperless`: then every color is an ink and nothing
- * shows between them (white ink on a dark garment).
- */
-export function inkList(
-  settings: EditorSettings,
-  palette: readonly string[] | null,
-  paperless = false,
-): InkList {
-  const { mode } = settings.color;
-  if (mode === "cmyk") {
-    return {
-      paper: "#ffffff",
-      blend: "multiply",
-      inks: INKS.map(({ id, name, color }) => ({ id, name, color })),
-    };
-  }
-  if (mode === "palette") {
-    const colors = [...new Set((palette ?? []).map((c) => c.toLowerCase()))];
-    const paper = paperless ? -1 : paperIndex(colors);
-    return {
-      paper: colors[paper] ?? null,
-      blend: "multiply",
-      inks: colors
-        .filter((_, index) => index !== paper)
-        .map((color) => ({ id: hexId(color), name: color, color })),
-    };
-  }
-  const single = settings.colorCount === 1;
-  return {
-    paper: settings.background,
-    blend: dotsAreInk(settings) ? "multiply" : "opaque",
-    inks: TONE_BANDS.slice(0, settings.colorCount).map((slot) => ({
-      id: single ? "ink" : slot,
-      name: single ? "Ink" : slot[0].toUpperCase() + slot.slice(1),
-      color: settings.tones[slot].color.toLowerCase(),
-    })),
-  };
-}
 
 /** The file-name part of an ink: its name, then its color unless it is one. */
 export function inkFileId({ id, color }: Ink) {
@@ -204,9 +133,6 @@ export function separateBits(
     cutout,
   };
 }
-
-/** How far a plate sits from its place, in pixels. */
-export type Offset = { x: number; y: number };
 
 /**
  * Prints a separation: the paper, then every ink where its plate says, moved

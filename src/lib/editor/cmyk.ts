@@ -85,7 +85,7 @@ export function inkMasks(src: Pixels, settings: EditorSettings): Uint8Array {
       },
       n,
       transparent,
-      { threshold, scan, seed, ascii },
+      { threshold, scan, seed, ascii, wrap: settings.tile !== "off" },
     );
     const bit = 1 << n;
     for (let p = 0; p < bits.length; p++) {
@@ -97,7 +97,14 @@ export function inkMasks(src: Pixels, settings: EditorSettings): Uint8Array {
 
 /** The inks of {@link inkMasks} overprinted on white paper. Alpha is copied. */
 export function ditherCmyk(src: Pixels, settings: EditorSettings): Pixels {
-  const masks = inkMasks(src, settings);
+  return overprint(inkMasks(src, settings), src);
+}
+
+/**
+ * The inks of a bit mask per pixel (see {@link inkMasks}) overprinted on
+ * white paper. Alpha is copied from `src`.
+ */
+export function overprint(masks: Uint8Array, src: Pixels): Pixels {
   const out = createPixels(src.width, src.height);
   for (let p = 0, i = 0; p < masks.length; p++, i += 4) {
     const [r, g, b] = OVERPRINTS[masks[p]];

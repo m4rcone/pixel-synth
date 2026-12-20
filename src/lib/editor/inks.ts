@@ -1,6 +1,11 @@
+import { hexToRgb, luma } from "./pixels";
+import { dotsAreInk, TONE_BANDS, type EditorSettings } from "./settings";
+
 /*
- * The process inks, apart from the engine that prints them (`cmyk.ts`), so
- * the editor's controls can name them without loading it.
+ * The inks a look prints with: the process inks, apart from the engine that
+ * prints them (`cmyk.ts`), and every mode's list of inks, apart from the
+ * plates (`plates.ts`), so the editor's controls can name them without
+ * loading either.
  */
 
 /**
@@ -20,4 +25,85 @@ export const INKS = [
 /** Screen angle (0–180°) of an ink, given the screen angle set for black. */
 export function inkAngle(screenAngle: number, offset: number) {
   return (((screenAngle + offset) % 180) + 180) % 180;
+}
+
+/**
+ * How inks that land on the same pixel combine: `multiply`, transparent
+ * inks on light paper, each one darkening what is under it; `opaque`, light
+ * inks on dark paper, the later one covering; `add`, lights on black.
+ */
+export type InkBlend = "multiply" | "opaque" | "add";
+
+/** An ink as a list shows it, before any pixel is known. */
+export type Ink = {
+  /** A name for file names: "cyan", "midtones", or the color ("ff004d"). */
+  id: string;
+  name: string;
+  /** #rrggbb */
+  color: string;
+};
+
+export type InkList = {
+  paper: string | null;
+  blend: InkBlend;
+  inks: Ink[];
+};
+
+/** A color as a file name spells it: "ff004d". */
+export const hexId = (color: string) => color.replace(/^#/, "").toLowerCase();
+
+/** The index of the lightest color: the one a palette leaves to the paper. */
+export function paperIndex(palette: readonly string[]) {
+  let lightest = 0;
+  let most = -1;
+  palette.forEach((color, index) => {
+    const value = luma(hexToRgb(color));
+    if (value > most) {
+      most = value;
+      lightest = index;
+    }
+  });
+  return lightest;
+}
+
+/**
+ * The paper and the inks a look prints with, in printing order. `palette`:
+ * the colors a palette render resolved to. In a palette the lightest color
+ * is the paper, unless `paperless`: then every color is an ink and nothing
+ * shows between them (white ink on a dark garment).
+ */
+export function inkList(
+  settings: EditorSettings,
+  palette: readonly string[] | null,
+  paperless = false,
+): InkList {
+  const { mode } = settings.color;
+  if (mode === "cmyk") {
+    return {
+      paper: "#ffffff",
+      blend: "multiply",
+      inks: INKS.map(({ id, name, color }) => ({ id, name, color })),
+    };
+  }
+  if (mode === "palette") {
+    const colors = [...new Set((palette ?? []).map((c) => c.toLowerCase()))];
+    const paper = paperless ? -1 : paperIndex(colors);
+    return {
+      paper: colors[paper] ?? null,
+      blend: "multiply",
+      inks: colors
+        .filter((_, index) => index !== paper)
+        .map((color) => ({ id: hexId(color), name: color, color })),
+    };
+  }
+  const single = settings.colorCount === 1;
+  return {
+    paper: settings.background,
+    blend: dotsAreInk(settings) ? "multiply" : "opaque",
+    inks: TONE_BANDS.slice(0, settings.colorCount).map((slot) => ({
+      id: single ? "ink" : slot,
+      name: single ? "Ink" : slot[0].toUpperCase() + slot.slice(1),
+      color: settings.tones[slot].color.toLowerCase(),
+    })),
+  };
 }

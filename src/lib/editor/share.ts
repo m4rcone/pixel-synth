@@ -14,10 +14,12 @@ import {
   FILTER_LIMITS,
   MAX_SEED,
   MIN_SCALE,
+  MISREGISTER_LIMITS,
   SCAN_ORDERS,
   SCREEN_LIMITS,
   SCREEN_SHAPES,
   THRESHOLD_LIMITS,
+  TILE_MODES,
   type EditorSettings,
   type Filters,
   type ToneSlot,
@@ -114,6 +116,10 @@ export function encodeSettings(settings: EditorSettings): string {
     JSON.stringify(custom) !== JSON.stringify(baseCustom)
       ? { custom }
       : {}),
+    ...(settings.misregister !== base.misregister
+      ? { misregister: settings.misregister }
+      : {}),
+    ...(settings.tile !== base.tile ? { tile: settings.tile } : {}),
   };
 
   return btoa(JSON.stringify(data))
@@ -274,6 +280,14 @@ export function decodeSettings(code: string): SharedSettings | null {
 
   const custom = colors(data.custom) ?? null;
   if (custom) settings.color.custom = custom;
+
+  const misregister = number(
+    data.misregister,
+    MISREGISTER_LIMITS.min,
+    MISREGISTER_LIMITS.max,
+  );
+  if (misregister !== undefined) settings.misregister = Math.round(misregister);
+  settings.tile = oneOf(data.tile, TILE_MODES) ?? base.tile;
 
   return { settings, custom };
 }

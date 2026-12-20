@@ -47,7 +47,7 @@ import {
   printHeight,
 } from "@/lib/editor/print";
 import { ExportUnsupportedError } from "@/lib/editor/render-client";
-import { characterCount, processedSize } from "@/lib/editor/settings";
+import { characterCount, renderSize } from "@/lib/editor/settings";
 import { cn } from "@/lib/utils";
 
 type Format = ExportFormat;
@@ -164,7 +164,7 @@ export function SaveButton() {
   // Every result (each frame of an animation) has the size the settings
   // give, known before the render finishes.
   const { width, height } = source
-    ? processedSize(source.pixels, settings.scale)
+    ? renderSize(source.pixels, settings)
     : { width: 0, height: 0 };
   // With a print size, the enlargements that reach print densities (a GIF
   // carries none); else the usual ones.
@@ -225,6 +225,12 @@ export function SaveButton() {
     settings.color.mode === "palette"
       ? inkList(settings, state.resultPalette).paper
       : null;
+  // Plates and vectors are what goes to the press, which misregisters them
+  // itself: the image's misregistration stays with its pixels.
+  const registered =
+    (kind === "plates" || kind === "svg") &&
+    settings.misregister > 0 &&
+    inkList(settings, state.resultPalette).inks.length > 1;
 
   /**
    * A PNG of the shown frame at the chosen size, made by the render worker
@@ -661,6 +667,10 @@ export function SaveButton() {
                     : ""
                 }`
               : "Enlarged without smoothing, so every pixel stays a crisp block."}
+          {registered &&
+            (kind === "plates"
+              ? " The misregistration is left out: the press adds its own."
+              : " The inks are in register: the misregistration is left out.")}
           {tooLarge.length > 0 &&
             ` ×${tooLarge.map((choice) => choice.factor).join(", ×")} ${tooLarge.length > 1 ? "are" : "is"} too large ${kind === "gif" ? "for a GIF this long" : "for browsers to draw"}.`}
           {printed &&

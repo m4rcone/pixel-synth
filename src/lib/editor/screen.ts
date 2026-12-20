@@ -126,6 +126,66 @@ export const MIN_THRESHOLD = 1 / 1024;
 const CACHE_SIZE = 8;
 const cache = new Map<string, (x: number, y: number) => number>();
 
+/** The size of a repeating tile a screen has to close on. */
+export type ScreenTile = { width: number; height: number };
+
+/**
+ * A direction of a screen as a frequency, in cells per pixel across and
+ * down. On a repeating tile it is brought to a whole number of cells over
+ * the tile's width and over its height, so the screen comes back to where
+ * it started at each edge: its angle and its size move a little to fit.
+ */
+function fitTile(x: number, y: number, tile: ScreenTile | null) {
+  if (!tile) return { x, y };
+  let across = Math.round(x * tile.width);
+  let down = Math.round(y * tile.height);
+  // A cell larger than the tile: one cell over the side it crosses most.
+  if (across === 0 && down === 0) {
+    if (Math.abs(x * tile.width) >= Math.abs(y * tile.height)) {
+      across = x < 0 ? -1 : 1;
+    } else {
+      down = y < 0 ? -1 : 1;
+    }
+  }
+  return { x: across / tile.width, y: down / tile.height };
+}
+
+/**
+ * A screen's two directions, along its lines (`u`) and across them (`v`),
+ * as frequencies: a point's place in its cell is the fraction of
+ * `x * u.x + y * u.y` and of `x * v.x + y * v.y` (y points down). With
+ * `tile`, both are fitted to it (see {@link fitTile}).
+ */
+export function screenLattice(
+  { size, angle }: Pick<ScreenSettings, "size" | "angle">,
+  tile: ScreenTile | null = null,
+) {
+  const radians = (angle * Math.PI) / 180;
+  const cos = Math.cos(radians) / size;
+  const sin = Math.sin(radians) / size;
+  const u = fitTile(cos, -sin, tile);
+  const v = fitTile(sin, cos, tile);
+  // Two directions the fit laid along each other draw no cells: a tile too
+  // small for this screen keeps the screen as it is.
+  if (tile && Math.abs(u.x * v.y - u.y * v.x) < 1e-12) {
+    return { u: { x: cos, y: -sin }, v: { x: sin, y: cos } };
+  }
+  return { u, v };
+}
+
+/**
+ * The waves of a Line Screen along its lines, as a frequency in turns per
+ * pixel: on a tile, fitted to it like the screen itself.
+ */
+export function waveLattice(
+  { size, angle, wavelength }: ScreenSettings,
+  tile: ScreenTile | null = null,
+) {
+  const radians = (angle * Math.PI) / 180;
+  const along = 1 / (size * wavelength);
+  return fitTile(Math.cos(radians) * along, -Math.sin(radians) * along, tile);
+}
+
 /**
  * Per-pixel threshold (0–1] of a halftone screen: a grid of cells `size`
  * pixels apart, turned `angle` degrees counterclockwise, each holding one dot
@@ -139,20 +199,25 @@ const cache = new Map<string, (x: number, y: number) => number>();
  * whose position in their cell comes earlier. So tone stays exact even when
  * few pixels make a cell, or the grid lines up with it (0°, 45°): a gray of
  * 25% inks 25% of the pixels, whatever the dot shape.
+ *
+ * With `tile`, the screen closes on a repeating tile of that size (see
+ * {@link screenLattice}).
  */
 export function screenThreshold(
-  { size, angle }: Pick<ScreenSettings, "size" | "angle">,
+  screen: Pick<ScreenSettings, "size" | "angle">,
   spot: ScreenSpot,
   light: boolean,
+  tile: ScreenTile | null = null,
 ): (x: number, y: number) => number {
-  const key = `${size}|${angle}|${spot}|${light}`;
+  const { size, angle } = screen;
+  const key = `${size}|${angle}|${spot}|${light}|${
+    tile ? `${tile.width}x${tile.height}` : ""
+  }`;
   const hit = cache.get(key);
   if (hit) return hit;
 
   const { ranks, levels } = ranksFor(spot);
-  const radians = (angle * Math.PI) / 180;
-  const cos = Math.cos(radians) / size;
-  const sin = Math.sin(radians) / size;
+  const { u: du, v: dv } = screenLattice(screen, tile);
   const lines = drawsLines(spot);
   const hatch = spot === "hatch";
   const order = lines ? LINE_ORDER : DOT_ORDER;
@@ -164,8 +229,8 @@ export function screenThreshold(
     const px = x + 0.5;
     const py = y + 0.5;
     // Along the lines (u) and across them (v); y points down.
-    const u = px * cos - py * sin;
-    const v = px * sin + py * cos;
+    const u = px * du.x + py * du.y;
+    const v = px * dv.x + py * dv.y;
     const fu = u - Math.floor(u) - 0.5;
     const fv = v - Math.floor(v) - 0.5;
     const i = Math.min(last, (Math.abs(fu) * 2 * TABLE) | 0);
@@ -221,37 +286,40 @@ export type ScreenImage = {
  * spacing, so lines bend in curves while their thickness still follows the
  * sharp image. Bent lines cross pixels at every phase, so the threshold is
  * the continuous distance to the line center (rank = distance for a line).
+ *
+ * With `wrap` the image is a repeating tile: the screen and its waves close
+ * on it, and the brightness is smoothed around its edges.
  */
 export function warpedScreenThreshold(
   screen: ScreenSettings,
   spot: ScreenSpot,
   light: boolean,
   image: ScreenImage,
+  wrap = false,
 ): (x: number, y: number) => number {
-  const { size, angle, displace, wave, wavelength } = screen;
+  const { size, displace, wave } = screen;
+  const tile = wrap ? { width: image.width, height: image.height } : null;
   if (spot !== "line" || (displace <= 0 && wave <= 0)) {
-    return screenThreshold(screen, spot, light);
+    return screenThreshold(screen, spot, light, tile);
   }
 
   const { width, height } = image;
   const push = Float32Array.from(image.gray);
-  smoothChannel(push, width, height, Math.round(size / 2));
+  smoothChannel(push, width, height, Math.round(size / 2), wrap);
   const lift = displace / 255;
-  const radians = (angle * Math.PI) / 180;
-  const cos = Math.cos(radians) / size;
-  const sin = Math.sin(radians) / size;
-  const turn = (2 * Math.PI) / wavelength;
+  const { v: across } = screenLattice(screen, tile);
+  const waves = waveLattice(screen, tile);
+  const turn = 2 * Math.PI;
 
   return (x, y) => {
     const px = x + 0.5;
     const py = y + 0.5;
-    const u = px * cos - py * sin;
     // Adding to v moves the pattern back: bright areas lift the lines.
     const v =
-      px * sin +
-      py * cos +
+      px * across.x +
+      py * across.y +
       push[y * width + x] * lift +
-      wave * Math.sin(u * turn);
+      wave * Math.sin((px * waves.x + py * waves.y) * turn);
     const t = Math.abs(v - Math.floor(v) - 0.5) * 2;
     return Math.min(1, Math.max(MIN_THRESHOLD, light ? t : 1 - t));
   };

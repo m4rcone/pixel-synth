@@ -72,6 +72,8 @@ const changed: EditorSettings = {
     custom: ["#000000", "#ff0000", "#ffffff"],
     black: 0.8,
   },
+  misregister: 3,
+  tile: "mirror",
 };
 
 describe("settings links", () => {
@@ -243,6 +245,26 @@ describe("settings links", () => {
       custom: " e#",
       text: "",
     });
+  });
+
+  it("clamps the misregistration and checks the tile", () => {
+    const read = (data: object) =>
+      decodeSettings(encode({ v: 1, ...data }))!.settings;
+    expect(read({ misregister: 99, tile: "repeat" })).toMatchObject({
+      misregister: 8,
+      tile: "repeat",
+    });
+    expect(read({ misregister: -4, tile: "brick" })).toMatchObject({
+      misregister: 0,
+      tile: "off",
+    });
+    expect(read({ misregister: 2.6, tile: 1 })).toMatchObject({
+      misregister: 3,
+      tile: "off",
+    });
+    expect(read({ misregister: "2" }).misregister).toBe(0);
+    // Links from before either existed open as they did.
+    expect(read({})).toMatchObject({ misregister: 0, tile: "off" });
   });
 
   it("carries CMYK mode and clamps its black amount", () => {

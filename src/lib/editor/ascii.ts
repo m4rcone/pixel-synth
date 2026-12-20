@@ -7,6 +7,7 @@ import {
   asciiCharacters,
   type AsciiSettings,
 } from "./settings";
+import { edgeIndex, wrapIndex } from "./tile";
 
 /*
  * ASCII: the image cut into cells, each drawn as one character of a built-in
@@ -162,13 +163,16 @@ export type AsciiGrid = {
 /**
  * The grid of cells over an image, for a character size. `phase` shifts it
  * by half a cell (1: across, 2: down, 3: both), so the four inks of a CMYK
- * image put their characters between each other's instead of on top.
+ * image put their characters between each other's instead of on top. On a
+ * repeating tile (`wrap`) a shifted grid has no cell more: the half cells
+ * at two opposite edges are one cell, going around.
  */
 export function asciiGrid(
   width: number,
   height: number,
   size: number,
   phase = 0,
+  wrap = false,
 ): AsciiGrid {
   const cell = { width: CELL.width * size, height: CELL.height * size };
   const left = phase & 1 ? -(cell.width >> 1) : 0;
@@ -177,10 +181,21 @@ export function asciiGrid(
     ...cell,
     left,
     top,
-    columns: Math.ceil((width - left) / cell.width),
-    rows: Math.ceil((height - top) / cell.height),
+    columns: Math.ceil((wrap ? width : width - left) / cell.width),
+    rows: Math.ceil((wrap ? height : height - top) / cell.height),
   };
 }
+
+/**
+ * The cell of a pixel, for the row of cells starting at `row`. Going
+ * around a tile, the pixels past the last column belong to the first.
+ */
+const cellAt = (grid: AsciiGrid, row: number, x: number) =>
+  row + ((((x - grid.left) / grid.width) | 0) % grid.columns);
+
+/** The first cell of the row of cells a row of pixels is in. */
+const cellRow = (grid: AsciiGrid, y: number) =>
+  ((((y - grid.top) / grid.height) | 0) % grid.rows) * grid.columns;
 
 /**
  * The mean of a plane (`stride` values per pixel, the one at `offset`, read
@@ -200,11 +215,11 @@ export function cellMeans(
   const sums = new Float64Array(grid.columns * grid.rows);
   const counts = new Uint32Array(sums.length);
   for (let y = 0; y < height; y++) {
-    const row = (((y - grid.top) / grid.height) | 0) * grid.columns;
+    const row = cellRow(grid, y);
     for (let x = 0; x < width; x++) {
       const p = y * width + x;
       if (transparent?.[p]) continue;
-      const cell = row + (((x - grid.left) / grid.width) | 0);
+      const cell = cellAt(grid, row, x);
       const value = plane[p * stride + offset];
       sums[cell] += table ? table[value] : value;
       counts[cell]++;
@@ -222,9 +237,9 @@ export function spreadCells(
 ): Float32Array {
   const out = new Float32Array(width * height);
   for (let y = 0; y < height; y++) {
-    const row = (((y - grid.top) / grid.height) | 0) * grid.columns;
+    const row = cellRow(grid, y);
     for (let x = 0; x < width; x++) {
-      out[y * width + x] = cells[row + (((x - grid.left) / grid.width) | 0)];
+      out[y * width + x] = cells[cellAt(grid, row, x)];
     }
   }
   return out;
@@ -232,13 +247,15 @@ export function spreadCells(
 
 /**
  * A box blur: every pixel becomes the mean of the ones up to `radius` away
- * (the image's border repeated).
+ * (the image's border repeated, or with `wrap` the other side, around a
+ * repeating tile).
  */
 function boxBlur(
   plane: Float32Array,
   width: number,
   height: number,
   radius: number,
+  wrap: boolean,
 ): Float32Array {
   // Along the rows, then along the columns: a running sum each way.
   const pass = (
@@ -254,13 +271,13 @@ function boxBlur(
       const start = line * stride;
       let sum = 0;
       for (let k = -radius; k <= radius; k++) {
-        sum += from[start + Math.min(count - 1, Math.max(0, k)) * step];
+        sum += from[start + edgeIndex(k, count, wrap) * step];
       }
       for (let n = 0; n < count; n++) {
         to[start + n * step] = sum / window;
         sum +=
-          from[start + Math.min(count - 1, n + radius + 1) * step] -
-          from[start + Math.max(0, n - radius) * step];
+          from[start + edgeIndex(n + radius + 1, count, wrap) * step] -
+          from[start + edgeIndex(n - radius, count, wrap) * step];
       }
     }
     return to;
@@ -281,12 +298,13 @@ function edgeGray(
   height: number,
   radius: number,
   transparent: Uint8Array | null,
+  wrap: boolean,
 ): Float32Array {
-  if (!transparent) return boxBlur(gray, width, height, radius);
+  if (!transparent) return boxBlur(gray, width, height, radius, wrap);
   const opaque = Float32Array.from(transparent, (mark) => +!mark);
   const held = gray.map((value, p) => value * opaque[p]);
-  const sums = boxBlur(held, width, height, radius);
-  const shares = boxBlur(opaque, width, height, radius);
+  const sums = boxBlur(held, width, height, radius, wrap);
+  const shares = boxBlur(opaque, width, height, radius, wrap);
   return sums.map((sum, p) => (shares[p] > 0 ? sum / shares[p] : 0));
 }
 
@@ -310,7 +328,8 @@ const EDGE_STRONGEST = 50;
  * Sobel gradient of each pixel of the smoothed gray, gathered per cell into
  * a structure tensor, gives the cell's dominant direction and how strongly
  * it holds. The line runs across the gradient: light beside dark is "|",
- * light over dark "-".
+ * light over dark "-". On a repeating tile (`wrap`) the pixels at an edge
+ * have the other side's for neighbors.
  */
 export function cellEdges(
   gray: Float32Array,
@@ -319,6 +338,7 @@ export function cellEdges(
   grid: AsciiGrid,
   transparent: Uint8Array | null,
   edges: number,
+  wrap = false,
 ): Uint8Array {
   const count = grid.columns * grid.rows;
   const xx = new Float64Array(count);
@@ -327,16 +347,16 @@ export function cellEdges(
   const counts = new Uint32Array(count);
   // In font pixels, so a contour counts the same at every character size.
   const size = grid.width / CELL.width;
-  const smooth = edgeGray(gray, width, height, size, transparent);
+  const smooth = edgeGray(gray, width, height, size, transparent, wrap);
   for (let y = 0; y < height; y++) {
-    const up = (y > 0 ? y - 1 : y) * width;
+    const up = edgeIndex(y - 1, height, wrap) * width;
     const at = y * width;
-    const down = (y < height - 1 ? y + 1 : y) * width;
-    const row = (((y - grid.top) / grid.height) | 0) * grid.columns;
+    const down = edgeIndex(y + 1, height, wrap) * width;
+    const row = cellRow(grid, y);
     for (let x = 0; x < width; x++) {
       if (transparent?.[at + x]) continue;
-      const l = x > 0 ? x - 1 : x;
-      const r = x < width - 1 ? x + 1 : x;
+      const l = edgeIndex(x - 1, width, wrap);
+      const r = edgeIndex(x + 1, width, wrap);
       const gx =
         ((smooth[up + r] +
           2 * smooth[at + r] +
@@ -355,7 +375,7 @@ export function cellEdges(
           smooth[up + r]) *
           size) /
         8;
-      const cell = row + (((x - grid.left) / grid.width) | 0);
+      const cell = cellAt(grid, row, x);
       xx[cell] += gx * gx;
       yy[cell] += gy * gy;
       xy[cell] += gx * gy;
@@ -487,13 +507,15 @@ function stamp(code: number, size: number, weight: number): Uint8Array {
 
 /**
  * Draws the characters: for every pixel, the cell's number plus one where
- * its character inks it, 0 elsewhere.
+ * its character inks it, 0 elsewhere. On a repeating tile (`wrap`), a
+ * character that starts before an edge is finished from the other side.
  */
 export function drawCells(
   { grid, codes, weights }: AsciiCells,
   width: number,
   height: number,
   size: number,
+  wrap = false,
 ): Uint32Array {
   const out = new Uint32Array(width * height);
   for (let cell = 0; cell < codes.length; cell++) {
@@ -501,6 +523,23 @@ export function drawCells(
     const pixels = stamp(codes[cell], size, weights[cell]);
     const left = grid.left + (cell % grid.columns) * grid.width;
     const top = grid.top + ((cell / grid.columns) | 0) * grid.height;
+    if (
+      wrap &&
+      (left < 0 ||
+        top < 0 ||
+        left + grid.width > width ||
+        top + grid.height > height)
+    ) {
+      for (let y = 0; y < grid.height; y++) {
+        const row = wrapIndex(top + y, height) * width;
+        for (let x = 0; x < grid.width; x++) {
+          if (pixels[y * grid.width + x]) {
+            out[row + wrapIndex(left + x, width)] = cell + 1;
+          }
+        }
+      }
+      continue;
+    }
     const fromX = Math.max(0, left);
     const toX = Math.min(width, left + grid.width);
     const toY = Math.min(height, top + grid.height);
@@ -536,6 +575,8 @@ export type AsciiTone = {
   bias?: number;
   /** Which way the grid is shifted (see `asciiGrid`). */
   phase?: number;
+  /** The image is a repeating tile: cells and edges go around it. */
+  wrap?: boolean;
 };
 
 /**
@@ -547,10 +588,10 @@ export function grayCells(
   width: number,
   height: number,
   options: AsciiOptions,
-  { light, bias = 0, phase = 0 }: AsciiTone,
+  { light, bias = 0, phase = 0, wrap = false }: AsciiTone,
   transparent: Uint8Array | null = null,
 ): AsciiCells {
-  const grid = asciiGrid(width, height, options.size, phase);
+  const grid = asciiGrid(width, height, options.size, phase, wrap);
   const means = cellMeans(gray, width, height, grid, transparent);
   const tone = means.map((mean) => {
     const lit = (mean - bias) / 255;
@@ -561,7 +602,7 @@ export function grayCells(
     grid,
     options,
     options.outline
-      ? cellEdges(gray, width, height, grid, transparent, options.edges)
+      ? cellEdges(gray, width, height, grid, transparent, options.edges, wrap)
       : null,
   );
 }
@@ -581,7 +622,7 @@ export function asciiBits(
   const cells = grayCells(gray, width, height, options, tone, transparent);
   const [ink, paper] = tone.light ? [255, 0] : [0, 255];
   return Uint8Array.from(
-    drawCells(cells, width, height, options.size),
+    drawCells(cells, width, height, options.size, tone.wrap),
     (cell) => (cell ? ink : paper),
   );
 }
@@ -616,7 +657,8 @@ export function cellGray(
  * cell sits from the color behind to the one in front. So black and white
  * as a palette draw what 1-bit draws.
  *
- * `linear` takes the cell's mean, and brightness, in linear light.
+ * `linear` takes the cell's mean, and brightness, in linear light. `wrap`:
+ * the image is a repeating tile, and edges are looked for around it.
  */
 export function asciiToPalette(
   src: Pixels,
@@ -625,6 +667,7 @@ export function asciiToPalette(
   options: AsciiOptions,
   linear: boolean,
   transparent: Uint8Array | null,
+  wrap = false,
 ): Uint8Array {
   const { width, height, data } = src;
   const out = new Uint8Array(width * height);
@@ -732,7 +775,15 @@ export function asciiToPalette(
     for (let p = 0, i = 0; p < gray.length; p++, i += 4) {
       gray[p] = luma([data[i], data[i + 1], data[i + 2]]);
     }
-    lines = cellEdges(gray, width, height, grid, transparent, options.edges);
+    lines = cellEdges(
+      gray,
+      width,
+      height,
+      grid,
+      transparent,
+      options.edges,
+      wrap,
+    );
   }
   const drawn = drawCells(
     asciiCells(tone, grid, options, lines),

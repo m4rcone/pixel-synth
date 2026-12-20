@@ -209,6 +209,12 @@ export type DitherOptions = {
   seed?: number;
   /** The characters of the ASCII algorithms. */
   ascii?: AsciiSettings;
+  /**
+   * The image is a repeating tile: screens close on it, and what a method
+   * reads around a pixel goes around the edges. (Error diffusion can't go
+   * around; the pipeline runs it over the tile continued past its edges.)
+   */
+  wrap?: boolean;
 };
 
 /**
@@ -290,6 +296,7 @@ export function dither(
     scan = "auto",
     seed = DEFAULT_SEED,
     ascii = DEFAULT_SETTINGS.ascii,
+    wrap = false,
   }: DitherOptions = {},
 ): Uint8Array {
   const method = getMethod(algorithm);
@@ -302,7 +309,7 @@ export function dither(
       width,
       height,
       { ...ascii, outline: method.outline },
-      { light: screen.light, bias, phase },
+      { light: screen.light, bias, phase, wrap },
       transparent,
     );
   }
@@ -315,6 +322,7 @@ export function dither(
       screenSpot(method, screen.shape),
       screen.light,
       { gray, width, height },
+      wrap,
     );
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {

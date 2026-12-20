@@ -17,6 +17,10 @@ import {
   DEFAULT_SETTINGS,
   MIN_SCALE,
   processedSize,
+  renderSize,
+  TILE_PERIODS,
+  tilePeriod,
+  type TileMode,
 } from "@/lib/editor/settings";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -31,6 +35,12 @@ function startingPrint(): PrintSize {
   return imperial ? { width: 8, unit: "in" } : { width: 200, unit: "mm" };
 }
 
+const TILES: { value: TileMode; label: string }[] = [
+  { value: "off", label: "Off" },
+  { value: "repeat", label: "Repeat" },
+  { value: "mirror", label: "Mirror" },
+];
+
 /** The Output section: the size the image is dithered at. */
 export function OutputControls() {
   const { status, source, settings } = useEditorState();
@@ -38,8 +48,17 @@ export function OutputControls() {
   const disabled = status === "empty";
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
-  const sourceWidth = source?.pixels.width ?? 0;
-  const sourceHeight = source?.pixels.height ?? 0;
+  const size = source ? renderSize(source.pixels, settings) : null;
+  // The scale a typed width asks for, and the width it gives: on a tile,
+  // whole patterns.
+  const sized = (width: number) => {
+    if (!source) return { scale: settings.scale, width };
+    const scale = Math.min(1, Math.max(MIN_SCALE, width / source.pixels.width));
+    return {
+      scale,
+      width: renderSize(source.pixels, { ...settings, scale }).width,
+    };
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -57,23 +76,75 @@ export function OutputControls() {
         onCommit={(scale) => apply({ scale })}
       />
 
-      {source && (
+      {source && size && (
         <WidthField
-          // Remount when the scale changes elsewhere so the draft resyncs.
-          key={`${sourceWidth}-${settings.scale}`}
-          width={Math.max(1, Math.round(sourceWidth * settings.scale))}
-          height={Math.max(1, Math.round(sourceHeight * settings.scale))}
-          maxWidth={sourceWidth}
+          // Remount when the size changes elsewhere so the draft resyncs.
+          key={`${source.pixels.width}-${size.width}-${size.height}`}
+          width={size.width}
+          height={size.height}
+          minWidth={sized(0).width}
+          maxWidth={sized(Infinity).width}
           disabled={disabled}
-          onCommit={(width) =>
-            apply({
-              scale: Math.min(1, Math.max(MIN_SCALE, width / sourceWidth)),
-            })
-          }
+          sized={sized}
+          onCommit={(scale) => apply({ scale })}
         />
       )}
 
+      <TileControls disabled={disabled} onChange={(tile) => apply({ tile })} />
+
       <PrintControls />
+    </div>
+  );
+}
+
+/**
+ * Whether the result is a tile that repeats without a seam, and how the
+ * image becomes one. Says so when the tile's size moved to fit its pattern.
+ */
+function TileControls({
+  disabled,
+  onChange,
+}: {
+  disabled: boolean;
+  onChange: (tile: TileMode) => void;
+}) {
+  const { source, settings } = useEditorState();
+  const size = source ? renderSize(source.pixels, settings) : null;
+  const asked = source ? processedSize(source.pixels, settings.scale) : null;
+  const fitted =
+    size &&
+    asked &&
+    (size.width !== asked.width || size.height !== asked.height);
+  const period = tilePeriod(settings);
+
+  return (
+    <div className="border-line flex flex-col gap-2 border-t pt-4">
+      <div className="flex h-6 items-center gap-1.5">
+        <span className="text-label text-fg-muted">Seamless tile</span>
+        <InfoTip label="Seamless tile">
+          Makes the result a tile that repeats side by side without a seam, for
+          fabric, wrapping paper or a background. Repeat is for an image whose
+          edges already meet; Mirror lays out four mirrored copies, so any image
+          does. Patterns close on the tile, screens turn a little to fit, and
+          the canvas shows it repeated.
+        </InfoTip>
+      </div>
+      <Segmented
+        label="Seamless tile"
+        options={TILES}
+        value={settings.tile}
+        onChange={onChange}
+        disabled={disabled}
+      />
+      {fitted && (
+        <p id="tile-readout" className="text-hint text-fg-muted">
+          {size.width} × {size.height} px: whole{" "}
+          {TILE_PERIODS[settings.algorithm] === "cell"
+            ? "characters"
+            : `${period.width} × ${period.height} px patterns`}
+          , so they meet at the edges.
+        </p>
+      )}
     </div>
   );
 }
@@ -85,7 +156,7 @@ export function OutputControls() {
 function PrintControls() {
   const { source, settings, print } = useEditorState();
   const { setPrint } = useEditorActions();
-  const size = source ? processedSize(source.pixels, settings.scale) : null;
+  const size = source ? renderSize(source.pixels, settings) : null;
   const dot = size && print ? pixelMm(size.width, print) : null;
 
   return (
@@ -197,18 +268,22 @@ function PrintWidthField({
 function WidthField({
   width,
   height,
+  minWidth,
   maxWidth,
   disabled,
+  sized,
   onCommit,
 }: {
   width: number;
   height: number;
+  minWidth: number;
   maxWidth: number;
   disabled: boolean;
-  onCommit: (width: number) => void;
+  /** The scale a width asks for, and the width that scale gives. */
+  sized: (width: number) => { scale: number; width: number };
+  onCommit: (scale: number) => void;
 }) {
   const [draft, setDraft] = useState(String(width));
-  const minWidth = Math.max(1, Math.ceil(maxWidth * MIN_SCALE));
 
   function submit() {
     const value = Number.parseInt(draft, 10);
@@ -216,9 +291,9 @@ function WidthField({
       setDraft(String(width));
       return;
     }
-    const clamped = Math.min(maxWidth, Math.max(minWidth, value));
-    setDraft(String(clamped));
-    if (clamped !== width) onCommit(clamped);
+    const next = sized(value);
+    setDraft(String(next.width));
+    if (next.width !== width) onCommit(next.scale);
   }
 
   return (

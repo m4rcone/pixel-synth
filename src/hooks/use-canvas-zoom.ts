@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useCanvasContext } from "@/contexts/canvas-context";
 import { useEditorState } from "@/contexts/editor-context";
-import { processedSize } from "@/lib/editor/settings";
+import { renderSize } from "@/lib/editor/settings";
 import { clampZoom, fitZoom, type Zoom } from "@/lib/editor/zoom";
 
 /** Follows the device pixel ratio (browser zoom, moving to another screen). */
@@ -44,7 +44,7 @@ export function useCanvasZoom() {
   const result = newest
     ? { width: newest.width, height: newest.height }
     : source
-      ? processedSize(source.pixels, settings.scale)
+      ? renderSize(source.pixels, settings)
       : { width: 1, height: 1 };
   const fit = fitZoom(view, result, dpr);
   const current = zoom === "fit" ? fit : zoom;

@@ -78,10 +78,48 @@ function checkerPattern(ctx: CanvasRenderingContext2D, dpr: number) {
 }
 
 /**
+ * Copies of a tile the canvas draws one by one, at most: past that the tile
+ * is small on screen, and is scaled once and laid as a pattern.
+ */
+const DRAWN_COPIES = 64;
+
+let scaledTile: {
+  bitmap: ImageBitmap;
+  smooth: boolean;
+  canvas: HTMLCanvasElement;
+} | null = null;
+/** A tile at the size it is shown, kept while the same one is on screen. */
+function scaleTile(
+  bitmap: ImageBitmap,
+  width: number,
+  height: number,
+  smooth: boolean,
+) {
+  if (
+    scaledTile?.bitmap !== bitmap ||
+    scaledTile.smooth !== smooth ||
+    scaledTile.canvas.width !== width ||
+    scaledTile.canvas.height !== height
+  ) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingEnabled = smooth;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    scaledTile = { bitmap, smooth, canvas };
+  }
+  return scaledTile.canvas;
+}
+
+/**
  * Pan/zoom viewport for the editor image. The zoom counts screen pixels per
  * rendered pixel (see `useCanvasZoom`); `position` is the pan offset from
  * the centered placement. The image is drawn on whole device pixels and
  * enlarged nearest-neighbor, so dither patterns stay crisp and 1:1 is exact.
+ * A seamless tile fills the view with its repeats, so its seams can be seen
+ * (or not).
  */
 export function Canvas({ onStatusChange }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -141,6 +179,8 @@ export function Canvas({ onStatusChange }: CanvasProps) {
   const image = splitting
     ? (processed ?? original)
     : (showsResult ? processed : original) || null;
+  // A tile is shown the way it will be used: repeated.
+  const repeats = showsResult && state.settings.tile !== "off";
 
   useEffect(() => {
     const el = containerRef.current;
@@ -225,7 +265,47 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(bitmap, left, top, width, height);
     };
-    draw(image);
+    // A tile's copies are all the same pixels, each on whole device pixels:
+    // no seam is the canvas's own.
+    const drawRepeated = (bitmap: ImageBitmap) => {
+      const tileWidth = Math.max(1, Math.round(width));
+      const tileHeight = Math.max(1, Math.round(height));
+      const checker = checkerPattern(ctx, dpr);
+      if (checker) {
+        ctx.fillStyle = checker;
+        ctx.fillRect(0, 0, pixelWidth, pixelHeight);
+      }
+      const smooth = tileWidth < bitmap.width;
+      ctx.imageSmoothingEnabled = smooth;
+      ctx.imageSmoothingQuality = "high";
+      // The first copy that reaches into the view, from the top left.
+      const startX = left - Math.ceil(left / tileWidth) * tileWidth;
+      const startY = top - Math.ceil(top / tileHeight) * tileHeight;
+      const copies =
+        Math.ceil((pixelWidth - startX) / tileWidth) *
+        Math.ceil((pixelHeight - startY) / tileHeight);
+      if (copies <= DRAWN_COPIES) {
+        for (let y = startY; y < pixelHeight; y += tileHeight) {
+          for (let x = startX; x < pixelWidth; x += tileWidth) {
+            ctx.drawImage(bitmap, x, y, tileWidth, tileHeight);
+          }
+        }
+        return;
+      }
+      const pattern = ctx.createPattern(
+        scaleTile(bitmap, tileWidth, tileHeight, smooth),
+        "repeat",
+      );
+      if (!pattern) return;
+      ctx.save();
+      // A pattern starts at the origin: moved to the first copy's corner.
+      ctx.translate(startX, startY);
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, pixelWidth - startX, pixelHeight - startY);
+      ctx.restore();
+    };
+    if (repeats) drawRepeated(image);
+    else draw(image);
 
     if (splitting && original) {
       // Original on the left of the divider, processed on the right.
@@ -270,6 +350,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
     splitting,
     split,
     original,
+    repeats,
   ]);
 
   /** Zoom by `factor`, keeping the point under (x, y) fixed on screen. */
@@ -446,9 +527,11 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       aria-label={
         splitting
           ? "Split comparison canvas, original on the left"
-          : showsResult
-            ? "Processed image canvas"
-            : "Original image canvas"
+          : repeats
+            ? "Processed image canvas, repeated as a tile"
+            : showsResult
+              ? "Processed image canvas"
+              : "Original image canvas"
       }
       aria-describedby="canvas-keyboard-instructions"
       onKeyDown={handleKeyDown}

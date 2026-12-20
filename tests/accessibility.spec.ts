@@ -12,6 +12,10 @@ async function expectNoAccessibilityViolations(page: Page) {
   expect(results.violations).toEqual([]);
 }
 
+/**
+ * Opens a tiny image and waits for its render: a page still settling (the
+ * comparison waiting for a result to compare) isn't the one to analyze.
+ */
 async function uploadTinyImage(page: Page) {
   await page.waitForLoadState("networkidle");
   await page.getByLabel(/drop an image/i).setInputFiles({
@@ -19,6 +23,9 @@ async function uploadTinyImage(page: Page) {
     mimeType: "image/png",
     buffer: TINY_PNG,
   });
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
 }
 
 test.describe("accessibility", () => {

@@ -7,7 +7,7 @@ import {
   asciiCharacters,
   characterCount,
   DEFAULT_SETTINGS,
-  processedSize,
+  renderSize,
   type AsciiSet,
   type AsciiSettings,
 } from "@/lib/editor/settings";
@@ -55,7 +55,7 @@ export function AsciiControls({ outline }: { outline: boolean }) {
   const { ascii } = settings;
   const set = (change: typeof update, patch: Partial<AsciiSettings>) =>
     change(({ ascii }) => ({ ascii: { ...ascii, ...patch } }));
-  const size = source && processedSize(source.pixels, settings.scale);
+  const size = source && renderSize(source.pixels, settings);
   const grid = size && characterCount(size.width, size.height, ascii.size);
 
   return (

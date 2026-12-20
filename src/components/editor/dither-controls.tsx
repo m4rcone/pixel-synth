@@ -11,7 +11,7 @@ import { screenLpi } from "@/lib/editor/print";
 import {
   DEFAULT_SETTINGS,
   effectiveScan,
-  processedSize,
+  renderSize,
   SCAN_DEFAULTS,
   SCREEN_LIMITS,
   THRESHOLD_LIMITS,
@@ -72,7 +72,7 @@ export function DitherControls() {
   const lpi =
     source && print
       ? screenLpi(
-          processedSize(source.pixels, settings.scale).width,
+          renderSize(source.pixels, settings).width,
           print,
           settings.screen.size,
         )

@@ -331,3 +331,163 @@ test("the print controls and the plates dialog have no axe violations", async ({
   await expect(dialog.getByRole("button", { name: "Save SVG" })).toBeVisible();
   await expectNoAccessibilityViolations(page);
 });
+
+/** Cheap fingerprint of what the canvas shows. */
+function canvasPrint(page: Page) {
+  return page
+    .getByRole("application")
+    .locator("canvas")
+    .evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas
+        .getContext("2d")!
+        .getImageData(0, 0, canvas.width, canvas.height);
+      let hash = 0;
+      for (let i = 0; i < data.length; i += 7) hash = (hash * 31 + data[i]) | 0;
+      return hash;
+    });
+}
+
+/** How opaque the canvas is at its corner: 0 where the mat shows. */
+function cornerAlpha(page: Page) {
+  return page
+    .getByRole("application")
+    .locator("canvas")
+    .evaluate(
+      (canvas: HTMLCanvasElement) =>
+        canvas.getContext("2d")!.getImageData(2, 2, 1, 1).data[3],
+    );
+}
+
+test("misregistration prints the inks off their places, where there are several", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openSample(page);
+  const slider = page.getByRole("slider", { name: "Misregistration" });
+  // One dot color has nothing to be out of register with.
+  await expect(slider).toHaveCount(0);
+
+  const mono = await canvasPrint(page);
+  await page.getByRole("button", { name: "CMYK", exact: true }).click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "0 px");
+  // In register there are no directions to draw.
+  await expect(page.getByRole("button", { name: "Reroll" })).toHaveCount(0);
+  await expect
+    .poll(() => canvasPrint(page), { message: "CMYK renders" })
+    .not.toBe(mono);
+  const registered = await canvasPrint(page);
+
+  await slider.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuetext", "3 px");
+  await expect
+    .poll(() => canvasPrint(page), { message: "the inks move apart" })
+    .not.toBe(registered);
+  await expectNoAccessibilityViolations(page);
+
+  // The seed draws the directions: another one, other directions (a few
+  // tries, since two seeds can round to the same pixels).
+  const seed = page.getByRole("status", { name: "Seed" });
+  const reroll = page.getByRole("button", { name: "Reroll" });
+  await expect(async () => {
+    const before = await canvasPrint(page);
+    const drawn = (await seed.textContent()) ?? "";
+    await reroll.click();
+    await expect(seed).not.toHaveText(drawn);
+    await expect
+      .poll(() => canvasPrint(page), { timeout: 2000 })
+      .not.toBe(before);
+  }).toPass();
+
+  // What goes to the press stays in register, and says so.
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await expect(dialog).not.toContainText("misregistration");
+  await dialog.getByRole("button", { name: "Plates", exact: true }).click();
+  await expect(dialog).toContainText(
+    "The misregistration is left out: the press adds its own.",
+  );
+  await dialog
+    .getByRole("button", { name: "SVG", exact: true })
+    .first()
+    .click();
+  await expect(dialog).toContainText(
+    "The inks are in register: the misregistration is left out.",
+  );
+  await page.keyboard.press("Escape");
+
+  await page
+    .getByRole("button", { name: "Reset misregistration to default" })
+    .click();
+  await expect.poll(() => canvasPrint(page)).toBe(registered);
+});
+
+test("a seamless tile comes to whole patterns and repeats across the canvas", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/editor?algorithm=bayer-8-8");
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByLabel(/drop an image/i)
+    .setInputFiles("tests/fixtures/sphere-250.png");
+  await expect(live(page)).toContainText("Rendered image is ready");
+  const canvas = page.getByRole("application");
+  const width = page.getByLabel("Output size");
+  await expect(width).toHaveValue("250");
+  // One image on the mat.
+  await expect(canvas).toHaveAccessibleName("Processed image canvas");
+  expect(await cornerAlpha(page)).toBe(0);
+
+  const tile = page.getByRole("group", { name: "Seamless tile" });
+  await expect(tile.getByRole("button", { name: "Off" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await tile.getByRole("button", { name: "Repeat" }).click();
+  // 250 px isn't a whole number of 8 px matrices; 248 is.
+  await expect(width).toHaveValue("248");
+  await expect(
+    page.getByText("248 × 248 px: whole 8 × 8 px patterns"),
+  ).toBeVisible();
+  await expect(canvas).toHaveAccessibleName(
+    "Processed image canvas, repeated as a tile",
+  );
+  await expect.poll(() => cornerAlpha(page)).toBe(255);
+  await expectNoAccessibilityViolations(page);
+
+  // A typed width lands on whole patterns too, and the export follows.
+  await width.fill("100");
+  await width.press("Enter");
+  await expect(width).toHaveValue("104");
+  await expect(live(page)).toContainText("Rendered image is ready");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await expect(
+    dialog.getByRole("button", { name: /^1x, 104 by 104 pixels/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Compared with the original, it is one image again.
+  await page.getByRole("button", { name: "Split", exact: true }).click();
+  await expect.poll(() => cornerAlpha(page)).toBe(0);
+  await page.getByRole("button", { name: "Result", exact: true }).click();
+  await expect.poll(() => cornerAlpha(page)).toBe(255);
+
+  // Mirrored, any image repeats; error diffusion fits any size.
+  await tile.getByRole("button", { name: "Mirror" }).click();
+  await expect(tile.getByRole("button", { name: "Mirror" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("combobox", { name: "Algorithm" }).click();
+  await page.getByRole("option", { name: "Floyd–Steinberg" }).click();
+  await expect(width).toHaveValue("100");
+  await expect(page.getByText(/whole 8 × 8 px patterns/)).toHaveCount(0);
+
+  await tile.getByRole("button", { name: "Off" }).click();
+  await expect(canvas).toHaveAccessibleName("Processed image canvas");
+  await expect.poll(() => cornerAlpha(page)).toBe(0);
+});
