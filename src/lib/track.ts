@@ -3,7 +3,7 @@
  * accepts analytics (and only on production deploys), so before that, after
  * declining, and in previews and tests every call does nothing. Parameters
  * describe what was done, never the image: no pixels, file names or colors.
- * Outbound clicks (Ko-fi, GitHub) are already counted by GA's enhanced
+ * Outbound clicks (GitHub) are already counted by GA's enhanced
  * measurement.
  */
 type Events = {

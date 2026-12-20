@@ -206,8 +206,8 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
       <P>
         Apart from Google Analytics when you accept it, nothing on these pages
         loads from another site: fonts, images and the editor all come from
-        pixelsynth.art. Links to GitHub, Ko-fi and other sites lead to services
-        with their own privacy policies.
+        pixelsynth.art. Links to GitHub and other sites lead to services with
+        their own privacy policies.
       </P>
     ),
   },

@@ -11,12 +11,6 @@ describe("site metadata", () => {
   });
 });
 
-describe("support link", () => {
-  it("points at the Ko-fi page", () => {
-    expect(siteConfig.links.support).toBe("https://ko-fi.com/m4rcone");
-  });
-});
-
 describe("page update dates", () => {
   const dates = [
     siteConfig.updated,

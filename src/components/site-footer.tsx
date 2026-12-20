@@ -82,11 +82,6 @@ const COLUMNS: {
       },
       { label: "Suggest a feature", href: FEATURE_IDEA_URL, external: true },
       { label: "Report a bug", href: BUG_REPORT_URL, external: true },
-      {
-        label: "Support on Ko-fi",
-        href: siteConfig.links.support,
-        external: true,
-      },
       { label: "Privacy", href: "/privacy" },
     ],
   },
@@ -207,7 +202,7 @@ export function SiteFooter({
               PixelSynth
             </p>
           </div>
-          <div className="border-line text-readout text-fg-muted flex flex-col gap-3 border-t pt-5 md:flex-row md:items-center md:justify-between">
+          <div className="border-line text-readout text-fg-muted border-t pt-5">
             <p>
               © 2026 PixelSynth · Free, no ads, runs in your browser
               {analyticsEnabled() && (
@@ -222,18 +217,6 @@ export function SiteFooter({
                 </>
               )}
             </p>
-            <a
-              href={siteConfig.links.support}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                "text-fg hover:text-fg-strong rounded-sm transition-colors",
-                focusRing,
-              )}
-            >
-              Buy me a coffee →
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
           </div>
         </div>
       </div>

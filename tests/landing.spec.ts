@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { siteConfig } from "../src/lib/site";
 
 test("every internal landing link resolves", async ({ page, request }) => {
   await page.goto("/");
@@ -152,14 +153,13 @@ test("a two-palette page switches every preview and editor link", async ({
   ).toHaveAttribute("src", /synthwave-sunset-bayer-4-4-gameboy-pocket\.png/);
 });
 
-test("the footer links to Ko-fi in a new tab", async ({ page }) => {
+test("the footer links to the source in a new tab", async ({ page }) => {
   await page.goto("/");
-  const footer = page.getByRole("contentinfo");
-  for (const name of [/Support on Ko-fi/, /Buy me a coffee/]) {
-    const link = footer.getByRole("link", { name });
-    await expect(link).toHaveAttribute("href", "https://ko-fi.com/m4rcone");
-    await expect(link).toHaveAttribute("target", "_blank");
-  }
+  const link = page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: /Source on GitHub/ });
+  await expect(link).toHaveAttribute("href", siteConfig.links.repository);
+  await expect(link).toHaveAttribute("target", "_blank");
 });
 
 test("the footer and the privacy page link up", async ({ page }) => {

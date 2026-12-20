@@ -32,7 +32,6 @@ import {
 import { TooManyColorsError } from "@/lib/editor/gif/errors";
 import { ExportUnsupportedError } from "@/lib/editor/render-client";
 import { processedSize } from "@/lib/editor/settings";
-import { siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 type Format = "gif" | "png";
@@ -417,18 +416,6 @@ export function SaveButton() {
               )}
             </Button>
           </div>
-          <p className="text-fg-muted text-hint">
-            Made something nice?{" "}
-            <a
-              href={siteConfig.links.support}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-fg hover:text-fg-strong focus-visible:outline-focus underline underline-offset-4 transition-colors focus-visible:outline-2"
-            >
-              Buy me a coffee
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          </p>
         </div>
       </PopoverContent>
     </Popover>

@@ -29,9 +29,6 @@ test("renders a dithered image and offers a download", async ({ page }) => {
     "aria-pressed",
     "true",
   );
-  await expect(
-    dialog.getByRole("link", { name: /Buy me a coffee/ }),
-  ).toHaveAttribute("href", "https://ko-fi.com/m4rcone");
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
   expect((await download).suggestedFilename()).toBe(
