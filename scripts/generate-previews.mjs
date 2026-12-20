@@ -14,10 +14,12 @@
 //   src/data/sample-extracted-palette.json  colors of the "From image" preview
 //   src/app/icon.svg, favicon.ico, apple-icon.png and public/icons/
 //                          the app icons, from the mark in src/lib/brand.ts
+//   public/no-signal.png   the 404 page's static
 //
 //   node scripts/generate-previews.mjs           everything
 //   node scripts/generate-previews.mjs --icons   the app icons only
 //   node scripts/generate-previews.mjs --thumbnails   the editor's thumbnails only
+//   node scripts/generate-previews.mjs --no-signal    the 404 page's static only
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
@@ -161,7 +163,63 @@ async function renderEditorThumbnails(sample) {
   }
 }
 
+/**
+ * The 404 page's static: a dim gray field crossed by a brighter rolling bar,
+ * each row a little off, through the Random dither. Seeded, so it comes out
+ * the same every time.
+ */
+async function renderNoSignal() {
+  const { NO_SIGNAL } = await server.ssrLoadModule("/src/lib/samples.ts");
+  const { renderPixels } = await server.ssrLoadModule(
+    "/src/lib/editor/pipeline.ts",
+  );
+  const { DEFAULT_SETTINGS } = await server.ssrLoadModule(
+    "/src/lib/editor/settings.ts",
+  );
+  const { width, height } = NO_SIGNAL;
+  const field = {
+    width,
+    height,
+    data: new Uint8ClampedArray(width * height * 4),
+  };
+  // mulberry32: each row's offset.
+  let state = 404;
+  const random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const smooth = (from, to, t) => {
+    const x = Math.min(1, Math.max(0, (t - from) / (to - from)));
+    return x * x * (3 - 2 * x);
+  };
+  for (let y = 0; y < height; y++) {
+    const t = (y + 0.5) / height;
+    const bar = smooth(0.5, 0.56, t) * (1 - smooth(0.63, 0.69, t));
+    const level = 0.46 + 0.4 * bar + (random() - 0.5) * 0.1;
+    const value = Math.round(255 * Math.min(1, Math.max(0, level)));
+    for (let x = 0; x < width; x++) {
+      field.data.set([value, value, value, 255], (y * width + x) * 4);
+    }
+  }
+  const { pixels } = renderPixels(
+    field,
+    { ...DEFAULT_SETTINGS, algorithm: "random-dither" },
+    { dither: true },
+  );
+  writeFileSync(
+    join(root, "public", NO_SIGNAL.src.slice(1)),
+    encodePng(pixels),
+  );
+  console.log(`→ ${NO_SIGNAL.src}`);
+}
+
 try {
+  if (process.argv.includes("--no-signal")) {
+    await renderNoSignal();
+    process.exit(0);
+  }
   if (process.argv.includes("--thumbnails")) {
     await renderEditorThumbnails();
     process.exit(0);
@@ -193,6 +251,8 @@ try {
     "icons → src/app/icon.svg, favicon.ico, apple-icon.png, public/icons/",
   );
   if (process.argv.includes("--icons")) process.exit(0);
+
+  await renderNoSignal();
 
   const { ALGORITHMS, ALGORITHM_SWATCHES, PREVIEW_SOURCE, PREVIEW_SIZE } =
     await server.ssrLoadModule("/src/lib/algorithms.ts");

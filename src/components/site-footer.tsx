@@ -12,9 +12,21 @@ import { PALETTE_PRESETS } from "@/lib/palettes";
 import { siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-type FooterLink = { label: string; href: string; external?: boolean };
+type FooterLink = {
+  label: string;
+  href: string;
+  external?: boolean;
+  /** An index page: drawn with an arrow. */
+  index?: boolean;
+};
 
-const COLUMNS: { title: string; links: FooterLink[]; wide?: boolean }[] = [
+const COLUMNS: {
+  title: string;
+  links: FooterLink[];
+  wide?: boolean;
+  /** Only the compact map (below xl) or only the full one. */
+  only?: "compact" | "full";
+}[] = [
   {
     title: "Editor",
     links: [
@@ -24,9 +36,28 @@ const COLUMNS: { title: string; links: FooterLink[]; wide?: boolean }[] = [
       { label: "Pixel art preset", href: PIXEL_ART_LINK },
     ],
   },
+  // Below xl the library is two links; from xl, every algorithm and palette
+  // (in the page either way, so each page links to all of them).
+  {
+    title: "Library",
+    only: "compact",
+    links: [
+      {
+        label: `${ALGORITHMS.length} algorithms`,
+        href: "/algorithms",
+        index: true,
+      },
+      {
+        label: `${PALETTE_PRESETS.length} palettes`,
+        href: "/palettes",
+        index: true,
+      },
+    ],
+  },
   {
     title: `${ALGORITHMS.length} algorithms`,
     wide: true,
+    only: "full",
     links: ALGORITHMS.map((algorithm) => ({
       label: algorithm.shortName,
       href: `/algorithms/${algorithm.slug}`,
@@ -35,6 +66,7 @@ const COLUMNS: { title: string; links: FooterLink[]; wide?: boolean }[] = [
   {
     title: `${PALETTE_PRESETS.length} palettes`,
     wide: true,
+    only: "full",
     links: PALETTE_PRESETS.map((palette) => ({
       label: palette.name,
       href: paletteHref(palette.id),
@@ -69,6 +101,7 @@ function FooterAnchor({ link }: { link: FooterLink }) {
     return (
       <Link href={link.href} className={linkClass}>
         {link.label}
+        {link.index && <span aria-hidden="true"> →</span>}
       </Link>
     );
   }
@@ -89,7 +122,7 @@ function FooterAnchor({ link }: { link: FooterLink }) {
 /**
  * The end of every page but the editor's. A dithered seam into a light slab
  * with the one call to action, another seam down into the mat, then the site
- * map (every algorithm and palette, so each page links to all of them) and
+ * map (from xl every algorithm and palette, below it their two indexes) and
  * the wordmark across the whole column.
  */
 export function SiteFooter({
@@ -133,13 +166,15 @@ export function SiteFooter({
           aria-label="Site map"
           className="border-line border-t pt-9 lg:pt-12"
         >
-          <ul className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-6 md:gap-x-10">
+          <ul className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-3 md:gap-x-10 xl:grid-cols-6">
             {COLUMNS.map((column) => (
               <li
                 key={column.title}
                 className={cn(
                   "flex flex-col gap-4",
                   column.wide && "col-span-2",
+                  column.only === "compact" && "xl:hidden",
+                  column.only === "full" && "max-xl:hidden",
                 )}
               >
                 {/* A column title, not a heading: the site map stays out of

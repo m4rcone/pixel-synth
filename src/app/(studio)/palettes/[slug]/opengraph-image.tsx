@@ -27,11 +27,13 @@ export default async function OpengraphImage({
   const guide = getPaletteGuide((await params).slug)!;
   const [{ preset }] = guidePresets(guide);
   return renderOgImage({
-    eyebrow: "Color palette",
+    // The page's eyebrow: group and year.
+    eyebrow: `${preset.group} · ${guide.facts.year}`,
     title: `${guide.name} palette`,
     subtitle: `${preset.colors.length} colors with every hex code, and a free tool to dither any image to them.`,
     image: palettePreview(preset.id),
     imageSize: PALETTE_PREVIEW_SIZE,
+    colors: preset.colors,
     caption: `${getAlgorithm(PALETTE_PREVIEW_ALGORITHM)?.shortName} · ${preset.name}`,
   });
 }

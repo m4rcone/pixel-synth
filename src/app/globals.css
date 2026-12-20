@@ -348,6 +348,35 @@
   }
 }
 
+/* The 404 screen's label: the missing address, which an inline script writes
+   into data-path (an attribute, which hydration leaves alone, where text
+   would not match). Hidden until then. */
+@utility requested-path {
+  &:not([data-path]) {
+    display: none;
+  }
+  &::after {
+    content: attr(data-path);
+  }
+}
+
+/* crisp-cover for a background image (set background-image inline), on an
+   element inside the `@container`: for pictures that must not be preloaded,
+   such as the 404's, which travels in every page's payload. */
+@utility crisp-cover-bg {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  image-rendering: pixelated;
+  @supports (width: round(up, 1px, 1px)) {
+    background-size: min(
+        var(--crisp-max),
+        round(up, 100cqw, var(--crisp-width))
+      )
+      auto;
+  }
+}
+
 /* The same, whole: the largest whole scale that fits the container's width,
    from 1× (cropped below that) to --crisp-max. */
 @utility crisp-contain {

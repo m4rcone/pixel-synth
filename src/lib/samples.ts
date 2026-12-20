@@ -125,3 +125,13 @@ export const ANIMATED_DITHER = {
   width: ANIMATED_SAMPLE.width / 2,
   height: ANIMATED_SAMPLE.height / 2,
 } as const;
+
+/**
+ * The 404 page's static: a dim gray field crossed by a brighter rolling bar,
+ * through the Random dither, 1-bit. Shown at whole scales (4× on desktop).
+ */
+export const NO_SIGNAL = {
+  src: "/no-signal.png",
+  width: 160,
+  height: 100,
+} as const;

@@ -19,6 +19,7 @@ export default function OpengraphImage() {
     subtitle: `Photos and GIFs to 1-bit, halftone or pixel art. ${PALETTE_PRESETS.length} palettes. Nothing uploaded.`,
     image: palettePreview("pixelsynth"),
     imageSize: PALETTE_PREVIEW_SIZE,
+    colors: getPalettePreset("pixelsynth")?.colors,
     caption: `${getAlgorithm(PALETTE_PREVIEW_ALGORITHM)?.shortName} · ${getPalettePreset("pixelsynth")?.name}`,
   });
 }

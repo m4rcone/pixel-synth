@@ -10,7 +10,7 @@ export const contentType = "image/png";
 export default function OpengraphImage() {
   return renderOgImage({
     eyebrow: "Editor",
-    title: "Dither any image",
+    title: "Dither any image.",
     subtitle: `Open a photo or GIF, pick one of ${ALGORITHMS.length} algorithms, export PNG or GIF. Nothing leaves your device.`,
     image: SHOWN.preview,
     caption: `${SHOWN.shortName} · 1-bit`,

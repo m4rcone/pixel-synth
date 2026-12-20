@@ -13,11 +13,12 @@ export const contentType = "image/png";
 
 export default function OpengraphImage() {
   return renderOgImage({
-    eyebrow: "Palettes",
-    title: "Retro color palettes",
+    eyebrow: `Library · ${PALETTE_PRESETS.length} palettes`,
+    title: "Retro color palettes.",
     subtitle: `${PALETTE_PRESETS.length} palettes with every hex value: Game Boy, NES, PICO-8, CGA, C64 or your own.`,
     image: palettePreview("pico8"),
     imageSize: PALETTE_PREVIEW_SIZE,
+    colors: getPalettePreset("pico8")?.colors,
     caption: `${getAlgorithm(PALETTE_PREVIEW_ALGORITHM)?.shortName} · ${getPalettePreset("pico8")?.name}`,
   });
 }

@@ -21,6 +21,7 @@ import {
   HERO_SIZE,
   heroVariant,
   LOOK_THUMB_SIZE,
+  NO_SIGNAL,
   lookThumbnail,
   PALETTE_PREVIEW_SIZE,
   palettePreview,
@@ -76,6 +77,13 @@ describe("generated assets", () => {
     expect(width).toBeLessThanOrEqual(LOOK_THUMB_SIZE.width);
     expect(height).toBeLessThanOrEqual(LOOK_THUMB_SIZE.height);
     expect(width).toBeGreaterThan(LOOK_THUMB_SIZE.width * 0.9);
+  });
+
+  it("has the 404 page's static at its declared size", () => {
+    expect(pngSize(NO_SIGNAL.src)).toEqual({
+      width: NO_SIGNAL.width,
+      height: NO_SIGNAL.height,
+    });
   });
 
   it("has the pixel art preview at its native size", () => {

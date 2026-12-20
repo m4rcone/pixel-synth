@@ -7,18 +7,14 @@ import { BRAND_COLORS as C, MARK_CELLS } from "@/lib/brand";
 export const OG_SIZE = { width: 1200, height: 630 };
 
 const PADDING = 64;
-/** Image bounds, inside the selection outline. */
-const IMAGE_BOX = 460;
-const IMAGE_MAX_HEIGHT = 360;
-const GAP = 56;
-/** Width of the text column. */
-const COLUMN = OG_SIZE.width - PADDING * 2 - GAP - IMAGE_BOX;
+const BAR_HEIGHT = 88;
+const GAP = 64;
 
 /** Static instances of the site's fonts (next/og can't read variable ones). */
 const fonts = Promise.all(
   [
-    ["Mona Sans", "MonaSans-Medium.ttf", 500],
-    ["Mona Sans", "MonaSans-Bold.ttf", 700],
+    ["Geist", "Geist-Medium.ttf", 500],
+    ["Geist", "Geist-Bold.ttf", 700],
     ["Geist Mono", "GeistMono-Regular.ttf", 400],
   ].map(async ([name, file, weight]) => ({
     name: name as string,
@@ -38,18 +34,20 @@ async function publicDataUrl(path: string) {
 /**
  * Size the title so its widest unbreakable run fits the column: each line
  * when the title comes in explicit lines, otherwise each word, since it
- * wraps at spaces. Mona Sans Bold averages about 0.56 em per character.
+ * wraps at spaces. Geist Bold at the display tracking averages about
+ * 0.56 em per character.
  */
-function titleSize(lines: string[]) {
+function titleSize(lines: string[], column: number) {
   const runs = lines.length > 1 ? lines : lines[0].split(" ");
   const widest = Math.max(...runs.map((run) => run.length));
-  return Math.max(36, Math.min(68, Math.floor(COLUMN / (widest * 0.56))));
+  return Math.max(44, Math.min(84, Math.floor(column / (widest * 0.56))));
 }
 
 /**
- * Shared 1200×630 social card in the Contact Sheet identity: the top bar as
- * a sheet over the board; eyebrow, title and subtitle on the left; on the
- * right a dithered image, outlined as the selected frame, with its caption.
+ * Shared 1200×630 social card in the 1-bit gallery: the site's top bar over
+ * a hairline; the page's eyebrow, title and subtitle on the left; on the
+ * right a dithered image at actual size (never scaled, so its pixels stay
+ * whole), labeled like a print on a gallery wall.
  */
 export async function renderOgImage({
   eyebrow,
@@ -57,30 +55,27 @@ export async function renderOgImage({
   subtitle,
   image,
   imageSize = { width: PREVIEW_SIZE, height: PREVIEW_SIZE },
+  colors,
   caption,
 }: {
+  /** The page's eyebrow, e.g. "Error diffusion · 1976". */
   eyebrow: string;
   /** Lines of the title; a single line wraps at spaces. */
   title: string | string[];
   subtitle: string;
-  /** Path under /public of a preview image. */
+  /** Path under /public of a preview image, at most 480×400. */
   image: string;
   /** Intrinsic size of `image` (default: an algorithm specimen). */
   imageSize?: { width: number; height: number };
+  /** A palette's colors, as a strip under the image (as on its card). */
+  colors?: readonly string[];
   /** Caption under the image, e.g. "Atkinson · 1-bit". */
   caption: string;
 }) {
   const [src, fontData] = await Promise.all([publicDataUrl(image), fonts]);
   const lines = Array.isArray(title) ? title : [title];
-  const fit = Math.min(
-    IMAGE_BOX / imageSize.width,
-    IMAGE_MAX_HEIGHT / imageSize.height,
-  );
-  const drawn = {
-    width: Math.round(imageSize.width * fit),
-    height: Math.round(imageSize.height * fit),
-  };
-  const titlePx = titleSize(lines);
+  const column = OG_SIZE.width - PADDING * 2 - GAP - imageSize.width;
+  const titlePx = titleSize(lines, column);
 
   return new ImageResponse(
     <div
@@ -91,24 +86,21 @@ export async function renderOgImage({
         flexDirection: "column",
         background: C.surface,
         color: C.fg,
-        fontFamily: "Mona Sans",
-        padding: `28px ${PADDING - 24}px ${PADDING - 8}px`,
+        fontFamily: "Geist",
       }}
     >
-      {/* The top bar: a sheet laid over the board, as on the site. */}
+      {/* The top bar, as on every page. */}
       <div
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          height: 72,
-          padding: "0 28px",
-          borderRadius: 16,
-          background: C.surface,
-          color: C.fg,
+          height: BAR_HEIGHT,
+          padding: `0 ${PADDING}px`,
+          borderBottom: `1px solid ${C.line}`,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <div
             style={{
               display: "flex",
@@ -131,12 +123,14 @@ export async function renderOgImage({
               />
             ))}
           </div>
-          <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: -0.5 }}>
+          <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: -0.6 }}>
             PixelSynth
           </div>
         </div>
-        <div style={{ fontSize: 20, fontWeight: 500, color: C.fgMuted }}>
-          Runs in your browser · nothing uploaded
+        <div
+          style={{ fontFamily: "Geist Mono", fontSize: 20, color: C.fgMuted }}
+        >
+          Runs in your browser · nothing is uploaded
         </div>
       </div>
 
@@ -145,19 +139,27 @@ export async function renderOgImage({
           flex: 1,
           display: "flex",
           alignItems: "center",
-          gap: GAP,
-          padding: "16px 24px 0",
+          justifyContent: "space-between",
+          padding: `0 ${PADDING}px`,
         }}
       >
         <div
           style={{
-            width: COLUMN,
+            width: column,
             display: "flex",
             flexDirection: "column",
-            gap: 20,
+            gap: 28,
           }}
         >
-          <div style={{ fontSize: 24, fontWeight: 700, color: C.fg }}>
+          <div
+            style={{
+              fontFamily: "Geist Mono",
+              fontSize: 20,
+              letterSpacing: 1.2,
+              textTransform: "uppercase",
+              color: C.fgMuted,
+            }}
+          >
             {eyebrow}
           </div>
           <div
@@ -166,9 +168,9 @@ export async function renderOgImage({
               flexDirection: "column",
               fontSize: titlePx,
               fontWeight: 700,
-              lineHeight: 1.04,
-              letterSpacing: -titlePx * 0.025,
-              color: C.fgStrong,
+              lineHeight: 1,
+              letterSpacing: -titlePx * 0.045,
+              color: C.fg,
             }}
           >
             {lines.map((line) => (
@@ -177,7 +179,7 @@ export async function renderOgImage({
           </div>
           <div
             style={{
-              fontSize: 24,
+              fontSize: 26,
               fontWeight: 500,
               lineHeight: 1.45,
               color: C.fgMuted,
@@ -187,37 +189,35 @@ export async function renderOgImage({
           </div>
         </div>
 
-        {/* The image on the neutral well, outlined as the selected frame. */}
+        {/* The image at actual size, its palette flush under it. */}
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <div
-            style={{
-              display: "flex",
-              padding: 6,
-              borderRadius: 6,
-              border: `3px solid ${C.fg}`,
-            }}
-          >
+          <div style={{ display: "flex", flexDirection: "column" }}>
             {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
             <img
               src={src}
-              width={drawn.width}
-              height={drawn.height}
-              style={{ background: C.sunken, imageRendering: "pixelated" }}
+              width={imageSize.width}
+              height={imageSize.height}
+              style={{ background: C.sunken }}
             />
+            {colors && (
+              <div style={{ display: "flex", height: 14 }}>
+                {colors.map((color, index) => (
+                  <div
+                    key={`${color}-${index}`}
+                    style={{ flex: 1, background: color }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
           <div
             style={{
-              display: "flex",
-              alignItems: "baseline",
-              gap: 14,
-              paddingLeft: 9,
+              fontFamily: "Geist Mono",
               fontSize: 20,
+              color: C.fgMuted,
             }}
           >
-            <div style={{ fontWeight: 700, color: C.fg }}>A</div>
-            <div style={{ fontFamily: "Geist Mono", color: C.fgMuted }}>
-              {caption}
-            </div>
+            {caption}
           </div>
         </div>
       </div>

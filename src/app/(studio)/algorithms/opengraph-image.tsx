@@ -9,8 +9,8 @@ export const contentType = "image/png";
 
 export default function OpengraphImage() {
   return renderOgImage({
-    eyebrow: "Catalog",
-    title: "Dithering algorithms",
+    eyebrow: `Library · ${ALGORITHMS.length} algorithms`,
+    title: "Dithering algorithms.",
     subtitle: `${ALGORITHMS.length} techniques, compared on one image: error diffusion, ordered, noise and halftone screens.`,
     image: SHOWN.preview,
     caption: `${SHOWN.shortName} · 1-bit`,

@@ -64,6 +64,11 @@ test.describe("accessibility", () => {
     await expect(
       page.getByRole("main").getByRole("link", { name: "Open the editor" }),
     ).toHaveAttribute("href", "/editor");
+    // The dead channel's label names the address that wasn't found.
+    await expect(page.locator("#requested-path")).toHaveAttribute(
+      "data-path",
+      "/no-such-page",
+    );
     // Next's built-in 404 paints a white page; this one stays on the screen.
     const background = await page.evaluate(
       () => getComputedStyle(document.body).backgroundColor,

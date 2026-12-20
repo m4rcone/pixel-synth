@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { LogoMark } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { GA_MEASUREMENT_ID } from "@/lib/analytics";
 
@@ -145,23 +146,34 @@ function ConsentBanner({ reopened }: { reopened: boolean }) {
 
   return (
     <section
-      aria-label="Analytics cookies"
-      className="bg-raised text-fg shadow-panel fixed inset-x-4 bottom-4 z-50 flex flex-col gap-4 rounded-xl p-4 sm:left-auto sm:max-w-sm"
+      aria-labelledby="consent-title"
+      className="bg-raised text-fg shadow-panel fixed inset-x-4 bottom-4 z-50 flex flex-col gap-3 rounded-xl p-4 sm:left-auto sm:max-w-sm"
     >
-      <p className="text-fg text-sm leading-relaxed">
+      <h2 id="consent-title" className="text-label flex items-center gap-2.5">
+        <LogoMark className="size-4" />
+        Analytics cookies
+      </h2>
+      <p className="text-fg-muted text-sm leading-relaxed">
         PixelSynth uses Google Analytics cookies to count visits and see which
         pages are used. Your images never leave your device either way.
       </p>
-      <div className="flex flex-wrap gap-3">
+      {/* Two equal choices: neither is the filled one. */}
+      <div className="flex gap-2 pt-1 sm:justify-end">
         <Button
           ref={firstButton}
           size="sm"
           variant="outline"
+          className="max-sm:flex-1"
           onClick={() => choose("denied")}
         >
           Decline
         </Button>
-        <Button size="sm" variant="outline" onClick={() => choose("granted")}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="max-sm:flex-1"
+          onClick={() => choose("granted")}
+        >
           Accept
         </Button>
       </div>

@@ -21,7 +21,10 @@ export default async function OpengraphImage({
 }) {
   const algorithm = getAlgorithm((await params).slug)!;
   return renderOgImage({
-    eyebrow: `${getCategoryName(algorithm.category)} dithering`,
+    // The page's eyebrow: family and year.
+    eyebrow: [getCategoryName(algorithm.category), algorithm.year]
+      .filter(Boolean)
+      .join(" · "),
     title: algorithm.shortName,
     // The first sentence of the catalog description.
     subtitle: algorithm.description.split(/(?<=\.) /)[0],
