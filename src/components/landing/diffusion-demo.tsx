@@ -6,15 +6,15 @@ import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 
-const COLUMNS = 28;
-const ROWS = 18;
+const COLUMNS = 36;
+const ROWS = 24;
 const PIXELS = COLUMNS * ROWS;
 /** Pixels scanned per second while playing; the result then holds this
  * long (counted in scan steps past the last pixel) before it starts over. */
-const SPEED = 60;
+const SPEED = 100;
 const END = PIXELS + 1.6 * SPEED;
 /** Drawn size of a cell and the gap between cells, in canvas pixels. */
-const CELL = 20;
+const CELL = 15;
 const GAP = 2;
 
 type Kernel = {
@@ -80,12 +80,41 @@ const KERNELS: Kernel[] = [
     name: "None",
     divisor: 1,
     taps: [],
-    note: "Nothing is passed on: each pixel is rounded alone, and the gradient breaks into two flat bands.",
+    note: "Nothing is passed on: each pixel is rounded alone, and the shading breaks into flat shapes.",
   },
 ];
 
-/** The input: a gray ramp, dark on the left to light on the right. */
-const tone = (x: number) => 0.04 + (0.92 * x) / (COLUMNS - 1);
+/**
+ * The picture, drawn for the grid: a sphere lit from the upper left, its
+ * shadow on the floor and a dim wall behind. Tones run from 0 (black) to 1
+ * (white); x and y are in units of the grid's height, from its center.
+ */
+function sphere(x: number, y: number) {
+  const radius = 0.33;
+  const dx = (x + 0.06) / radius;
+  const dy = (y + 0.05) / radius;
+  const d2 = dx * dx + dy * dy;
+  if (d2 <= 1) {
+    // Diffuse shading: the surface's slant toward the light.
+    const light = [-0.5, -0.62, 0.6];
+    const facing =
+      (dx * light[0] + dy * light[1] + Math.sqrt(1 - d2) * light[2]) /
+      Math.hypot(...light);
+    return 0.04 + 0.92 * Math.max(0, facing);
+  }
+  const floor = 0.27;
+  if (y <= floor) return 0.14 + 0.12 * (y + 0.5);
+  const sx = (x + 0.06 - 0.16) / (radius * 1.2);
+  const sy = (y - floor - 0.07) / (radius * 0.3);
+  if (sx * sx + sy * sy < 1) return 0.1;
+  return 0.3 + (0.3 * (y - floor)) / (0.5 - floor);
+}
+
+const TONES = Float32Array.from({ length: PIXELS }, (_, i) => {
+  const x = ((i % COLUMNS) + 0.5) / COLUMNS - 0.5;
+  const y = (Math.floor(i / COLUMNS) + 0.5) / ROWS - 0.5;
+  return Math.min(1, Math.max(0, sphere((x * COLUMNS) / ROWS, y)));
+});
 
 /**
  * The first `steps` pixels dithered in reading order: what each pixel holds
@@ -93,8 +122,7 @@ const tone = (x: number) => 0.04 + (0.92 * x) / (COLUMNS - 1);
  * already done.
  */
 function diffuse(kernel: Kernel, steps: number) {
-  const values = new Float32Array(PIXELS);
-  for (let i = 0; i < PIXELS; i++) values[i] = tone(i % COLUMNS);
+  const values = Float32Array.from(TONES);
   const out = new Uint8Array(PIXELS);
   for (let i = 0; i < steps; i++) {
     const x = i % COLUMNS;
@@ -114,7 +142,7 @@ function diffuse(kernel: Kernel, steps: number) {
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 /**
- * Error diffusion, slowed down: a gray ramp scanned one pixel at a time,
+ * Error diffusion, slowed down: a shaded sphere scanned one pixel at a time,
  * each rounded to black or white with its error handed to the neighbors
  * the kernel names. Plays while in view (paused, at the end, for reduced
  * motion); the scrubber steps through it.
@@ -194,7 +222,7 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
   let toneIn = 0;
   let toneOut = 0;
   for (let i = 0; i < done; i++) {
-    toneIn += tone(i % COLUMNS);
+    toneIn += TONES[i];
     toneOut += out[i];
   }
   const position =
@@ -238,7 +266,7 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
           width={COLUMNS * (CELL + GAP) + GAP}
           height={ROWS * (CELL + GAP) + GAP}
           role="img"
-          aria-label={`A gray ramp of ${COLUMNS} by ${ROWS} pixels, dithered with ${kernel.name}: ${done} of ${PIXELS} pixels done.`}
+          aria-label={`A shaded sphere, ${COLUMNS} by ${ROWS} pixels, dithered with ${kernel.name}: ${done} of ${PIXELS} pixels done.`}
           className="pixelated h-auto w-full"
         />
         <div className="flex items-center gap-4">

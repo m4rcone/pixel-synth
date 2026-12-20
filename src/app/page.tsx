@@ -77,21 +77,18 @@ const HERO_PALETTE_LIST = HERO_PALETTES.map((id): HeroPaletteInfo => {
 
 const MAX_EXPORT_FACTOR = EXPORT_FACTORS.at(-1);
 
-/** The numbers row under the strip; plain numbers count up as it scrolls in. */
-const STATS: { value: string; count?: boolean; label: string }[] = [
+/** The numbers row under the strip. */
+const STATS: { value: string; label: string }[] = [
   {
     value: String(ALGORITHMS.length),
-    count: true,
     label: "dithering algorithms, from Floyd–Steinberg to halftone screens",
   },
   {
     value: String(PALETTE_PRESETS.length),
-    count: true,
     label: "retro palettes, plus colors from your image or your own",
   },
   {
     value: "0",
-    count: true,
     label: "bytes uploaded. Every pixel stays on your device",
   },
   {
@@ -100,7 +97,6 @@ const STATS: { value: string; count?: boolean; label: string }[] = [
   },
   {
     value: String(MAX_ANIMATION_FRAMES),
-    count: true,
     label: "GIF frames, all dithered with one shared palette",
   },
 ];
@@ -190,13 +186,12 @@ export default function HomePage() {
               <span aria-hidden="true" className="bg-fg size-1.5" />
               Online dithering & pixel art converter
             </span>
-            <span className="block">Smooth in.</span>
-            <span className="block whitespace-nowrap">
-              {/* The phrase's box is 4.61 × 0.94 em: 148 × 30 cells. */}
-              <DitheredWords columns={148} rows={30}>
-                Dither out.
+            <span className="block">Dither</span>
+            <span className="block">
+              {/* The word's box is 4.08 × 0.94 em: 131 × 30 cells. */}
+              <DitheredWords columns={131} rows={30}>
+                anything.
               </DitheredWords>
-              <span aria-hidden="true" className="hero-caret animate-caret" />
             </span>
           </h1>
 
@@ -234,17 +229,7 @@ export default function HomePage() {
                   {stat.label}
                 </dt>
                 <dd className="font-pixel text-title order-1 font-normal tracking-normal">
-                  {stat.count ? (
-                    <>
-                      {/* The visible copy counts up as it scrolls in. */}
-                      <span aria-hidden="true" data-count={stat.value}>
-                        {stat.value}
-                      </span>
-                      <span className="sr-only">{stat.value}</span>
-                    </>
-                  ) : (
-                    stat.value
-                  )}
+                  {stat.value}
                 </dd>
               </div>
             ))}
@@ -296,10 +281,10 @@ export default function HomePage() {
                 One pixel at a time.
               </h2>
               <p className="text-body text-fg-muted">
-                Each pixel is rounded to black or white, and what was lost is
-                pushed onto the neighbors still waiting. Floyd–Steinberg splits
-                it four ways, so the average tone survives: a 25% gray comes out
-                as one lit pixel in four.
+                Each pixel of the sphere is rounded to black or white, and what
+                was lost is pushed onto the neighbors still waiting.
+                Floyd–Steinberg splits it four ways, so the average tone
+                survives: a 25% gray comes out as one lit pixel in four.
               </p>
             </div>
           </DiffusionDemo>

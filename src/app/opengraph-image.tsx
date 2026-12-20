@@ -15,7 +15,7 @@ export const contentType = "image/png";
 export default function OpengraphImage() {
   return renderOgImage({
     eyebrow: "Online dithering & pixel art",
-    title: ["Smooth in.", "Dither out."],
+    title: ["Dither", "anything."],
     subtitle: `Photos and GIFs to 1-bit, halftone or pixel art. ${PALETTE_PRESETS.length} palettes. Nothing uploaded.`,
     image: palettePreview("pixelsynth"),
     imageSize: PALETTE_PREVIEW_SIZE,

@@ -46,6 +46,15 @@ function ditherMask(columns: number, rows: number): string {
 }
 
 /**
+ * Cells the mask reaches past the words' box, to the right and below: the
+ * mask clips to the box, and the glyphs overhang it a little (the period's
+ * edge, the descenders of g and y).
+ */
+const OVERHANG_RIGHT = 1;
+const OVERHANG_BELOW = 2;
+const inEm = (cells: number) => `${cells / 32}em`;
+
+/**
  * Words drawn through an ordered dither, still real text. `columns` and
  * `rows` are the words' box in cells of 1/32 em (measured for the font), so
  * the cells stay square at every size.
@@ -59,8 +68,14 @@ export function DitheredWords({
   columns: number;
   rows: number;
 }) {
-  const mask = ditherMask(columns, rows);
+  const mask = ditherMask(columns + OVERHANG_RIGHT, rows + OVERHANG_BELOW);
+  // Padding grows the box the mask covers; the negative margins keep the
+  // layout the words' own.
   const style: CSSProperties = {
+    paddingRight: inEm(OVERHANG_RIGHT),
+    marginRight: inEm(-OVERHANG_RIGHT),
+    paddingBottom: inEm(OVERHANG_BELOW),
+    marginBottom: inEm(-OVERHANG_BELOW),
     maskImage: mask,
     WebkitMaskImage: mask,
     maskSize: "100% 100%",

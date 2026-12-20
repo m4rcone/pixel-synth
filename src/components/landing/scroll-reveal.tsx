@@ -4,9 +4,6 @@ import { useEffect } from "react";
 
 /** Gap between cards of one group revealing together. */
 const STAGGER_MS = 60;
-/** Count-up of the spec plate numbers. */
-const COUNT_MS = 480;
-const COUNT_FRAMES = 12;
 /** Block sizes the pixel art preview resolves through, then native. */
 const ENHANCE_BLOCKS = [12, 6, 3];
 const ENHANCE_STEP_MS = 110;
@@ -16,7 +13,6 @@ const ENHANCE_STEP_MS = 110;
  * fold dissolve in through the Bayer mask once, when they scroll into view
  * (`.reveal-armed` → `.reveal-in`, globals.css). Inside a block:
  * - `data-reveal-group`: siblings revealing together enter 60 ms apart;
- * - `data-count`: the number counts up to its value (aria-hidden copy);
  * - `data-strip`: palette colors load one at a time (CSS only);
  * - `data-enhance`: the image resolves from coarse blocks to native.
  *
@@ -50,23 +46,6 @@ export function ScrollReveal() {
       if (event.target !== el) return;
       el.classList.add("reveal-done");
       el.removeEventListener("animationend", settle);
-    };
-
-    const countUp = (el: HTMLElement, delay: number) => {
-      const to = Number(el.dataset.count);
-      const width = String(to).length;
-      el.textContent = "0".padStart(width, "0");
-      for (let frame = 1; frame <= COUNT_FRAMES; frame++) {
-        later(
-          () => {
-            el.textContent = String(
-              Math.round((to * frame) / COUNT_FRAMES),
-            ).padStart(width, "0");
-          },
-          delay + (frame * COUNT_MS) / COUNT_FRAMES,
-        );
-      }
-      later(() => (el.textContent = String(to)), delay + COUNT_MS);
     };
 
     const enhance = (img: HTMLImageElement, delay: number) => {
@@ -118,9 +97,6 @@ export function ScrollReveal() {
       el.addEventListener("animationend", settle);
       el.classList.add("reveal-in");
 
-      el.querySelectorAll<HTMLElement>("[data-count]").forEach((count) =>
-        countUp(count, delay),
-      );
       el.querySelectorAll<HTMLImageElement>("img[data-enhance]").forEach(
         (img) => enhance(img, delay),
       );
