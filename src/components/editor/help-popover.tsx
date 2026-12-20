@@ -57,7 +57,7 @@ const TIPS = [
   },
   {
     title: "Shortcuts",
-    body: "⌘Z or Ctrl+Z undoes a change, ⇧⌘Z or Ctrl+Y redoes it. ⌘S or Ctrl+S saves, ⌘O or Ctrl+O opens an image. Hold Space to see the original.",
+    body: "⌘Z or Ctrl+Z undoes a change, ⇧⌘Z or Ctrl+Y redoes it. ⌘S or Ctrl+S saves, ⌘O or Ctrl+O opens an image. On a wide screen, ⌘\\ or Ctrl+\\ hides or shows the control panel. Hold Space to see the original.",
   },
   {
     title: "Replace the image",

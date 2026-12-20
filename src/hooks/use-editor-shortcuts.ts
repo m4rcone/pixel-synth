@@ -13,6 +13,8 @@ export type EditorShortcuts = {
    * the page otherwise.
    */
   peek: (on: boolean) => boolean;
+  /** Hides or shows the control panel. */
+  togglePanel: () => void;
 };
 
 const TEXT_INPUTS = new Set([
@@ -84,7 +86,8 @@ function takesSpace(target: EventTarget | null): boolean {
 /**
  * The editor's keyboard shortcuts, wherever the focus is: Cmd/Ctrl+Z undo,
  * Shift+Cmd/Ctrl+Z or Ctrl+Y redo, Cmd/Ctrl+S save, Cmd/Ctrl+O open an
- * image, and Space held to see the original. Text fields keep their own
+ * image, Cmd/Ctrl+\ hide or show the control panel, and Space held to see
+ * the original. Text fields keep their own
  * undo and spaces, and controls that Space presses keep Space.
  */
 export function useEditorShortcuts(shortcuts: EditorShortcuts) {
@@ -121,6 +124,9 @@ export function useEditorShortcuts(shortcuts: EditorShortcuts) {
         } else if (key === "o" && !event.shiftKey) {
           event.preventDefault();
           latest.current.open();
+        } else if (key === "\\" && !event.shiftKey) {
+          event.preventDefault();
+          latest.current.togglePanel();
         }
         return;
       }

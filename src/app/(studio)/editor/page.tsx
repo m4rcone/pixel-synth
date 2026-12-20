@@ -7,8 +7,11 @@ import {
   CanvasCaption,
   CanvasToolbar,
 } from "@/components/editor/canvas-toolbar";
-import { ControlPanel } from "@/components/editor/control-panel";
-import { EditorBar } from "@/components/editor/editor-bar";
+import {
+  CONTROL_PANEL_ID,
+  ControlPanel,
+} from "@/components/editor/control-panel";
+import { EditorBar, PANEL_TOGGLE_ID } from "@/components/editor/editor-bar";
 import {
   REPLACE_INPUT_ID,
   UPLOAD_INPUT_ID,
@@ -34,6 +37,9 @@ import {
 import { useImageDrop, useOpenOwnImage } from "@/hooks/use-image-drop";
 import { MIN_SCALE } from "@/lib/editor/settings";
 import { cn } from "@/lib/utils";
+
+/** Where the control panel is a column beside the image, which can go. */
+const WIDE = "(min-width: 64rem)";
 
 /** Render progress messages, which wait for a burst of renders to settle. */
 const RENDER_MESSAGES = new Set([
@@ -106,6 +112,18 @@ export default function EditorPage() {
     setManual((current) => ({ text, context, id: current.id + 1 }));
   const ready = status === "ready";
 
+  // From lg the control panel can go, for a wider view of the image. Kept in
+  // memory only: it is back on the next visit.
+  const [panelHidden, setPanelHidden] = useState(false);
+  const togglePanel = () => {
+    const panel = document.getElementById(CONTROL_PANEL_ID);
+    // Focus in the panel would fall to the page: it moves to the toggle.
+    if (!panelHidden && panel?.contains(document.activeElement)) {
+      document.getElementById(PANEL_TOGGLE_ID)?.focus();
+    }
+    setPanelHidden(!panelHidden);
+  };
+
   // Paste an image to open it; over a loaded one, it replaces the image and
   // keeps the settings. Text fields keep their own pastes.
   useEffect(() => {
@@ -158,6 +176,12 @@ export default function EditorPage() {
     peek: (on) => {
       setPeeking(on && ready);
       return on && ready;
+    },
+    togglePanel: () => {
+      // Below lg the panel sits under the image, in tabs, and stays.
+      if (!window.matchMedia(WIDE).matches) return;
+      togglePanel();
+      announce(panelHidden ? "Control panel shown." : "Control panel hidden.");
     },
   });
 
@@ -216,7 +240,11 @@ export default function EditorPage() {
         <SettingsFromUrl />
       </Suspense>
       <SiteHeader current="editor" nav="lg">
-        <EditorBar onStatusChange={announce} />
+        <EditorBar
+          onStatusChange={announce}
+          panelHidden={panelHidden}
+          onTogglePanel={togglePanel}
+        />
       </SiteHeader>
       <main
         id="main-content"
@@ -304,7 +332,10 @@ export default function EditorPage() {
 
         <ControlPanel
           onStatusChange={announce}
-          className="border-line lg:w-90 lg:shrink-0 lg:border-l"
+          className={cn(
+            "border-line lg:w-90 lg:shrink-0 lg:border-l",
+            panelHidden && "lg:hidden",
+          )}
         />
       </main>
     </div>

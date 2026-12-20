@@ -55,6 +55,9 @@ type SectionId = (typeof SECTIONS)[number]["id"];
  * the image from lg, every section in a list that scrolls; below lg, under
  * the image, one section at a time behind tabs, so the image stays in view.
  */
+/** The control panel, which the bar's toggle hides from lg. */
+export const CONTROL_PANEL_ID = "control-panel";
+
 export function ControlPanel({
   className,
   onStatusChange,
@@ -63,6 +66,7 @@ export function ControlPanel({
 
   return (
     <section
+      id={CONTROL_PANEL_ID}
       aria-labelledby="control-panel-heading"
       className={cn("bg-surface flex flex-col lg:overflow-hidden", className)}
     >

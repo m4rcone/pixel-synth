@@ -249,6 +249,31 @@ test.describe("accessibility", () => {
     await expectNoAccessibilityViolations(page);
   });
 
+  test("the mixing hint, a saved look and the hidden panel have no axe violations", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/editor?algorithm=yliluoma");
+    await uploadTinyImage(page);
+    await expect(
+      page.getByRole("button", { name: "Use PICO-8" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Save look" }).click();
+    await page.getByLabel("Look name").fill("Mine");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Save look" })).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Delete Mine" }),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    await page.getByRole("button", { name: "Control panel" }).click();
+    await expect(
+      page.getByRole("region", { name: "Control panel" }),
+    ).toBeHidden();
+    await expectNoAccessibilityViolations(page);
+  });
+
   test("CMYK controls have no axe violations", async ({ page }) => {
     await page.goto("/editor?algorithm=halftone");
     await uploadTinyImage(page);

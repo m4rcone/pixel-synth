@@ -1552,3 +1552,39 @@ test("Knoll and Yliluoma say when they come down to their Bayer matrix", async (
   await page.getByRole("button", { name: "Match by color" }).click();
   await expect(hint).toBeHidden();
 });
+
+test("the control panel can go for a wider view, on wide screens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/editor?sample=1");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  const toggle = page.getByRole("button", { name: "Control panel" });
+  const panel = page.getByRole("region", { name: "Control panel" });
+  const workspace = page.getByRole("region", {
+    name: "Image editor workspace",
+  });
+  const before = (await workspace.boundingBox())!.width;
+
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toBeHidden();
+  expect((await workspace.boundingBox())!.width).toBeGreaterThan(before);
+
+  // The shortcut brings it back; hiding it from inside, focus goes to the
+  // toggle instead of the page.
+  await page.keyboard.press("ControlOrMeta+Backslash");
+  await expect(panel).toBeVisible();
+  await page.getByRole("combobox", { name: "Algorithm" }).focus();
+  await page.keyboard.press("ControlOrMeta+Backslash");
+  await expect(panel).toBeHidden();
+  await expect(toggle).toBeFocused();
+
+  // Below lg the panel sits under the image, in tabs, and stays.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(toggle).toBeHidden();
+  await expect(panel).toBeVisible();
+});

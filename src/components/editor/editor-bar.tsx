@@ -1,21 +1,32 @@
 "use client";
 
+import { PanelRightClose, PanelRightOpen } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { CONTROL_PANEL_ID } from "./control-panel";
 import { HelpPopover } from "./help-popover";
-import { HistoryButtons } from "./history-buttons";
+import { HistoryButtons, iconButton } from "./history-buttons";
 import { ImageMenu } from "./image-menu";
 import { SaveButton } from "./save-button";
 import { ShareSettings } from "./share-settings";
 
+/** The control panel's toggle, where focus goes when the panel does. */
+export const PANEL_TOGGLE_ID = "control-panel-toggle";
+
 /**
  * The editor's part of the top bar: the image's file pill (its name, its
  * size as opened and as processed, and its menu), history, sharing, help
- * and Export.
+ * and Export, then from lg the toggle that hides the control panel.
  */
 export function EditorBar({
   onStatusChange,
+  panelHidden,
+  onTogglePanel,
 }: {
   onStatusChange?: (message: string) => void;
+  panelHidden: boolean;
+  onTogglePanel: () => void;
 }) {
+  const PanelIcon = panelHidden ? PanelRightOpen : PanelRightClose;
   return (
     <>
       <ImageMenu />
@@ -24,6 +35,23 @@ export function EditorBar({
       <ShareSettings />
       <HelpPopover />
       <SaveButton />
+      {/* Below lg the panel sits under the image, in tabs, and stays. */}
+      <span
+        aria-hidden="true"
+        className="bg-line mx-1 h-5 w-px max-lg:hidden"
+      />
+      <button
+        id={PANEL_TOGGLE_ID}
+        type="button"
+        aria-label="Control panel"
+        aria-expanded={!panelHidden}
+        aria-controls={CONTROL_PANEL_ID}
+        aria-keyshortcuts={"Meta+\\ Control+\\"}
+        onClick={onTogglePanel}
+        className={cn(iconButton, "max-lg:hidden")}
+      >
+        <PanelIcon className="size-4.5" aria-hidden="true" />
+      </button>
     </>
   );
 }
