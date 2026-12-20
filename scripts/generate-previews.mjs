@@ -15,17 +15,29 @@
 //   src/app/icon.svg, favicon.ico, apple-icon.png and public/icons/
 //                          the app icons, from the mark in src/lib/brand.ts
 //   public/no-signal.png   the 404 page's static
+//   public/gallery/        the gallery's works (src/lib/works.ts) dithered
+//                          with their recipes, the cards' renders, and the
+//                          animations' GIFs and first frames; and the drawn
+//                          work's original (scripts/overworld-scene.mjs)
 //
 //   node scripts/generate-previews.mjs           everything
 //   node scripts/generate-previews.mjs --icons   the app icons only
 //   node scripts/generate-previews.mjs --thumbnails   the editor's thumbnails only
 //   node scripts/generate-previews.mjs --no-signal    the 404 page's static only
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+//   node scripts/generate-previews.mjs --gallery      the gallery only
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
 import { createServer } from "vite";
 import { makeSampleAnimation, makeSampleScene } from "./sample-scene.mjs";
 import { makeSpecimen } from "./specimen-scene.mjs";
+import { overworldSvg } from "./overworld-scene.mjs";
 
 const root = process.cwd();
 
@@ -214,7 +226,122 @@ async function renderNoSignal() {
   console.log(`→ ${NO_SIGNAL.src}`);
 }
 
+/**
+ * The gallery: every work dithered with its recipe from its original, at its
+ * own resolution; the card's render where the work is larger than its card;
+ * for an animation, its GIF and the first frames of the GIF and of the
+ * original. The drawn work's original is drawn first. Pictures are decoded
+ * with sharp, which comes with Next (its image optimizer).
+ */
+async function renderGallery() {
+  let sharp;
+  try {
+    sharp = (await import("sharp")).default;
+  } catch {
+    throw new Error("The gallery needs sharp, which Next installs.");
+  }
+  const {
+    WORKS,
+    isAnimated,
+    workCard,
+    workOriginal,
+    workResult,
+    workSettings,
+  } = await server.ssrLoadModule("/src/lib/works.ts");
+  const { renderAnimation, renderPixels } = await server.ssrLoadModule(
+    "/src/lib/editor/pipeline.ts",
+  );
+  const { decodeAnimation, encodeAnimation } = await server.ssrLoadModule(
+    "/src/lib/editor/animation.ts",
+  );
+
+  const file = (path) => join(root, "public", path.slice(1));
+  const sameSize = (path, image, size) => {
+    if (image.width !== size.width || image.height !== size.height) {
+      throw new Error(
+        `${path} is ${image.width} × ${image.height}, not ${size.width} × ${size.height}`,
+      );
+    }
+  };
+  const write = (path, pixels, size) => {
+    sameSize(path, pixels, size);
+    writeFileSync(file(path), encodePng(pixels));
+    console.log(`→ ${path}`);
+  };
+  const decode = async (input) => {
+    const { data, info } = await sharp(input)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return {
+      data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.length),
+      width: info.width,
+      height: info.height,
+    };
+  };
+
+  // The renders go; the originals stay.
+  const gallery = join(root, "public", "gallery");
+  for (const name of readdirSync(gallery)) {
+    if (name !== "originals") rmSync(join(gallery, name), { recursive: true });
+  }
+  const overworld = WORKS.find((work) => work.slug === "overworld");
+  write(
+    workOriginal(overworld).src,
+    await decode(Buffer.from(overworldSvg())),
+    overworld.original,
+  );
+
+  for (const work of WORKS) {
+    const original = workOriginal(work);
+    const settings = workSettings(work);
+    const result = workResult(work);
+    let source;
+    if (isAnimated(work)) {
+      const animation = decodeAnimation(readFileSync(file(original.src)));
+      if (animation?.frames.length !== original.frames) {
+        throw new Error(
+          `${original.src} should have ${original.frames} frames`,
+        );
+      }
+      source = animation.frames[0];
+      sameSize(original.src, source, original);
+      const dithered = renderAnimation(animation.frames, settings, {
+        dither: true,
+      });
+      writeFileSync(
+        file(result.src),
+        encodeAnimation(dithered.frames, animation.delays, 0),
+      );
+      console.log(`→ ${result.src}`);
+      write(result.still, dithered.frames[0], result);
+      write(original.still, source, original);
+    } else {
+      source = await decode(file(original.src));
+      sameSize(original.src, source, original);
+      write(
+        result.src,
+        renderPixels(source, settings, { dither: true }).pixels,
+        result,
+      );
+    }
+    const card = workCard(work);
+    if (card.src !== result.still) {
+      const scaled = { ...settings, scale: card.scale };
+      write(
+        card.src,
+        renderPixels(source, scaled, { dither: true }).pixels,
+        card,
+      );
+    }
+  }
+}
+
 try {
+  if (process.argv.includes("--gallery")) {
+    await renderGallery();
+    process.exit(0);
+  }
   if (process.argv.includes("--no-signal")) {
     await renderNoSignal();
     process.exit(0);
@@ -503,6 +630,8 @@ try {
   );
   console.log(`→ ${ANIMATED_DITHER.src}`);
   write(ANIMATED_DITHER.still, dithered.frames[0]);
+
+  await renderGallery();
 } finally {
   await server.close();
 }
