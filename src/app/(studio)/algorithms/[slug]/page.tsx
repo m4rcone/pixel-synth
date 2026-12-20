@@ -12,6 +12,7 @@ import { CompareSlider } from "@/components/compare-slider";
 import { FaqList, RichText } from "@/components/faq-list";
 import { focusRing, textLink } from "@/components/ui/link-styles";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
+import { PagerLink } from "@/components/pager-link";
 import { SiteFooter } from "@/components/site-footer";
 import { StructuredData } from "@/components/structured-data";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,7 @@ import { FAMILY_HEADLINES, getGuide, guideTitle } from "@/lib/algorithm-guides";
 import { diffusesError, getMethod } from "@/lib/editor/dither";
 import { faqStructuredData, type FaqPart } from "@/lib/faq";
 import { paletteHref } from "@/lib/palette-guides";
-import { PALETTE_PRESETS } from "@/lib/palettes";
+import { PALETTE_PRESETS, paletteStripes } from "@/lib/palettes";
 import {
   absoluteUrl,
   breadcrumbStructuredData,
@@ -260,7 +261,9 @@ export default async function AlgorithmPage({
                         <span
                           aria-hidden="true"
                           className="h-3 w-7 shrink-0"
-                          style={{ backgroundImage: stripes(preset.colors) }}
+                          style={{
+                            backgroundImage: paletteStripes(preset.colors),
+                          }}
                         />
                         {preset.name}
                       </Link>
@@ -500,41 +503,4 @@ function capitalize(text: string) {
 function sentence(parts: readonly FaqPart[]): FaqPart[] {
   const [first, ...rest] = parts;
   return typeof first === "string" ? [capitalize(first), ...rest] : [...parts];
-}
-
-/** A palette's colors as hard-edged stripes, for a small swatch. */
-function stripes(colors: readonly string[]) {
-  const step = 100 / colors.length;
-  return `linear-gradient(90deg, ${colors
-    .map((color, i) => `${color} ${i * step}% ${(i + 1) * step}%`)
-    .join(", ")})`;
-}
-
-function PagerLink({
-  href,
-  caption,
-  name,
-  alignEnd = false,
-}: {
-  href: string;
-  caption: string;
-  name: string;
-  alignEnd?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "group flex flex-col gap-2 py-8 md:py-12",
-        alignEnd &&
-          "max-sm:border-line max-sm:border-t sm:items-end sm:text-right",
-        focusRing,
-      )}
-    >
-      <span className="text-readout text-fg-muted">{caption}</span>
-      <span className="font-display text-heading group-hover:text-fg-strong transition-colors">
-        {name}
-      </span>
-    </Link>
-  );
 }

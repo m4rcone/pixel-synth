@@ -1,24 +1,37 @@
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Plus } from "lucide-react";
+import { LibrarySectionHead } from "@/components/library-section-head";
+import { PaletteCard } from "@/components/palette-card";
+import {
+  FilterSection,
+  SectionFilter,
+  SectionFilterBar,
+} from "@/components/section-filter";
 import { SiteFooter } from "@/components/site-footer";
-import { cn } from "@/lib/utils";
 import { StructuredData } from "@/components/structured-data";
 import { Button } from "@/components/ui/button";
 import extractedColors from "@/data/sample-extracted-palette.json";
+import { getAlgorithm } from "@/lib/algorithms";
 import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
-import { guideForPalette, paletteHref } from "@/lib/palette-guides";
+import {
+  guideForPalette,
+  paletteGroupId,
+  paletteHref,
+} from "@/lib/palette-guides";
 import {
   MAX_PALETTE_COLORS,
   MIN_PALETTE_COLORS,
-  PALETTE_GROUPS,
   PALETTE_PRESETS,
   type PaletteGroup,
   type PaletteMatch,
+  type PalettePreset,
 } from "@/lib/palettes";
 import {
   EXTRACTED_PREVIEW_COLORS,
-  PALETTE_PREVIEW_SIZE,
+  PALETTE_PREVIEW_ALGORITHM,
   palettePreview,
   PIXEL_ART_PREVIEW,
 } from "@/lib/samples";
@@ -37,17 +50,43 @@ export const metadata: Metadata = pageMetadata({
   path: "/palettes",
 });
 
-const GROUP_NOTES: Record<Exclude<PaletteGroup, "Dynamic">, string> = {
-  "Consoles & computers":
-    "Hardware palettes, with hex values from each system’s reference.",
-  "Print & photo":
-    "Inks, papers and photographic processes. They follow a tone ramp, so they match by brightness.",
-  PixelSynth: "The colors of this site.",
-};
+/** The page's sections, as #group-<id>: public (the landing links to #group-dynamic). */
+const SECTIONS: {
+  id: string;
+  name: string;
+  groups: PaletteGroup[];
+  description: string;
+  status: string;
+}[] = [
+  {
+    id: paletteGroupId("Consoles & computers"),
+    name: "Consoles & computers",
+    groups: ["Consoles & computers"],
+    description:
+      "The colors of the machines that defined pixel art: handhelds, home computers and game consoles, with hex values from each system’s reference.",
+    status: "Showing the palettes of consoles and computers",
+  },
+  {
+    id: paletteGroupId("Print & photo"),
+    name: "Print & photo",
+    groups: ["Print & photo"],
+    description:
+      "Inks and darkroom processes, from yellowed newsprint to cyanotype blue and Riso fluorescents. They follow a tone ramp, so they match by brightness.",
+    status: "Showing the print and photo palettes",
+  },
+  {
+    id: paletteGroupId("Dynamic"),
+    name: "PixelSynth & your own",
+    groups: ["PixelSynth", "Dynamic"],
+    description:
+      "PixelSynth’s own colors, a palette pulled from your image, or one you bring from Lospec.",
+    status: "Showing PixelSynth’s palette and your own",
+  },
+];
 
 const MATCH_LABEL: Record<PaletteMatch, string> = {
-  color: "Matches by color",
-  brightness: "Matches by brightness",
+  color: "by color",
+  brightness: "by brightness",
 };
 
 const structuredData = [
@@ -80,280 +119,201 @@ const structuredData = [
 ];
 
 export default function PalettesPage() {
-  const groups = PALETTE_GROUPS.filter(
-    (group): group is Exclude<PaletteGroup, "Dynamic"> => group !== "Dynamic",
-  );
+  const algorithm = getAlgorithm(PALETTE_PREVIEW_ALGORITHM)!;
+  const presets = (section: (typeof SECTIONS)[number]) =>
+    PALETTE_PRESETS.filter((preset) => section.groups.includes(preset.group));
+  // The two dynamic palettes close the last section.
+  const count = (section: (typeof SECTIONS)[number]) =>
+    presets(section).length + (section.groups.includes("Dynamic") ? 2 : 0);
 
   return (
     <>
       <StructuredData data={structuredData} />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-14 px-4 py-10 sm:px-8">
-        <header className="border-line flex flex-col gap-6 border-b pb-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <h1
-              tabIndex={-1}
-              className="font-display text-title focus:outline-hidden"
-            >
-              Color palettes
-            </h1>
-          </div>
-          <p className="text-fg-muted max-w-2xl text-lg leading-relaxed">
-            Dither straight to a fixed set of colors. Every preview below is the
-            same sample image, rendered by the editor’s own engine with
-            Floyd–Steinberg: a synthwave sunset with a long sky gradient, a
-            striped sun and a neon grid.
+      <SectionFilter>
+        <header className="px-page flex flex-col gap-6 pt-14 pb-12 md:pt-20 lg:pb-16">
+          <p className="text-eyebrow text-fg-muted">
+            Library · {PALETTE_PRESETS.length} palettes
           </p>
-          <nav aria-label="Palette groups">
-            <ul className="flex flex-wrap gap-2">
-              {[...groups, "Dynamic" as const].map((group) => (
-                <li key={group}>
-                  <a
-                    href={`#group-${slug(group)}`}
-                    className="border-line-strong text-fg-muted hover:text-fg-strong hover:border-fg focus-visible:ring-focus inline-flex h-9 items-center rounded-full border px-3.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    {group === "Dynamic" ? "Your own colors" : group}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <h1
+            tabIndex={-1}
+            className="font-display text-display focus:outline-hidden"
+          >
+            Color palettes.
+          </h1>
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <p className="text-body text-fg-muted max-w-xl">
+              Dither straight to a fixed set of colors. Every preview is the
+              same sample image, rendered by the editor’s own engine with{" "}
+              {algorithm.name}: a synthwave sunset with a long sky gradient, a
+              striped sun and a neon grid.
+            </p>
+            <p className="text-readout text-fg-muted">
+              Same sample · {algorithm.shortName} · shown 1:1
+            </p>
+          </div>
         </header>
+
+        <SectionFilterBar
+          label="Show palettes"
+          options={SECTIONS.map((section) => ({
+            id: section.id,
+            name: section.name,
+            count: count(section),
+            status: section.status,
+          }))}
+          note="Matched by color or by brightness"
+        />
+
+        <div className="px-page flex flex-col gap-20 pt-16 pb-20 lg:gap-28 lg:pt-20 lg:pb-28">
+          {SECTIONS.map((section, index) => (
+            <FilterSection
+              key={section.id}
+              id={`group-${section.id}`}
+              value={section.id}
+              className="flex scroll-mt-24 flex-col gap-8 lg:gap-10"
+            >
+              <LibrarySectionHead
+                id={`group-${section.id}-heading`}
+                number={index + 1}
+                name={section.name}
+                count={count(section)}
+                noun="palettes"
+              >
+                {section.description}
+              </LibrarySectionHead>
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4 lg:gap-y-14">
+                {presets(section).map((preset, position) => (
+                  <li key={preset.id}>
+                    <PresetCard
+                      preset={preset}
+                      preload={index === 0 && position < 4}
+                    />
+                  </li>
+                ))}
+                {section.groups.includes("Dynamic") && (
+                  <>
+                    <li>
+                      <PaletteCard
+                        id="extracted"
+                        name="From image"
+                        href="/editor?palette=extracted"
+                        opensEditor
+                        meta={`${MIN_PALETTE_COLORS}–${MAX_PALETTE_COLORS} · from your image`}
+                        description={`Picks the colors that matter most in your image. The preview uses the ${EXTRACTED_PREVIEW_COLORS} found in the sample.`}
+                        colors={extractedColors}
+                        preview={{
+                          src: palettePreview("extracted"),
+                          alt: `The sample image dithered with the ${EXTRACTED_PREVIEW_COLORS} colors extracted from it`,
+                        }}
+                      />
+                    </li>
+                    <li>
+                      <PaletteCard
+                        id="custom"
+                        name="Custom"
+                        href="/editor?palette=custom"
+                        opensEditor
+                        meta={`${MIN_PALETTE_COLORS}–${MAX_PALETTE_COLORS} · yours`}
+                        description="Build one with the color picker, or bring a palette from Lospec or your own art. It stays in your browser."
+                      >
+                        <div className="border-line-strong flex size-full flex-col items-center justify-center gap-3 border border-dashed p-4 text-center">
+                          <Plus aria-hidden="true" className="size-5" />
+                          <p className="text-readout text-fg-muted max-w-56 max-sm:hidden">
+                            Paste hex codes, or open a .hex, .gpl, .pal or .txt
+                            file
+                          </p>
+                        </div>
+                      </PaletteCard>
+                    </li>
+                  </>
+                )}
+              </ul>
+            </FilterSection>
+          ))}
+        </div>
 
         <section
           aria-labelledby="pixel-art-heading"
-          className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
+          className="bg-well px-page py-20 lg:py-28"
         >
-          <figure className="border-line-strong bg-well rounded-lg border p-3">
-            <Image
-              src={PIXEL_ART_PREVIEW.src}
-              alt={`The sample image at ${PIXEL_ART_PREVIEW.width} by ${PIXEL_ART_PREVIEW.height} pixels, PICO-8 palette, 2×2 Bayer pattern`}
-              width={PIXEL_ART_PREVIEW.width}
-              height={PIXEL_ART_PREVIEW.height}
-              unoptimized
-              priority
-              className="pixelated w-full"
-            />
-            <figcaption className="text-readout text-fg-muted mt-2">
-              {PIXEL_ART_PREVIEW.width} × {PIXEL_ART_PREVIEW.height} px, shown
-              enlarged
-            </figcaption>
-          </figure>
-          <div className="flex flex-col gap-4">
-            <h2 id="pixel-art-heading" className="text-heading font-semibold">
-              Pixel art in one click
-            </h2>
-            <p className="text-fg-muted leading-relaxed">
-              The editor’s{" "}
-              <strong className="text-fg font-medium">Pixel art preset</strong>{" "}
-              shrinks any image to about 128 × 96 pixels’ worth of detail,
-              whatever its shape, and applies PICO-8 with a 2×2 Bayer pattern.
-              Save it at ×4 or ×8 and every pixel stays a crisp block.
-            </p>
-            <Button asChild className="self-start">
-              <Link href={PIXEL_ART_LINK}>Try the pixel art preset</Link>
-            </Button>
-          </div>
-        </section>
-
-        {groups.map((group) => (
-          <section
-            key={group}
-            id={`group-${slug(group)}`}
-            aria-labelledby={`group-${slug(group)}-heading`}
-            className="flex scroll-mt-20 flex-col gap-6"
-          >
-            <div className="flex max-w-3xl flex-col gap-2">
+          <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
+            <figure className="flex min-w-0 flex-col gap-3 lg:col-span-7">
+              {/* The largest whole scale that fits, up to 4×. */}
+              <div
+                className="@container"
+                style={
+                  {
+                    "--crisp-width": `${PIXEL_ART_PREVIEW.width}px`,
+                    "--crisp-max": `${PIXEL_ART_PREVIEW.width * 4}px`,
+                  } as CSSProperties
+                }
+              >
+                <Image
+                  src={PIXEL_ART_PREVIEW.src}
+                  alt={`The sample image at ${PIXEL_ART_PREVIEW.width} by ${PIXEL_ART_PREVIEW.height} pixels, PICO-8 palette, 2×2 Bayer pattern`}
+                  width={PIXEL_ART_PREVIEW.width}
+                  height={PIXEL_ART_PREVIEW.height}
+                  unoptimized
+                  className="crisp-contain"
+                />
+              </div>
+              <figcaption className="text-readout text-fg-muted">
+                {PIXEL_ART_PREVIEW.width} × {PIXEL_ART_PREVIEW.height} px ·
+                PICO-8 · Bayer 2×2 · enlarged in whole pixels
+              </figcaption>
+            </figure>
+            <div className="flex flex-col items-start gap-5 lg:col-span-4 lg:col-start-9">
+              <p className="text-eyebrow text-fg-muted">Preset</p>
               <h2
-                id={`group-${slug(group)}-heading`}
-                className="text-heading font-semibold"
+                id="pixel-art-heading"
+                className="font-display text-title text-balance"
               >
-                {group}
+                Pixel art in one click.
               </h2>
-              <p className="text-fg-muted leading-relaxed">
-                {GROUP_NOTES[group]}
+              <p className="text-body text-fg-muted">
+                The editor’s{" "}
+                <strong className="text-fg font-medium">
+                  Pixel art preset
+                </strong>{" "}
+                shrinks any image to about 128 × 96 pixels’ worth of detail,
+                whatever its shape, and applies PICO-8 with a 2×2 Bayer pattern.
+                Save it at ×4 or ×8 and every pixel stays a crisp block.
               </p>
+              <Button asChild size="lg" className="mt-2">
+                <Link href={PIXEL_ART_LINK}>Try the pixel art preset</Link>
+              </Button>
             </div>
-            <ul className="grid gap-5 sm:grid-cols-2">
-              {PALETTE_PRESETS.filter((p) => p.group === group).map(
-                (palette, index, list) => {
-                  // A last card left alone in its row spans both columns.
-                  const wide =
-                    list.length % 2 === 1 && index === list.length - 1;
-                  return (
-                    <li
-                      key={palette.id}
-                      className={wide ? "sm:col-span-2" : undefined}
-                    >
-                      <PaletteCard
-                        id={palette.id}
-                        name={palette.name}
-                        description={palette.description}
-                        colors={palette.colors}
-                        match={palette.match}
-                        wide={wide}
-                      />
-                    </li>
-                  );
-                },
-              )}
-            </ul>
-          </section>
-        ))}
-
-        <section
-          id="group-dynamic"
-          aria-labelledby="group-dynamic-heading"
-          className="flex scroll-mt-20 flex-col gap-6"
-        >
-          <div className="flex max-w-3xl flex-col gap-2">
-            <h2
-              id="group-dynamic-heading"
-              className="text-heading font-semibold"
-            >
-              Your own colors
-            </h2>
-            <p className="text-fg-muted leading-relaxed">
-              Two palettes that aren’t fixed: one is taken from the image you
-              load, the other is yours to build.
-            </p>
           </div>
-          <ul className="grid gap-5 sm:grid-cols-2">
-            <li>
-              <PaletteCard
-                id="extracted"
-                name="From image"
-                description={`Picks the ${EXTRACTED_PREVIEW_COLORS} most representative colors of your image (${MIN_PALETTE_COLORS} to ${MAX_PALETTE_COLORS}, median cut). These are the ones found in the sample.`}
-                colors={extractedColors}
-                match="color"
-              />
-            </li>
-            <li>
-              <article
-                id="palette-custom"
-                aria-labelledby="palette-custom-title"
-                className="border-line bg-raised flex h-full scroll-mt-20 flex-col gap-3 rounded-lg border p-5"
-              >
-                <h3
-                  id="palette-custom-title"
-                  className="text-heading font-semibold"
-                >
-                  Custom
-                </h3>
-                <p className="text-fg-muted text-sm leading-relaxed">
-                  Build a palette of {MIN_PALETTE_COLORS} to{" "}
-                  {MAX_PALETTE_COLORS} colors with the color picker, start from
-                  any palette above with “Edit colors”, or import one from
-                  Lospec: paste its hex codes or open its HEX, GPL, PAL or
-                  Paint.NET TXT file. It is saved in your browser. Use it for
-                  brand colors or for systems not listed here.
-                </p>
-                <Link
-                  href="/editor?palette=custom"
-                  className="text-fg hover:text-fg-strong hover:decoration-fg-strong focus-visible:ring-focus decoration-line-strong mt-auto self-start text-sm font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  Build one in the editor
-                </Link>
-              </article>
-            </li>
-          </ul>
         </section>
-      </div>
-      <SiteFooter />
+      </SectionFilter>
+      <SiteFooter from="bg-mat" />
     </>
   );
 }
 
-function PaletteCard({
-  id,
-  name,
-  description,
-  colors,
-  match,
-  wide = false,
+function PresetCard({
+  preset,
+  preload,
 }: {
-  id: string;
-  name: string;
-  description: string;
-  colors: readonly string[];
-  match: PaletteMatch;
-  /** Image beside the text, for a card spanning both columns. */
-  wide?: boolean;
+  preset: PalettePreset;
+  preload: boolean;
 }) {
-  const titleId = `palette-${id}-title`;
-  const guide = guideForPalette(id);
+  // Palettes without a page of their own open the editor.
+  const guide = guideForPalette(preset.id);
   return (
-    <article
-      id={`palette-${id}`}
-      aria-labelledby={titleId}
-      // With a guide page, the title link is stretched over the whole card
-      // (as on algorithm cards); the editor link sits above it (z-10) and
-      // stays independently clickable.
-      className={cn(
-        "border-line-strong bg-raised target:border-accent flex h-full scroll-mt-20 flex-col overflow-hidden border",
-        guide && "group hover:border-fg relative transition-colors",
-        wide && "sm:flex-row",
-      )}
-    >
-      <Image
-        src={palettePreview(id)}
-        alt={`The sample image dithered with the ${name} palette`}
-        width={PALETTE_PREVIEW_SIZE.width}
-        height={PALETTE_PREVIEW_SIZE.height}
-        unoptimized
-        className={cn(
-          "border-line bg-well sm:pixelated w-full border-b",
-          wide &&
-            "sm:w-1/2 sm:shrink-0 sm:self-start sm:border-r sm:border-b-0",
-        )}
-      />
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 id={titleId} className="text-heading font-semibold">
-            {guide ? (
-              <Link
-                href={`/palettes/${guide.slug}`}
-                className="group-hover:text-fg-strong focus-visible:after:ring-focus transition-colors after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset"
-              >
-                {name}
-              </Link>
-            ) : (
-              name
-            )}
-          </h3>
-          <span className="text-readout text-fg-muted shrink-0">
-            {colors.length} colors
-          </span>
-        </div>
-        <p className="text-fg-muted flex-1 text-sm leading-relaxed">
-          {description}
-        </p>
-        <ul className="flex flex-wrap gap-1" aria-label={`${name} colors`}>
-          {colors.map((color, index) => (
-            <li
-              key={`${color}-${index}`}
-              title={color}
-              className="inset-ring-line-strong size-6 inset-ring"
-              style={{ background: color }}
-            >
-              <span className="sr-only">{color}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="border-line flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-          <span className="text-label text-fg-muted">{MATCH_LABEL[match]}</span>
-          <Link
-            href={`/editor?palette=${id}`}
-            className="text-fg hover:text-fg-strong hover:decoration-fg-strong focus-visible:ring-focus decoration-line-strong relative z-10 text-sm font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-          >
-            Use in the editor
-            <span className="sr-only">: {name}</span>
-          </Link>
-        </div>
-      </div>
-    </article>
+    <PaletteCard
+      id={preset.id}
+      name={preset.name}
+      href={guide ? `/palettes/${guide.slug}` : `/editor?palette=${preset.id}`}
+      opensEditor={!guide}
+      meta={`${preset.colors.length} · ${MATCH_LABEL[preset.match]}`}
+      description={preset.description}
+      colors={preset.colors}
+      preview={{
+        src: palettePreview(preset.id),
+        alt: `The sample image dithered with the ${preset.name} palette`,
+      }}
+      preload={preload}
+    />
   );
-}
-
-function slug(group: string) {
-  return group.toLowerCase().replace(/[^a-z]+/g, "-");
 }

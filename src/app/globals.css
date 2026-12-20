@@ -68,6 +68,15 @@
   padding-inline: max(var(--gutter), calc((100% - 80rem) / 2));
 }
 
+/* One side of it, for a row that holds something else on the other. */
+@utility pl-page {
+  padding-left: max(var(--gutter), calc((100% - 80rem) / 2));
+}
+
+@utility pr-page {
+  padding-right: max(var(--gutter), calc((100% - 80rem) / 2));
+}
+
 /* The light slab: paper and ink swapped, for one call to action per page. */
 @utility inverse {
   color-scheme: light;
@@ -336,6 +345,24 @@
   image-rendering: pixelated;
   @supports (width: round(up, 1px, 1px)) {
     width: min(var(--crisp-max), round(up, 100cqw, var(--crisp-width)));
+  }
+}
+
+/* The same, whole: the largest whole scale that fits the container's width,
+   from 1× (cropped below that) to --crisp-max. */
+@utility crisp-contain {
+  display: block;
+  width: 100%;
+  max-width: var(--crisp-max);
+  height: auto;
+  image-rendering: pixelated;
+  @supports (width: round(down, 1px, 1px)) {
+    width: clamp(
+      var(--crisp-width),
+      round(down, 100cqw, var(--crisp-width)),
+      var(--crisp-max)
+    );
+    max-width: none;
   }
 }
 

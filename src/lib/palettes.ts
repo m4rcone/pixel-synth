@@ -392,3 +392,11 @@ export function paletteName(id: PaletteId) {
 export function defaultMatch(id: PaletteId): PaletteMatch {
   return presets.get(id)?.match ?? "color";
 }
+
+/** A palette's colors as hard-edged stripes, for a swatch or a strip. */
+export function paletteStripes(colors: readonly string[]) {
+  const step = 100 / colors.length;
+  return `linear-gradient(90deg, ${colors
+    .map((color, i) => `${color} ${i * step}% ${(i + 1) * step}%`)
+    .join(", ")})`;
+}

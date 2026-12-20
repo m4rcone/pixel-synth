@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { StructuredData } from "@/components/structured-data";
 import { AlgorithmCard } from "@/components/algorithm-card";
+import { LibrarySectionHead } from "@/components/library-section-head";
 import {
-  FamilyFilter,
-  FamilyFilterBar,
-  FamilySection,
-} from "@/components/family-filter";
+  FilterSection,
+  SectionFilter,
+  SectionFilterBar,
+} from "@/components/section-filter";
 import { SiteFooter } from "@/components/site-footer";
 import {
   ALGORITHMS,
@@ -62,7 +63,7 @@ export default function AlgorithmsPage() {
   return (
     <>
       <StructuredData data={structuredData} />
-      <FamilyFilter>
+      <SectionFilter>
         <header className="px-page flex flex-col gap-6 pt-14 pb-12 md:pt-20 lg:pb-16">
           <p className="text-eyebrow text-fg-muted">
             Library · {ALGORITHMS.length} algorithms
@@ -86,44 +87,34 @@ export default function AlgorithmsPage() {
           </div>
         </header>
 
-        <FamilyFilterBar
+        <SectionFilterBar
+          label="Show algorithms"
           total={ALGORITHMS.length}
-          families={families.map(({ id, name, algorithms }) => ({
+          options={families.map(({ id, name, algorithms }) => ({
             id,
             name,
             count: algorithms.length,
+            status: `Showing the ${algorithms.length} ${name.toLowerCase()} algorithms`,
           }))}
         />
 
         <div className="px-page flex flex-col gap-20 pt-16 pb-20 lg:gap-28 lg:pt-20 lg:pb-28">
           {families.map((family, index) => (
-            <FamilySection
+            <FilterSection
               key={family.id}
-              id={family.id}
+              id={`family-${family.id}`}
+              value={family.id}
               className="flex scroll-mt-24 flex-col gap-8 lg:gap-10"
             >
-              <div className="border-fg grid gap-4 border-b pb-6 lg:grid-cols-12 lg:items-end lg:gap-8">
-                <h2
-                  id={`family-${family.id}-heading`}
-                  className="flex items-baseline gap-3 lg:col-span-7"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="text-readout text-fg-muted"
-                  >
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span className="font-display text-title">{family.name}</span>
-                  <span className="text-readout text-fg-muted">
-                    <span className="sr-only">, </span>
-                    {family.algorithms.length}
-                    <span className="sr-only"> algorithms</span>
-                  </span>
-                </h2>
-                <p className="text-fg-muted leading-relaxed lg:col-span-4 lg:col-start-9">
-                  {family.description}
-                </p>
-              </div>
+              <LibrarySectionHead
+                id={`family-${family.id}-heading`}
+                number={index + 1}
+                name={family.name}
+                count={family.algorithms.length}
+                noun="algorithms"
+              >
+                {family.description}
+              </LibrarySectionHead>
               <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4 lg:gap-y-14">
                 {family.algorithms.map((algorithm, position) => (
                   <li key={algorithm.slug}>
@@ -134,10 +125,10 @@ export default function AlgorithmsPage() {
                   </li>
                 ))}
               </ul>
-            </FamilySection>
+            </FilterSection>
           ))}
         </div>
-      </FamilyFilter>
+      </SectionFilter>
       <SiteFooter />
     </>
   );

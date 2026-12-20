@@ -39,7 +39,7 @@ test("a palette cartridge opens that palette's page", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/palettes\/pico-8$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "PICO-8 Palette" }),
+    page.getByRole("heading", { level: 1, name: "PICO-8", exact: true }),
   ).toBeFocused();
 });
 

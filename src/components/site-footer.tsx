@@ -92,10 +92,17 @@ function FooterAnchor({ link }: { link: FooterLink }) {
  * map (every algorithm and palette, so each page links to all of them) and
  * the wordmark across the whole column.
  */
-export function SiteFooter({ className }: { className?: string }) {
+export function SiteFooter({
+  from = "bg-paper",
+  className,
+}: {
+  /** The material the page ends on: the paper, or the mat ("bg-mat"). */
+  from?: "bg-paper" | "bg-mat";
+  className?: string;
+}) {
   return (
     <footer className={cn("flex flex-col", className)}>
-      <DitherBand from="bg-paper" to="bg-ink" />
+      <DitherBand from={from} to="bg-ink" />
       <section
         aria-labelledby="footer-cta"
         className="inverse px-page flex flex-col gap-8 py-14 lg:flex-row lg:items-end lg:justify-between lg:py-18"

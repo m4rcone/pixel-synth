@@ -13,18 +13,28 @@ import { flushSync } from "react-dom";
 import { focusRing } from "@/components/ui/link-styles";
 import { cn } from "@/lib/utils";
 
-type Family = { id: string; name: string; count: number };
+type FilterOption = {
+  /** The `value` of the section it shows. */
+  id: string;
+  name: string;
+  count: number;
+  /** Announced once picked: "Showing the 7 ordered algorithms". */
+  status: string;
+};
 
 const FilterContext = createContext<
   [string | null, Dispatch<SetStateAction<string | null>>]
 >([null, () => {}]);
 
-/** Shows every family, or only the one picked in the bar. */
-export function FamilyFilter({ children }: { children: ReactNode }) {
+/**
+ * Shows every section of a library page (algorithm families, palette
+ * groups), or only the one picked in the bar.
+ */
+export function SectionFilter({ children }: { children: ReactNode }) {
   const state = useState<string | null>(null);
   const setSelected = state[1];
 
-  // A link to a card the filter hides shows every family again.
+  // A link to something the filter hides shows every section again.
   useEffect(() => {
     const reveal = () => {
       const id = decodeURIComponent(window.location.hash.slice(1));
@@ -40,62 +50,82 @@ export function FamilyFilter({ children }: { children: ReactNode }) {
   return <FilterContext value={state}>{children}</FilterContext>;
 }
 
-/** One toggle per family, plus All; the sections stay in the page. */
-export function FamilyFilterBar({
-  families,
+/** One toggle per section, plus All; the sections stay in the page. */
+export function SectionFilterBar({
+  label,
+  options,
   total,
+  note,
 }: {
-  families: Family[];
-  total: number;
+  /** Accessible name of the toggles: "Show algorithms". */
+  label: string;
+  options: FilterOption[];
+  /** Shown beside All. */
+  total?: number;
+  /** A remark at the end of the bar, from lg. */
+  note?: ReactNode;
 }) {
   const [selected, setSelected] = useContext(FilterContext);
-  const shown = families.find((family) => family.id === selected);
+  const shown = options.find((option) => option.id === selected);
 
   return (
-    <div className="border-line border-y">
+    <div className="border-line flex items-center border-y">
       <div
         role="group"
-        aria-label="Show algorithms"
+        aria-label={label}
         // Scrolls sideways on phones, edge to edge.
-        className="px-page flex gap-2 overflow-x-auto py-4"
+        className={cn(
+          "pl-page pr-page flex min-w-0 flex-1 gap-2 overflow-x-auto py-4",
+          note && "lg:pr-6",
+        )}
       >
         <Chip pressed={!selected} onClick={() => setSelected(null)}>
-          All <Count>{total}</Count>
+          All {total !== undefined && <Count>{total}</Count>}
         </Chip>
-        {families.map((family) => (
+        {options.map((option) => (
           <Chip
-            key={family.id}
-            pressed={selected === family.id}
-            onClick={() => setSelected(family.id)}
+            key={option.id}
+            pressed={selected === option.id}
+            onClick={() => setSelected(option.id)}
           >
-            {family.name} <Count>{family.count}</Count>
+            {option.name} <Count>{option.count}</Count>
           </Chip>
         ))}
       </div>
+      {note && (
+        <p className="text-readout text-fg-muted pr-page shrink-0 max-lg:hidden">
+          {note}
+        </p>
+      )}
       <p role="status" className="sr-only">
-        {shown &&
-          `Showing the ${shown.count} ${shown.name.toLowerCase()} algorithms`}
+        {shown?.status}
       </p>
     </div>
   );
 }
 
-/** A family's section, hidden while another family is picked. */
-export function FamilySection({
+/**
+ * A section shown while All or its own option is picked. Its heading's id
+ * is `<id>-heading`.
+ */
+export function FilterSection({
   id,
+  value,
   className,
   children,
 }: {
   id: string;
+  /** The option that shows it. */
+  value: string;
   className?: string;
   children: ReactNode;
 }) {
   const [selected] = useContext(FilterContext);
   return (
     <section
-      id={`family-${id}`}
-      aria-labelledby={`family-${id}-heading`}
-      hidden={selected !== null && selected !== id}
+      id={id}
+      aria-labelledby={`${id}-heading`}
+      hidden={selected !== null && selected !== value}
       className={className}
     >
       {children}

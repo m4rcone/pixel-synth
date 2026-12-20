@@ -57,6 +57,9 @@ export function lookThumbnail(id: string) {
 /** Palette previews: the sample rendered at 480×320. */
 export const PALETTE_PREVIEW_SIZE = { width: 480, height: 320 } as const;
 
+/** Where a crop of a palette preview centers: the sun on the horizon. */
+export const PALETTE_PREVIEW_FOCUS = { x: 0.5, y: 0.45 } as const;
+
 export function palettePreview(id: string) {
   return `/palettes/${id}.png`;
 }

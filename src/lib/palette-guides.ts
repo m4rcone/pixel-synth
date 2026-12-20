@@ -11,7 +11,11 @@ import type { AlgorithmId } from "@/lib/algorithms";
 import type { FaqEntry, FaqPart } from "@/lib/faq";
 import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
 import { hexToRgb } from "@/lib/editor/pixels";
-import { getPalettePreset, type PalettePreset } from "@/lib/palettes";
+import {
+  getPalettePreset,
+  type PaletteGroup,
+  type PalettePreset,
+} from "@/lib/palettes";
 
 export type PaletteGuide = {
   /** URL segment: /palettes/<slug>. Public once shipped; never change it. */
@@ -23,6 +27,13 @@ export type PaletteGuide = {
   intro: string;
   /** `label` names the hardware row: "Process" for print palettes. */
   facts: { year: string; hardware: string; label?: "Hardware" | "Process" };
+  /** Title of the history section: "Four shades of green." */
+  headline: string;
+  /**
+   * Figures under the preview, each read as one phrase with its value
+   * ("4 shades, from darkest…"), taken from the page's own sections.
+   */
+  stats: { value: string; label: string }[];
   /** Presets shown, the first one being the page's own. */
   palettes: {
     id: string;
@@ -94,6 +105,19 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       "The 4 green shades of the original Game Boy with hex and RGB codes, the Game Boy Pocket grays, and a free tool to turn any image into Game Boy art.",
     intro: `The original Game Boy shows every image in just four shades of green. The hex codes ${hexList("gameboy")} are a widely used approximation of its screen, and a staple of pixel art. Below are all four with RGB values, the grays of the Game Boy Pocket, and a free way to turn any photo into Game Boy art in your browser.`,
     facts: { year: "1989", hardware: "Nintendo DMG-01, 160 × 144 LCD" },
+    headline: "Four shades of green.",
+    stats: [
+      {
+        value: "4",
+        label: "shades, from darkest (shade 3) to lightest (shade 0)",
+      },
+      { value: "1989", label: "the year the Game Boy launched in Japan" },
+      { value: "160×144", label: "pixels on the DMG-01’s reflective LCD" },
+      {
+        value: "2 bits",
+        label: "per pixel: a number from 0 to 3, mapped to a shade",
+      },
+    ],
     palettes: [
       { id: "gameboy", heading: "Game Boy (1989)", names: SHADES },
       {
@@ -174,6 +198,13 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     intro:
       "PICO-8 is a fantasy console: a virtual 8-bit machine with a 128 × 128 screen and a fixed palette of 16 colors. Made by Lexaloffle Games and released in 2015, it turned that palette into one of the most recognizable in indie pixel art, used far beyond PICO-8 itself. Here are all 16 colors with their official names, hex and RGB values, and a free way to dither any image to them.",
     facts: { year: "2015", hardware: "Lexaloffle PICO-8, 128 × 128" },
+    headline: "Sixteen colors, on purpose.",
+    stats: [
+      { value: "16", label: "colors, numbered 0 to 15" },
+      { value: "2015", label: "the year Lexaloffle released PICO-8" },
+      { value: "128×128", label: "pixels on the fantasy console’s screen" },
+      { value: "32 KB", label: "per cartridge, saved as a PNG image" },
+    ],
     palettes: [
       {
         id: "pico8",
@@ -273,6 +304,16 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     intro:
       "The Nintendo Entertainment System can show 54 different colors, but it never made them as RGB: its picture chip generated a TV signal directly, so every NES palette you’ll find, including this one, is an approximation. Here are all 54 with hex codes, how the NES used them, at most 25 on screen, and a free way to dither any image to NES colors.",
     facts: { year: "1983", hardware: "Ricoh 2C02 PPU" },
+    headline: "No two TVs agreed.",
+    stats: [
+      { value: "54", label: "distinct colors from 64 palette entries" },
+      { value: "1983", label: "the year the Famicom came out in Japan" },
+      { value: "25", label: "colors on one screen at most" },
+      {
+        value: "16×16",
+        label: "pixel areas of background sharing one palette",
+      },
+    ],
     palettes: [{ id: "nes" }],
     accuracy:
       "The NES has no official RGB palette. These values follow the NTSC approximation in Wikipedia’s list of video game console palettes; emulators ship others, measured from hardware or tuned by eye.",
@@ -344,6 +385,16 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     intro:
       "The Commodore 64 has 16 fixed colors from its VIC-II video chip, and they are among the most distinctive of the 8-bit era: muted, earthy and pastel rather than bright. Here are all 16 with their names and hex codes in the Pepto calibration widely used by emulators, how the C64’s graphics modes limited them, and a free way to dither any image to them.",
     facts: { year: "1982", hardware: "MOS Technology VIC-II" },
+    headline: "Muted, earthy, pastel.",
+    stats: [
+      { value: "16", label: "fixed colors from the VIC-II chip" },
+      { value: "1982", label: "the year Commodore launched the C64" },
+      {
+        value: "320×200",
+        label: "pixels in hi-res mode, 2 colors per 8 × 8 cell",
+      },
+      { value: "8", label: "hardware sprites on top" },
+    ],
     palettes: [
       {
         id: "c64",
@@ -435,6 +486,19 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     intro:
       "The Sinclair ZX Spectrum has one of the simplest palettes of any home computer: 8 colors, each in a normal and a bright version, for 15 in total, since bright black is still black. Its real signature is how it used them: two colors per 8 × 8 block, the famous attribute clash. Here are all 15 colors with hex codes, how the attributes work, and a free way to dither images to them.",
     facts: { year: "1982", hardware: "Sinclair ZX Spectrum ULA" },
+    headline: "Two colors per block.",
+    stats: [
+      {
+        value: "15",
+        label: "colors: 8, normal or bright, with black only once",
+      },
+      { value: "1982", label: "the year Sinclair released the Spectrum" },
+      {
+        value: "256×192",
+        label: "pixels, one bit each, with color stored apart",
+      },
+      { value: "2", label: "colors per 8 × 8 block: ink and paper" },
+    ],
     palettes: [
       {
         id: "zx-spectrum",
@@ -525,6 +589,13 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     intro:
       "IBM’s Color Graphics Adapter (CGA), from 1981, gave the first IBM PCs their colors, and its 4-color graphics mode created the look of early DOS games: cyan, magenta and white, or green, red and yellow, on black. Here are both classic CGA palettes with hex codes, how the card chose them, and a free way to dither any image to CGA colors.",
     facts: { year: "1981", hardware: "IBM Color Graphics Adapter" },
+    headline: "Four colors at a time.",
+    stats: [
+      { value: "4", label: "colors on screen in 320 × 200 graphics" },
+      { value: "1981", label: "the year CGA arrived with the IBM PC" },
+      { value: "2", label: "fixed palettes, each in low or high intensity" },
+      { value: "16", label: "RGBI colors to pick the background from" },
+    ],
     palettes: [
       {
         id: "cga-cyan-magenta",
@@ -609,6 +680,13 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     intro:
       "IBM’s Enhanced Graphics Adapter (EGA), from 1984, brought 16-color graphics to the PC. Its default 16 colors, the same as the colors of the DOS text screen, are the palette of many mid-1980s PC games. Here they are with names and hex codes, how the EGA picked them from 64, and a free way to dither images to them.",
     facts: { year: "1984", hardware: "IBM Enhanced Graphics Adapter" },
+    headline: "Sixteen out of sixty-four.",
+    stats: [
+      { value: "16", label: "colors at once, the same as DOS text" },
+      { value: "1984", label: "the year IBM introduced the EGA" },
+      { value: "64", label: "colors to choose from: 2 bits per channel" },
+      { value: "640×350", label: "pixels at most, with the memory expansion" },
+    ],
     palettes: [{ id: "ega", names: RGBI_NAMES }],
     accuracy:
       "Values are exact: the EGA has 4 levels per channel, #00, #55, #AA and #FF, and these are its 16 default slots, listed in order, 0 to 15.",
@@ -676,6 +754,16 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     intro:
       "The Apple II’s high-resolution mode has only six colors: black, white, green, purple, orange and blue. They don’t come from a palette at all, but from a quirk of the color TV signal that Steve Wozniak turned into a feature. Here are the six hex codes, how artifact color works, and a free way to dither any image into Apple II colors.",
     facts: { year: "1977", hardware: "Apple II hi-res, 280 × 192" },
+    headline: "Color from a TV quirk.",
+    stats: [
+      { value: "6", label: "colors, since black and white appear twice" },
+      { value: "1977", label: "the year Apple released the Apple II" },
+      { value: "280×192", label: "dots in hi-res mode, 140 across in color" },
+      {
+        value: "7",
+        label: "pixels per byte, plus one bit that shifts their color",
+      },
+    ],
     palettes: [
       {
         id: "apple-ii",
@@ -751,6 +839,13 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     intro:
       "MSX computers drew everything with Texas Instruments’ TMS9918 video chip and its fixed set of 15 colors. Below are all of them with names and hex codes, how the chip’s 2-colors-per-line rule shaped MSX graphics, and a free way to dither any image to the MSX palette in your browser.",
     facts: { year: "1983", hardware: "TI TMS9918, 256 × 192" },
+    headline: "One chip, many machines.",
+    stats: [
+      { value: "15", label: "colors from the TMS9918 video chip" },
+      { value: "1983", label: "the year Microsoft and ASCII announced MSX" },
+      { value: "256×192", label: "pixels in the bitmap mode" },
+      { value: "2", label: "colors per row of 8 pixels" },
+    ],
     palettes: [
       {
         id: "msx",
@@ -843,6 +938,13 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       hardware: "Riso digital duplicator",
       label: "Process",
     },
+    headline: "Ink through tiny holes.",
+    stats: [
+      { value: "4", label: "colors: two Riso inks, black and paper" },
+      { value: "1980s", label: "when the Risograph arrived" },
+      { value: "2", label: "official inks: Fluorescent Pink and Blue" },
+      { value: "1", label: "ink per drum, one pass per color" },
+    ],
     palettes: [
       {
         id: "riso",
@@ -926,6 +1028,13 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       hardware: "Iron salts and sunlight",
       label: "Process",
     },
+    headline: "Printed by sunlight.",
+    stats: [
+      { value: "4", label: "tones, from deep blue to paper white" },
+      { value: "1842", label: "the year Sir John Herschel discovered it" },
+      { value: "1843", label: "Anna Atkins’s Photographs of British Algae" },
+      { value: "2", label: "iron salts, coated on the paper" },
+    ],
     palettes: [
       {
         id: "cyanotype",
@@ -1006,6 +1115,16 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       hardware: "Halftone on newsprint",
       label: "Process",
     },
+    headline: "Ink, dots and yellow paper.",
+    stats: [
+      { value: "2", label: "colors: soft black ink on aged paper" },
+      {
+        value: "1880",
+        label: "one of the first halftone photos in a newspaper",
+      },
+      { value: "85", label: "lines per inch, a typical newspaper screen" },
+      { value: "150+", label: "lines per inch for magazines on coated paper" },
+    ],
     palettes: [{ id: "newsprint", names: ["Ink", "Newsprint"] }],
     accuracy:
       "Both values were chosen for this palette: a warm black, since ink on absorbent paper never reaches pure black, and a cream like newsprint a few years old. Fresh newsprint is grayer and whiter.",
@@ -1086,6 +1205,13 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       hardware: "Silver sulfide toning",
       label: "Process",
     },
+    headline: "The brown of old photos.",
+    stats: [
+      { value: "4", label: "tones, from deep brown to aged paper" },
+      { value: "1880s", label: "when sepia toning took hold" },
+      { value: "1", label: "hue, so only light and dark matter" },
+      { value: "2", label: "reasons to tone: the color and a longer life" },
+    ],
     palettes: [
       {
         id: "sepia",
@@ -1172,6 +1298,20 @@ export function guideForPalette(id: string) {
   return byPalette.get(id);
 }
 
+/**
+ * The id of the /palettes section that holds a group: "consoles-computers".
+ * PixelSynth's palette shares the last section with the dynamic ones, whose
+ * old anchor (#group-dynamic) it keeps.
+ */
+export function paletteGroupId(group: PaletteGroup) {
+  return group === "PixelSynth" || group === "Dynamic"
+    ? "dynamic"
+    : group.toLowerCase().replace(/[^a-z]+/g, "-");
+}
+
+export const paletteGroupHref = (group: PaletteGroup) =>
+  `/palettes#group-${paletteGroupId(group)}`;
+
 /** Where to link a palette: its guide page, or its card on /palettes. */
 export function paletteHref(id: string) {
   const guide = byPalette.get(id);
@@ -1191,6 +1331,11 @@ export const paletteGuideTitle = (guide: PaletteGuide) =>
 /** Lospec-style .hex file: one RRGGBB per line. */
 export function hexFile(preset: PalettePreset) {
   return preset.colors.map((c) => c.slice(1).toUpperCase()).join("\n") + "\n";
+}
+
+/** What "Copy hex" puts on the clipboard: one #RRGGBB per line. */
+export function hexCodes(preset: PalettePreset) {
+  return preset.colors.map((c) => c.toUpperCase()).join("\n");
 }
 
 /** GIMP .gpl file, the format Lospec and most pixel art editors read. */

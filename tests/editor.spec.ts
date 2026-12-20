@@ -388,11 +388,20 @@ test("?palette=darkroom opens its replacement, PixelSynth", async ({
 });
 
 test("palette cards open the editor with that palette", async ({ page }) => {
+  // A palette without a page of its own goes straight to the editor.
   await page.goto("/palettes");
-  await page.waitForLoadState("networkidle");
+  await expect(
+    page.getByRole("link", { name: "Grayscale 4 (opens the editor)" }),
+  ).toHaveAttribute("href", "/editor?palette=grayscale-4");
+
+  // One with a page goes there first.
   await page
-    .getByRole("link", { name: /Use in the editor\s*:\s*Cyanotype/ })
+    .getByRole("article", { name: "Cyanotype" })
+    .getByRole("link")
     .click();
+  await expect(page).toHaveURL(/\/palettes\/cyanotype$/);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("link", { name: "Use Cyanotype in the editor" }).click();
   await expect(page).toHaveURL(/\/editor\?palette=cyanotype$/);
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: /^Synthwave sunset/ }).click();

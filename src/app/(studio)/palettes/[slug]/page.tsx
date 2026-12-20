@@ -1,38 +1,48 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowDownToLine } from "lucide-react";
 import { FaqList, RichText } from "@/components/faq-list";
-import { textLink } from "@/components/ui/link-styles";
+import { PageBreadcrumb } from "@/components/page-breadcrumb";
+import { PagerLink } from "@/components/pager-link";
+import { PaletteCard } from "@/components/palette-card";
 import {
   PaletteVariants,
   VariantCompare,
+  VariantCopyButton,
+  VariantDownload,
   VariantEditorButton,
+  VariantEditorLink,
   VariantImage,
   VariantName,
+  VariantOnly,
   VariantPicker,
 } from "@/components/palette-variants";
-import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { SiteFooter } from "@/components/site-footer";
 import { StructuredData } from "@/components/structured-data";
-import { Button } from "@/components/ui/button";
-import { getAlgorithm } from "@/lib/algorithms";
+import { buttonVariants } from "@/components/ui/button";
+import { focusRing, textLink } from "@/components/ui/link-styles";
+import { getAlgorithm, getCategory } from "@/lib/algorithms";
+import { relativeLuminance } from "@/lib/editor/color";
 import { hexToRgb } from "@/lib/editor/pixels";
 import { faqStructuredData } from "@/lib/faq";
 import {
   getPaletteGuide,
   gplFile,
-  hexFile,
   guidePresets,
+  hexCodes,
+  hexFile,
   PALETTE_GUIDES,
+  paletteGroupHref,
   paletteGuideTitle,
-  type PaletteGuide,
 } from "@/lib/palette-guides";
-import type { PalettePreset } from "@/lib/palettes";
+import { PALETTE_PRESETS, type PalettePreset } from "@/lib/palettes";
 import {
   HERO_ORIGINAL,
   HERO_SIZE,
   heroVariant,
   PALETTE_PREVIEW_ALGORITHM,
+  PALETTE_PREVIEW_FOCUS,
   PALETTE_PREVIEW_SIZE,
   palettePreview,
 } from "@/lib/samples";
@@ -43,6 +53,7 @@ import {
   pageUpdated,
   siteConfig,
 } from "@/lib/site";
+import { cn } from "@/lib/utils";
 
 type Params = { slug: string };
 
@@ -68,15 +79,15 @@ export async function generateMetadata({
 
 /** A value for each preset a page shows, keyed by preset id. */
 function perPreset<T>(
-  presets: { preset: PalettePreset }[],
-  value: (preset: PalettePreset) => T,
+  presets: { preset: PalettePreset; names?: readonly string[] }[],
+  value: (preset: PalettePreset, names?: readonly string[]) => T,
 ): Record<string, T> {
   return Object.fromEntries(
-    presets.map(({ preset }) => [preset.id, value(preset)]),
+    presets.map(({ preset, names }) => [preset.id, value(preset, names)]),
   );
 }
 
-const MATCH_LABEL = { color: "By color", brightness: "By brightness" };
+const NUMBERS = ["zero", "one", "two", "three", "four", "five", "six"];
 
 export default async function PaletteGuidePage({
   params,
@@ -88,9 +99,30 @@ export default async function PaletteGuidePage({
 
   const presets = guidePresets(guide);
   const main = presets[0].preset;
+  const print = main.group === "Print & photo";
   const path = `/palettes/${guide.slug}`;
   const heading = `${guide.name} Palette`;
   const previewAlgorithm = getAlgorithm(PALETTE_PREVIEW_ALGORITHM)!;
+  const index = PALETTE_GUIDES.findIndex(({ slug }) => slug === guide.slug);
+  // The last one wraps around to the first.
+  const next = PALETTE_GUIDES[(index + 1) % PALETTE_GUIDES.length];
+  const nextGroup = guidePresets(next)[0].preset.group;
+  const steps = NUMBERS[guide.steps.length] ?? guide.steps.length;
+  const examples = NUMBERS[guide.examples.length] ?? guide.examples.length;
+  const related = guide.related.map((slug) => getPaletteGuide(slug)!);
+
+  const hexFiles = perPreset(presets, (preset) => ({
+    href: dataUri(hexFile(preset)),
+    name: `${preset.id}.hex`,
+  }));
+  const gplFiles = perPreset(presets, (preset, names) => ({
+    href: dataUri(gplFile(preset, names)),
+    name: `${preset.id}.gpl`,
+  }));
+  const copies = perPreset(presets, (preset) => ({
+    text: hexCodes(preset),
+    copied: `${preset.colors.length} hex codes copied`,
+  }));
 
   const structuredData = [
     {
@@ -135,134 +167,222 @@ export default async function PaletteGuidePage({
           name: preset.name,
         }))}
       >
-        <article className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 pt-6 pb-10 sm:px-8">
-          <div className="-mb-10">
+        <article className="flex flex-col">
+          <header className="px-page flex flex-col gap-10 pt-6 pb-12 md:pt-8 xl:pb-14">
             <PageBreadcrumb
-              trail={[{ label: "Palettes", href: "/palettes" }]}
+              trail={[
+                { label: "Palettes", href: "/palettes" },
+                { label: main.group, href: paletteGroupHref(main.group) },
+              ]}
               page={guide.name}
             />
-          </div>
-          {/* 480 px preview + 12 px padding + 1 px border on each side: 1:1. */}
-          <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,31.625rem)_1fr] lg:gap-14">
-            <div className="flex flex-col gap-3">
-              <VariantPicker label="Palette shown" />
-              <figure className="border-line-strong bg-well rounded-lg border p-3">
-                <VariantCompare
-                  before={{
-                    src: HERO_ORIGINAL.src,
-                    alt: "The sample image before dithering: a synthwave sunset, a striped sun over mountains and a neon grid",
-                  }}
-                  after={perPreset(presets, (preset) => ({
-                    src: palettePreview(preset.id),
-                    alt: `The same sunset dithered to the ${preset.name} palette with ${previewAlgorithm.name}`,
-                  }))}
-                  width={PALETTE_PREVIEW_SIZE.width}
-                  height={PALETTE_PREVIEW_SIZE.height}
-                  beforeSizes={`(max-width: 640px) 100vw, ${PALETTE_PREVIEW_SIZE.width}px`}
-                  afterClassName="max-sm:image-smooth"
-                />
-                <figcaption className="text-readout text-fg-muted mt-2">
-                  {previewAlgorithm.shortName} · <VariantName /> ·{" "}
-                  {PALETTE_PREVIEW_SIZE.width} × {PALETTE_PREVIEW_SIZE.height}{" "}
-                  px
-                </figcaption>
-              </figure>
+            <div className="flex flex-col gap-8 xl:flex-row xl:items-end xl:justify-between xl:gap-10">
+              <div className="flex min-w-0 flex-col gap-6">
+                <p className="text-eyebrow text-fg-muted">
+                  {main.group} · {guide.facts.year}
+                </p>
+                <h1
+                  tabIndex={-1}
+                  className="font-display text-display focus:outline-hidden"
+                >
+                  {guide.name}
+                </h1>
+              </div>
+              <div className="flex flex-col gap-6 xl:w-100 xl:shrink-0">
+                <p className="text-body text-fg-muted max-w-2xl">
+                  {guide.intro}
+                </p>
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                    <VariantEditorButton verb="Use" />
+                    <VariantDownload
+                      files={hexFiles}
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "lg",
+                      })}
+                    >
+                      <ArrowDownToLine aria-hidden="true" />
+                      Download .hex
+                    </VariantDownload>
+                  </div>
+                  <p className="text-readout text-fg-muted">
+                    Also as{" "}
+                    <VariantDownload files={gplFiles} className={textLink}>
+                      .gpl
+                    </VariantDownload>{" "}
+                    for GIMP and Aseprite
+                  </p>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          <div className="px-page flex flex-col gap-6 xl:flex-row xl:gap-8">
+            {/* The 480 px preview at 2× where it fits, else cropped at 1× or
+                2×: every dot stays square. */}
+            <div className="w-full max-w-240 min-w-0 xl:flex-1">
+              <VariantCompare
+                crisp
+                grip="round"
+                labels={{
+                  before: "Original",
+                  after: (
+                    <>
+                      <VariantName />
+                      <span className="max-sm:hidden">
+                        {" "}
+                        · {previewAlgorithm.shortName}
+                      </span>
+                    </>
+                  ),
+                }}
+                before={{
+                  src: HERO_ORIGINAL.src,
+                  alt: "The sample image before dithering: a synthwave sunset, a striped sun over mountains and a neon grid",
+                }}
+                after={perPreset(presets, (preset) => ({
+                  src: palettePreview(preset.id),
+                  alt: `The same sunset dithered to the ${preset.name} palette with ${previewAlgorithm.name}`,
+                }))}
+                width={PALETTE_PREVIEW_SIZE.width}
+                height={PALETTE_PREVIEW_SIZE.height}
+                beforeSizes="(max-width: 1280px) 100vw, 960px"
+              />
             </div>
 
-            <div className="flex flex-col">
-              <p className="text-fg-muted text-sm">{main.group}</p>
-              <h1
-                tabIndex={-1}
-                className="font-display text-title mt-3 focus:outline-hidden"
-              >
-                {heading}
-              </h1>
-              <p className="text-fg-muted mt-5 max-w-prose text-lg leading-relaxed">
-                {guide.intro}
-              </p>
-
-              <dl className="border-line mt-8 grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-6 text-sm sm:grid-cols-4">
-                <Meta label="Colors">
-                  <span className="text-readout">{main.colors.length}</span>
-                </Meta>
-                <Meta label="Year">
-                  <span className="text-readout">{guide.facts.year}</span>
-                </Meta>
-                <Meta label={guide.facts.label ?? "Hardware"}>
-                  {guide.facts.hardware}
-                </Meta>
-                <Meta label="Match">{MATCH_LABEL[main.match]}</Meta>
-              </dl>
-
-              <div className="mt-8 flex flex-wrap gap-3">
-                <VariantEditorButton verb="Use" />
-                <Button asChild size="lg" variant="outline">
-                  <Link href="/palettes">All palettes</Link>
-                </Button>
+            {/* From xl, a column as tall as the preview. */}
+            <section
+              aria-labelledby="colors-heading"
+              className="grid gap-3 md:grid-cols-2 xl:flex xl:w-72 xl:shrink-0 xl:flex-col"
+            >
+              <h2 id="colors-heading" className="sr-only">
+                The {guide.name} colors
+              </h2>
+              <VariantPicker
+                label="Palette shown"
+                className="md:col-start-1 md:row-start-1 md:self-center"
+              />
+              {presets.map(({ preset, names }) => (
+                <VariantOnly
+                  key={preset.id}
+                  id={preset.id}
+                  className="flex flex-col md:col-span-2 md:row-start-2 xl:flex-1"
+                >
+                  <ColorTiles preset={preset} names={names} />
+                </VariantOnly>
+              ))}
+              <div className="grid grid-cols-2 gap-2 md:col-start-2 md:row-start-1 md:flex md:justify-end xl:grid">
+                <VariantCopyButton texts={copies}>Copy hex</VariantCopyButton>
+                <VariantDownload
+                  files={gplFiles}
+                  className={buttonVariants({ variant: "quiet", size: "sm" })}
+                >
+                  <ArrowDownToLine aria-hidden="true" />
+                  <span className="sr-only">Download </span>.gpl
+                  <span className="sr-only"> file</span>
+                </VariantDownload>
               </div>
+            </section>
+          </div>
+
+          <div className="px-page flex flex-col gap-10 pt-12 pb-20 lg:pt-16 lg:pb-28">
+            <ul className="border-line grid grid-cols-2 border-y lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+              {guide.stats.map(({ value, label }, position) => (
+                <li
+                  key={label}
+                  className={cn(
+                    "border-line flex flex-col gap-3 py-6 pr-4 sm:py-8",
+                    position % 2 === 1 && "border-l pl-4 sm:pl-6",
+                    position >= 2 && "max-lg:border-t",
+                    position > 0 && "lg:border-l lg:pl-6",
+                  )}
+                >
+                  <span className="font-pixel text-title font-normal tracking-normal">
+                    {value}
+                  </span>
+                  <span className="text-fg-muted max-w-60 text-sm leading-snug">
+                    {label}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="bg-well grid gap-3 rounded-xl p-6 sm:p-8 lg:grid-cols-12 lg:gap-8">
+              <h2 className="text-eyebrow text-fg-muted lg:col-span-4">
+                About these values
+              </h2>
+              <p className="text-cta text-fg-muted leading-6 lg:col-span-8">
+                {guide.accuracy}
+              </p>
             </div>
           </div>
 
           <section
-            aria-labelledby="colors-heading"
-            className="flex flex-col gap-8"
+            aria-labelledby="history-heading"
+            className="border-line px-page border-t py-20 lg:py-28"
           >
-            <div className="max-w-prose">
-              <h2 id="colors-heading" className="text-heading font-semibold">
-                {presets.length > 1
-                  ? `The ${guide.name} colors`
-                  : `The ${main.colors.length} ${guide.name} colors`}
-              </h2>
-              <p className="text-fg-muted mt-2 leading-relaxed">
-                {guide.accuracy}
-              </p>
+            <div className="grid gap-12 lg:grid-cols-12 lg:gap-8">
+              <div className="flex flex-col gap-5 lg:col-span-4">
+                <p className="text-eyebrow text-fg-muted">History</p>
+                <h2
+                  id="history-heading"
+                  className="font-display text-title text-balance"
+                >
+                  {guide.headline}
+                </h2>
+              </div>
+              <div className="flex flex-col gap-12 lg:col-span-7 lg:col-start-6">
+                {guide.sections.map((section) => (
+                  <div key={section.heading} className="flex flex-col gap-4">
+                    <h3 className="font-display text-heading">
+                      {section.heading}
+                    </h3>
+                    {section.paragraphs.map((paragraph, p) => (
+                      <p key={p} className="text-body text-fg-muted">
+                        <RichText parts={paragraph} />
+                      </p>
+                    ))}
+                  </div>
+                ))}
+              </div>
             </div>
-            {presets.map((entry) => (
-              <ColorTable
-                key={entry.id}
-                preset={entry.preset}
-                heading={entry.heading}
-                names={entry.names}
-                headingId={`colors-${entry.id}`}
-              />
-            ))}
           </section>
 
-          {guide.sections.map((section, index) => (
-            <section
-              key={section.heading}
-              aria-labelledby={`section-${index}`}
-              className="flex max-w-prose flex-col gap-4"
-            >
-              <h2
-                id={`section-${index}`}
-                className="text-heading font-semibold"
-              >
-                {section.heading}
-              </h2>
-              {section.paragraphs.map((paragraph, p) => (
-                <p key={p} className="text-fg-muted leading-relaxed">
-                  <RichText parts={paragraph} />
-                </p>
-              ))}
-            </section>
-          ))}
-
-          <section aria-labelledby="steps-heading" className="max-w-prose">
-            <h2 id="steps-heading" className="text-heading font-semibold">
-              How to make {guide.name}-style images
-            </h2>
-            {/* Numbers drawn in the flow, not as outside markers, so they
-                stay inside the page padding with a hanging indent. */}
-            <ol className="text-fg-muted mt-4 flex flex-col gap-3 leading-relaxed">
-              {guide.steps.map((step, index) => (
-                <li key={index} className="flex gap-3">
-                  <span aria-hidden="true" className="shrink-0 tabular-nums">
-                    {index + 1}.
+          <section
+            aria-labelledby="steps-heading"
+            className="bg-well px-page flex flex-col gap-12 py-20 lg:gap-14 lg:py-28"
+          >
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+              <div className="flex flex-col gap-5">
+                <p className="text-eyebrow text-fg-muted">How to</p>
+                <h2
+                  id="steps-heading"
+                  className="font-display text-title text-balance"
+                >
+                  {print
+                    ? `The ${guide.name.toLowerCase()} look in ${steps} steps.`
+                    : `${guide.name} art in ${steps} steps.`}
+                </h2>
+              </div>
+              <VariantEditorLink className={`${textLink} self-start text-sm`}>
+                Open the editor with <VariantName /> →
+              </VariantEditorLink>
+            </div>
+            <ol className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+              {guide.steps.map((step, position) => (
+                <li
+                  key={position}
+                  className="border-fg flex flex-col gap-4 border-t pt-5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="font-pixel text-heading font-normal tracking-normal"
+                  >
+                    {String(position + 1).padStart(2, "0")}
                   </span>
-                  <span>
+                  <p className="text-cta text-fg-muted leading-6">
                     <RichText parts={step} />
-                  </span>
+                  </p>
                 </li>
               ))}
             </ol>
@@ -270,27 +390,31 @@ export default async function PaletteGuidePage({
 
           <section
             aria-labelledby="examples-heading"
-            className="flex flex-col gap-6"
+            className="px-page flex flex-col gap-12 py-20 lg:gap-14 lg:py-28"
           >
-            <div className="max-w-prose">
-              <h2 id="examples-heading" className="text-heading font-semibold">
-                The {guide.name} palette with different dithering algorithms
-              </h2>
-              <p className="text-fg-muted mt-2 leading-relaxed">
-                The same sunset at {HERO_SIZE.width} × {HERO_SIZE.height}{" "}
-                pixels, shown at actual size.
+            <div className="grid gap-x-8 gap-y-5 lg:grid-cols-12 lg:items-end">
+              <div className="flex flex-col gap-5 lg:col-span-7">
+                <p className="text-eyebrow text-fg-muted">
+                  One palette, {examples} algorithms
+                </p>
+                <h2 id="examples-heading" className="font-display text-title">
+                  Same colors, {examples} textures.
+                </h2>
+              </div>
+              <p className="text-body text-fg-muted lg:col-span-4 lg:col-start-9">
+                The sample image in <VariantName /> colors through {examples}{" "}
+                algorithms, at actual size.
               </p>
             </div>
-            <VariantPicker
-              label="Palette shown in the examples"
-              className="sm:max-w-md"
-            />
-            <ul className="grid gap-6 lg:grid-cols-2">
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-8 lg:grid-cols-4">
               {guide.examples.map((slug) => {
                 const algorithm = getAlgorithm(slug)!;
                 return (
-                  <li key={slug}>
-                    <figure className="flex flex-col gap-2">
+                  <li
+                    key={slug}
+                    className="group relative flex flex-col gap-3.5"
+                  >
+                    <div className="bg-well aspect-3/2 overflow-hidden">
                       <VariantImage
                         image={perPreset(presets, (preset) => ({
                           src: heroVariant(slug, preset.id),
@@ -299,57 +423,112 @@ export default async function PaletteGuidePage({
                         width={HERO_SIZE.width}
                         height={HERO_SIZE.height}
                         unoptimized
-                        // 1:1 from sm up; smaller screens scale it down
-                        // smoothly (nearest-neighbor would add moiré).
-                        className="border-line-strong bg-well pixelated max-sm:image-smooth h-auto max-w-full border"
+                        className="pixelated size-full object-none"
+                        style={{
+                          objectPosition: `${PALETTE_PREVIEW_FOCUS.x * 100}% ${PALETTE_PREVIEW_FOCUS.y * 100}%`,
+                        }}
                       />
-                      <figcaption className="text-sm">
-                        <Link href={`/algorithms/${slug}`} className={textLink}>
+                    </div>
+                    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                      <h3 className="text-cta font-medium">
+                        {/* Stretched over the whole example. */}
+                        <Link
+                          href={`/algorithms/${slug}`}
+                          className={`group-hover:text-fg-strong transition-colors after:absolute after:inset-0 ${focusRing}`}
+                        >
                           {algorithm.shortName}
                         </Link>
-                      </figcaption>
-                    </figure>
+                      </h3>
+                      <p className="text-readout text-fg-muted">
+                        {getCategory(algorithm.category).name}
+                      </p>
+                    </div>
                   </li>
                 );
               })}
             </ul>
           </section>
 
-          <section aria-labelledby="try-heading" className="max-w-prose">
-            <h2 id="try-heading" className="text-heading font-semibold">
-              Try the {guide.name} palette on your image
-            </h2>
-            <p className="text-fg-muted mt-2 leading-relaxed">
-              Open the editor with <VariantName /> already selected, drop in a
-              photo or an animated GIF, pick a dithering algorithm and export a
-              PNG or an animated GIF. Free, no account, no watermark, and your
-              image never leaves your device.
-            </p>
-            <VariantEditorButton verb="Open" className="mt-6" />
+          <section
+            aria-labelledby="related-heading"
+            className="border-line px-page flex flex-col gap-12 border-t py-20 lg:gap-14 lg:py-28"
+          >
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+              <div className="flex flex-col gap-5">
+                <p className="text-eyebrow text-fg-muted">Related</p>
+                <h2 id="related-heading" className="font-display text-title">
+                  {related.every(
+                    (other) =>
+                      guidePresets(other)[0].preset.group === main.group,
+                  )
+                    ? print
+                      ? "More inks and processes."
+                      : "More machines."
+                    : "More palettes."}
+                </h2>
+              </div>
+              <Link
+                href="/palettes"
+                className={`${textLink} self-start text-sm`}
+              >
+                All {PALETTE_PRESETS.length} palettes →
+              </Link>
+            </div>
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
+              {related.map((other) => {
+                const [{ preset }] = guidePresets(other);
+                return (
+                  <li key={other.slug}>
+                    <PaletteCard
+                      id={preset.id}
+                      name={other.name}
+                      href={`/palettes/${other.slug}`}
+                      meta={`${preset.colors.length} · by ${preset.match}`}
+                      description={preset.description}
+                      colors={preset.colors}
+                      preview={{
+                        src: palettePreview(preset.id),
+                        alt: `The sample image dithered with the ${preset.name} palette`,
+                      }}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
           </section>
 
-          <section aria-labelledby="faq-heading">
-            <h2 id="faq-heading" className="text-heading mb-4 font-semibold">
-              {guide.name} palette FAQ
-            </h2>
-            <FaqList faq={guide.faq} />
+          <section
+            aria-labelledby="faq-heading"
+            className="border-line px-page border-t py-20 lg:py-28"
+          >
+            <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
+              <div className="flex flex-col gap-5 lg:col-span-4">
+                <p className="text-eyebrow text-fg-muted">FAQ</p>
+                <h2 id="faq-heading" className="font-display text-title">
+                  Questions, answered.
+                </h2>
+              </div>
+              <div className="lg:col-span-7 lg:col-start-6">
+                <FaqList faq={guide.faq} className="max-w-none" />
+              </div>
+            </div>
           </section>
 
           <nav
-            aria-labelledby="related-heading"
-            className="border-line flex flex-col gap-4 border-t pt-8"
+            aria-label="More palettes"
+            className="border-line px-page grid border-t sm:grid-cols-2"
           >
-            <h2 id="related-heading" className="text-section text-fg-muted">
-              Related palettes
-            </h2>
-            <ul className="grid gap-4 sm:grid-cols-3">
-              {guide.related.map((slug) => (
-                <RelatedLink key={slug} guide={getPaletteGuide(slug)!} />
-              ))}
-            </ul>
-            <Link href="/palettes" className={`${textLink} self-start text-sm`}>
-              All color palettes
-            </Link>
+            <PagerLink
+              href="/palettes"
+              caption="← All palettes"
+              name={`${PALETTE_PRESETS.length} palettes`}
+            />
+            <PagerLink
+              href={`/palettes/${next.slug}`}
+              caption={`Next · ${nextGroup} →`}
+              name={next.name}
+              alignEnd
+            />
           </nav>
         </article>
       </PaletteVariants>
@@ -358,163 +537,104 @@ export default async function PaletteGuidePage({
   );
 }
 
-function ColorTable({
+const TILES = {
+  // Up to 8: a row each on phones, side by side on tablets, stacked beside
+  // the preview from xl, with names, hex and RGB.
+  few: {
+    list: "grid-cols-1 md:auto-cols-fr md:grid-flow-col md:grid-cols-none xl:auto-rows-fr xl:grid-flow-row xl:grid-cols-1",
+    tile: "min-h-16 justify-between gap-3 px-4 py-3 md:min-h-36 md:flex-col xl:min-h-0",
+  },
+  // Up to 16: two columns, eight across on tablets.
+  some: {
+    list: "grid-cols-2 md:grid-cols-8 xl:auto-rows-fr xl:grid-cols-2",
+    tile: "min-h-16 flex-col justify-between gap-2 px-3 py-2.5 xl:min-h-0",
+  },
+  // More (the NES): hex codes only.
+  many: {
+    list: "grid-cols-4 md:grid-cols-9 xl:auto-rows-fr xl:grid-cols-3",
+    tile: "min-h-10 items-center px-2.5 py-1.5 xl:min-h-0",
+  },
+};
+
+/**
+ * A palette's colors as tiles, each labeled in black or white, whichever
+ * contrasts more with it: always at least 4.5:1.
+ */
+function ColorTiles({
   preset,
-  heading,
   names,
-  headingId,
 }: {
   preset: PalettePreset;
-  heading?: string;
   names?: readonly string[];
-  headingId: string;
 }) {
-  const colors = preset.colors.map((hex) => ({
-    hex: hex.toUpperCase(),
-    rgb: hexToRgb(hex),
-  }));
-  const label = heading ?? `${preset.name} colors`;
+  const count = preset.colors.length;
+  const size = count <= 8 ? "few" : count <= 16 ? "some" : "many";
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        {heading ? (
-          <h3 id={headingId} className="font-semibold">
-            {heading}
-          </h3>
-        ) : (
-          <span id={headingId} className="sr-only">
-            {label}
-          </span>
-        )}
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <span className="text-fg-muted">Download:</span>
-          <a
-            href={dataUri(hexFile(preset))}
-            download={`${preset.id}.hex`}
-            className={textLink}
-          >
-            HEX<span className="sr-only"> file of {preset.name}</span>
-          </a>
-          <a
-            href={dataUri(gplFile(preset, names))}
-            download={`${preset.id}.gpl`}
-            className={textLink}
-          >
-            GPL<span className="sr-only"> file of {preset.name}</span>
-          </a>
-        </p>
-      </div>
-
-      {names ? (
-        <div className="overflow-hidden">
-          <table
-            aria-labelledby={headingId}
-            className="border-line w-full border-collapse border text-left text-sm"
-          >
-            <thead>
-              <tr className="border-line border-b">
-                <th scope="col" className="px-3 py-2">
-                  <span className="sr-only">Swatch</span>
-                </th>
-                {["Name", "Hex", "RGB"].map((col) => (
-                  <th
-                    key={col}
-                    scope="col"
-                    className={`text-section text-fg-muted px-3 py-2 font-normal ${col === "RGB" ? "max-sm:hidden" : ""}`}
-                  >
-                    {col}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {colors.map((color, index) => (
-                <tr key={index} className="border-line border-b">
-                  <td className="w-12 px-3 py-2">
-                    <span
-                      aria-hidden="true"
-                      className="inset-ring-line-strong block size-6 inset-ring"
-                      style={{ background: color.hex }}
-                    />
-                  </td>
-                  <th scope="row" className="px-3 py-2 font-normal">
-                    {names[index]}
-                  </th>
-                  <td className="text-readout px-3 py-2">{color.hex}</td>
-                  <td className="text-readout text-fg-muted px-3 py-2 max-sm:hidden">
-                    {color.rgb.join(", ")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <ul
-          aria-labelledby={headingId}
-          className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6"
-        >
-          {colors.map((color, index) => (
-            <li
-              key={index}
-              className="border-line flex items-center gap-3 rounded-lg border p-2"
-            >
-              <span
-                aria-hidden="true"
-                className="inset-ring-line-strong size-6 shrink-0 inset-ring"
-                style={{ background: color.hex }}
-              />
-              <span className="text-readout">{color.hex}</span>
-            </li>
-          ))}
-        </ul>
+    <ul
+      aria-label={`${preset.name} colors`}
+      // A hairline keeps dark tiles apart from the page.
+      className={cn(
+        "outline-line grid flex-1 outline -outline-offset-1",
+        TILES[size].list,
       )}
-    </div>
+    >
+      {preset.colors.map((color, index) => {
+        const rgb = hexToRgb(color);
+        const [name, note] = splitName(names?.[index]);
+        const hex = color.toUpperCase();
+        return (
+          <li
+            key={index}
+            // The strong ink is black inside `inverse`, white outside; black
+            // wins above a luminance of 0.179.
+            className={cn("grid", relativeLuminance(rgb) > 0.179 && "inverse")}
+            style={{ backgroundColor: color }}
+          >
+            <div className={cn("text-fg-strong flex", TILES[size].tile)}>
+              {size === "few" ? (
+                <>
+                  <div className="flex flex-col md:flex-row md:flex-wrap md:items-baseline md:justify-between md:gap-x-3">
+                    <span className="text-label">{name}</span>
+                    {note && <span className="text-readout">{note}</span>}
+                  </div>
+                  <div className="flex flex-col items-end md:flex-row md:flex-wrap md:items-baseline md:justify-between md:gap-x-3">
+                    <span className="text-readout">{hex}</span>
+                    <span className="text-readout">
+                      <span className="sr-only">RGB </span>
+                      {rgb.join(" ")}
+                    </span>
+                  </div>
+                </>
+              ) : size === "some" ? (
+                <>
+                  <span className="text-label">{name}</span>
+                  <span className="flex flex-col">
+                    <span className="text-readout">{hex}</span>
+                    <span className="text-readout md:max-xl:hidden">
+                      <span className="sr-only">RGB </span>
+                      {rgb.join(" ")}
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  {name && <span className="sr-only">{name} </span>}
+                  <span className="text-readout">{hex}</span>
+                </>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-function RelatedLink({ guide }: { guide: PaletteGuide }) {
-  const [{ preset }] = guidePresets(guide);
-  return (
-    <li>
-      <Link
-        href={`/palettes/${guide.slug}`}
-        className="group border-line hover:border-line-strong focus-visible:ring-focus flex h-full flex-col gap-3 rounded-lg border p-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-      >
-        <span className="group-hover:text-fg-strong text-lg font-semibold transition-colors">
-          {guide.name}
-        </span>
-        <span aria-hidden="true" className="flex h-3">
-          {preset.colors.map((color, index) => (
-            <span
-              key={index}
-              className="flex-1"
-              style={{ background: color }}
-            />
-          ))}
-        </span>
-        <span className="text-readout text-fg-muted">
-          {preset.colors.length} colors
-        </span>
-      </Link>
-    </li>
-  );
-}
-
-function Meta({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <dt className="text-label text-fg-muted">{label}</dt>
-      <dd className="text-fg mt-1">{children}</dd>
-    </div>
-  );
+/** "Darkest (shade 3)" → ["Darkest", "shade 3"]. */
+function splitName(name?: string): [string | undefined, string | undefined] {
+  const match = name?.match(/^(.*) \((.*)\)$/);
+  return match ? [match[1], match[2]] : [name, undefined];
 }
 
 const dataUri = (text: string) =>

@@ -6,8 +6,10 @@ import {
   getPaletteGuide,
   gplFile,
   guideForPalette,
+  hexCodes,
   hexFile,
   PALETTE_GUIDES,
+  paletteGroupHref,
   paletteGuideTitle,
   paletteHref,
 } from "@/lib/palette-guides";
@@ -57,14 +59,28 @@ describe.each(PALETTE_GUIDES)("$slug palette guide", (guide) => {
     }
   });
 
-  it("offers downloads the editor's importer reads back exactly", () => {
+  it("offers files and copies the editor's importer reads back exactly", () => {
     for (const { id, names } of guide.palettes) {
       const preset = getPalettePreset(id)!;
-      for (const file of [hexFile(preset), gplFile(preset, names)]) {
+      for (const file of [
+        hexFile(preset),
+        gplFile(preset, names),
+        hexCodes(preset),
+      ]) {
         const parsed = parsePalette(file);
         expect(parsed.ok && parsed.colors).toEqual([...new Set(preset.colors)]);
       }
     }
+  });
+
+  // Four cells under the preview, each value in large pixel type.
+  it("sums itself up in four short figures and a headline", () => {
+    expect(guide.stats).toHaveLength(4);
+    for (const { value, label } of guide.stats) {
+      expect(value.length).toBeLessThanOrEqual(8);
+      expect(label.length).toBeLessThanOrEqual(60);
+    }
+    expect(guide.headline).toMatch(/^[A-Z].*\.$/);
   });
 
   it("mirrors the visible FAQ in its structured data", () => {
@@ -88,5 +104,16 @@ describe("palette guide links", () => {
     expect(guideForPalette("gameboy-pocket")?.slug).toBe("game-boy");
     expect(paletteHref("gameboy")).toBe("/palettes/game-boy");
     expect(paletteHref("grayscale-4")).toBe("/palettes#palette-grayscale-4");
+  });
+
+  it("links groups to their section of /palettes", () => {
+    expect(paletteGroupHref("Consoles & computers")).toBe(
+      "/palettes#group-consoles-computers",
+    );
+    expect(paletteGroupHref("Print & photo")).toBe(
+      "/palettes#group-print-photo",
+    );
+    // PixelSynth shares a section with the palettes you make.
+    expect(paletteGroupHref("PixelSynth")).toBe("/palettes#group-dynamic");
   });
 });

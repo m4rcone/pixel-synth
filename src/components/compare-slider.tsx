@@ -218,7 +218,8 @@ function Label({
     <span
       aria-hidden="true"
       className={cn(
-        "text-readout absolute top-3 flex h-6 items-center rounded-full px-2.5 whitespace-nowrap",
+        // Inline content, so the spaces between its parts stay.
+        "text-readout absolute top-3 h-6 rounded-full px-2.5 leading-6 whitespace-nowrap",
         className,
       )}
     >
