@@ -6,16 +6,15 @@ import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 
-const COLUMNS = 36;
-const ROWS = 24;
+const COLUMNS = 48;
+const ROWS = 32;
 const PIXELS = COLUMNS * ROWS;
-/** Pixels scanned per second while playing; the result then holds this
- * long (counted in scan steps past the last pixel) before it starts over. */
-const SPEED = 100;
+/** Pixels scanned per second while playing: a pass takes about 8.5 s. */
+const SPEED = 180;
+/** The step it starts over at: the result holds for 1.6 s. */
 const END = PIXELS + 1.6 * SPEED;
-/** Drawn size of a cell and the gap between cells, in canvas pixels. */
-const CELL = 15;
-const GAP = 2;
+/** Points averaged in each pixel, per axis, so the edge comes in partial tones. */
+const SAMPLES = 4;
 
 type Kernel = {
   id: string;
@@ -85,36 +84,62 @@ const KERNELS: Kernel[] = [
 ];
 
 /**
- * The picture, drawn for the grid: a sphere lit from the upper left, its
- * shadow on the floor and a dim wall behind. Tones run from 0 (black) to 1
- * (white); x and y are in units of the grid's height, from its center.
+ * The picture, drawn for the grid: a sphere lit from the upper left, alone
+ * on black. Tones run from 0 (black) to 1 (white); x and y are in units of
+ * the grid's height, from its center.
  */
 function sphere(x: number, y: number) {
-  const radius = 0.33;
-  const dx = (x + 0.06) / radius;
-  const dy = (y + 0.05) / radius;
+  const radius = 0.42;
+  const dx = x / radius;
+  const dy = y / radius;
   const d2 = dx * dx + dy * dy;
-  if (d2 <= 1) {
-    // Diffuse shading: the surface's slant toward the light.
-    const light = [-0.5, -0.62, 0.6];
-    const facing =
-      (dx * light[0] + dy * light[1] + Math.sqrt(1 - d2) * light[2]) /
-      Math.hypot(...light);
-    return 0.04 + 0.92 * Math.max(0, facing);
-  }
-  const floor = 0.27;
-  if (y <= floor) return 0.14 + 0.12 * (y + 0.5);
-  const sx = (x + 0.06 - 0.16) / (radius * 1.2);
-  const sy = (y - floor - 0.07) / (radius * 0.3);
-  if (sx * sx + sy * sy < 1) return 0.1;
-  return 0.3 + (0.3 * (y - floor)) / (0.5 - floor);
+  if (d2 > 1) return 0;
+  // Lit by how squarely the surface faces the light, the light wrapping a
+  // little past the edge, over a dim ambient light: the shaded side still
+  // shows against the black, so the whole sphere reads.
+  const light = [-0.5, -0.62, 0.6];
+  const facing =
+    (dx * light[0] + dy * light[1] + Math.sqrt(1 - d2) * light[2]) /
+    Math.hypot(...light);
+  const wrap = 0.2;
+  return 0.16 + 0.82 * Math.max(0, (facing + wrap) / (1 + wrap));
 }
 
 const TONES = Float32Array.from({ length: PIXELS }, (_, i) => {
-  const x = ((i % COLUMNS) + 0.5) / COLUMNS - 0.5;
-  const y = (Math.floor(i / COLUMNS) + 0.5) / ROWS - 0.5;
-  return Math.min(1, Math.max(0, sphere((x * COLUMNS) / ROWS, y)));
+  let sum = 0;
+  for (let sy = 0; sy < SAMPLES; sy++) {
+    for (let sx = 0; sx < SAMPLES; sx++) {
+      const x = ((i % COLUMNS) + (sx + 0.5) / SAMPLES) / COLUMNS - 0.5;
+      const y = (Math.floor(i / COLUMNS) + (sy + 0.5) / SAMPLES) / ROWS - 0.5;
+      sum += sphere((x * COLUMNS) / ROWS, y);
+    }
+  }
+  return Math.min(1, Math.max(0, sum / SAMPLES ** 2));
 });
+
+/**
+ * The cells in a canvas `width` × `height` device pixels: the largest whole
+ * pitch that fits, a gap of about an eighth of it around each cell, the
+ * grid centered. Drawn at the screen's own pixels, every cell and every gap
+ * comes out the same size.
+ */
+function layout(width: number, height: number) {
+  let pitch = Math.floor(Math.min(width / COLUMNS, height / ROWS));
+  const gap = Math.max(1, Math.round(pitch / 8));
+  while (
+    pitch > gap + 1 &&
+    (COLUMNS * pitch + gap > width || ROWS * pitch + gap > height)
+  ) {
+    pitch -= 1;
+  }
+  return {
+    pitch,
+    gap,
+    cell: pitch - gap,
+    left: Math.floor((width - COLUMNS * pitch - gap) / 2),
+    top: Math.floor((height - ROWS * pitch - gap) / 2),
+  };
+}
 
 /**
  * The first `steps` pixels dithered in reading order: what each pixel holds
@@ -157,6 +182,8 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
   const [visible, setVisible] = useState(false);
   const playing = (choice ?? !reducedMotion) && visible;
   const canvas = useRef<HTMLCanvasElement>(null);
+  // The canvas's size in device pixels, which it's drawn at.
+  const [size, setSize] = useState<{ width: number; height: number }>();
 
   const done = Math.min(PIXELS, Math.floor(step));
   const { values, out } = useMemo(() => diffuse(kernel, done), [kernel, done]);
@@ -168,6 +195,32 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
       setVisible(entry.isIntersecting),
     );
     observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      // Exact where the browser gives it; elsewhere (Safari) rounded.
+      const exact = entry.devicePixelContentBoxSize?.[0];
+      const width =
+        exact?.inlineSize ??
+        Math.round(entry.contentRect.width * devicePixelRatio);
+      const height =
+        exact?.blockSize ??
+        Math.round(entry.contentRect.height * devicePixelRatio);
+      setSize((current) =>
+        current?.width === width && current.height === height
+          ? current
+          : { width, height },
+      );
+    });
+    try {
+      observer.observe(element, { box: "device-pixel-content-box" });
+    } catch {
+      observer.observe(element);
+    }
     return () => observer.disconnect();
   }, []);
 
@@ -190,34 +243,42 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
   }, [playing]);
 
   useEffect(() => {
-    const context = canvas.current?.getContext("2d");
-    if (!context) return;
-    const styles = getComputedStyle(canvas.current!);
+    const element = canvas.current;
+    const context = element?.getContext("2d");
+    if (!element || !context || !size || size.width < COLUMNS) return;
+    if (element.width !== size.width) element.width = size.width;
+    if (element.height !== size.height) element.height = size.height;
+    const styles = getComputedStyle(element);
     const ink = styles.getPropertyValue("--fg").trim() || "#f2f2f2";
     const paper = styles.getPropertyValue("--surface").trim() || "#151515";
     const black = styles.getPropertyValue("--well").trim() || "#0e0e0e";
-    const pitch = CELL + GAP;
+    const { pitch, gap, cell, left, top } = layout(size.width, size.height);
+    const x = (i: number) => left + gap + (i % COLUMNS) * pitch;
+    const y = (i: number) => top + gap + Math.floor(i / COLUMNS) * pitch;
     context.fillStyle = paper;
-    context.fillRect(0, 0, context.canvas.width, context.canvas.height);
+    context.fillRect(0, 0, size.width, size.height);
     for (let i = 0; i < PIXELS; i++) {
-      const x = (i % COLUMNS) * pitch + GAP;
-      const y = Math.floor(i / COLUMNS) * pitch + GAP;
       if (i < done) {
         context.fillStyle = out[i] ? ink : black;
       } else {
         const gray = Math.round(48 + Math.min(1, Math.max(0, values[i])) * 170);
         context.fillStyle = `rgb(${gray} ${gray} ${gray})`;
       }
-      context.fillRect(x, y, CELL, CELL);
+      context.fillRect(x(i), y(i), cell, cell);
     }
     if (done < PIXELS) {
-      const x = (done % COLUMNS) * pitch + GAP;
-      const y = Math.floor(done / COLUMNS) * pitch + GAP;
+      // The pixel being rounded, outlined inside its cell.
+      const line = Math.max(1, Math.round(cell / 7));
       context.strokeStyle = ink;
-      context.lineWidth = 2;
-      context.strokeRect(x + 1, y + 1, CELL - 2, CELL - 2);
+      context.lineWidth = line;
+      context.strokeRect(
+        x(done) + line / 2,
+        y(done) + line / 2,
+        cell - line,
+        cell - line,
+      );
     }
-  }, [values, out, done]);
+  }, [values, out, done, size]);
 
   let toneIn = 0;
   let toneOut = 0;
@@ -232,16 +293,18 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
 
   return (
     <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
-      <div className="flex flex-col gap-6 lg:col-span-5">
+      <div className="@container flex flex-col gap-6 lg:col-span-5">
         {children}
         <Segmented
           label="Error diffusion"
           options={KERNELS.map((k) => ({
             value: k.id,
+            // The full name where the column holds it (not on phones, nor
+            // beside the sphere on small laptops).
             label: k.short ? (
               <>
-                <span className="max-sm:hidden">{k.name}</span>
-                <span className="sm:hidden">{k.short}</span>
+                <span className="hidden @md:inline">{k.name}</span>
+                <span className="@md:hidden">{k.short}</span>
               </>
             ) : (
               k.name
@@ -250,7 +313,8 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
           value={kernel.id}
           onChange={(next) => {
             setKernelId(next);
-            setStep(choice === false ? PIXELS : 0);
+            // Playing, the scan starts over; paused, the result shows.
+            setStep(playing ? 0 : PIXELS);
           }}
           className="self-start max-sm:w-full"
         />
@@ -263,11 +327,9 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
       <figure className="flex flex-col gap-3 lg:col-span-7">
         <canvas
           ref={canvas}
-          width={COLUMNS * (CELL + GAP) + GAP}
-          height={ROWS * (CELL + GAP) + GAP}
           role="img"
           aria-label={`A shaded sphere, ${COLUMNS} by ${ROWS} pixels, dithered with ${kernel.name}: ${done} of ${PIXELS} pixels done.`}
-          className="pixelated h-auto w-full"
+          className="pixelated aspect-3/2 w-full"
         />
         <div className="flex items-center gap-4">
           <Button
