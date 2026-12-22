@@ -10,7 +10,7 @@ import {
 describe("fileStem", () => {
   it.each([
     ["Beach Photo (2).JPG", "beach-photo-2"],
-    ["synthwave-sunset.png", "synthwave-sunset"],
+    ["small-wave.jpg", "small-wave"],
     ["IMG_2041.HEIC", "img-2041"],
     ["Café São João.webp", "cafe-sao-joao"],
     ["写真 1.png", "写真-1"],

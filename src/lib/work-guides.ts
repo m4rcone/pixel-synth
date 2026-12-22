@@ -112,6 +112,14 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     blurb:
       "The editor’s Newsprint look, with White point lowered until the paper is really empty. That leaves one gray animal and a lot of room for a headline.",
   },
+  jellyfish: {
+    by: "Photograph by World Wildlife",
+    sources: [stocksnap("jellyfish-water-KCUKTUPDC3")],
+    license: "CC0",
+    shows: "A jellyfish trailing its arms through blue water",
+    blurb:
+      "RGB is the opposite of ink: red, green and blue dots of light added up on black, like the face of a screen. The water is mostly blue dots, and in the arms all three add up to white.",
+  },
   "night-swim": {
     by: MADE_HERE,
     sources: [model("Bronze Whale Statue", "bronze_whale_statue")],
@@ -154,15 +162,25 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
       "The bands in the sky are Bayer 4×4 stepping from one ink to the next. At 320 × 400 you can count the dots between two colors.",
     focus: { y: 0.2 },
   },
-  "the-great-wave": {
-    by: "Katsushika Hokusai, ca. 1830–32",
-    fullTitle:
-      "Under the Wave off Kanagawa, also known as The Great Wave, from Thirty-six Views of Mount Fuji",
-    sources: [met(45434)],
-    license: "CC0",
-    shows: "Hokusai’s great wave about to break over three boats",
+  "stately-saturn": {
+    by: "NASA/JPL/Space Science Institute, 2009",
+    sources: [nasa("PIA12513")],
+    license: "Public domain",
+    shows: "Half of Saturn in sunlight, its rings a dark line seen edge-on",
     blurb:
-      "Cyan, magenta, yellow and black, each screened at its own angle and overprinted on white. Up close you see the rosettes; from a step back, the print.",
+      "Cassini’s photograph in five inks, from night blue to cream. Blue Noise scatters the dots with no pattern, so the light falls off across the planet as grain, like on a screen-printed poster.",
+  },
+  watermelon: {
+    by: "Photograph by 煜翔 肖",
+    sources: [
+      commons(
+        "Swan_College_of_Central_South_University_of_Forestry_and_Technology,_Changsha,_China_(Unsplash).jpg",
+      ),
+    ],
+    license: "CC0",
+    shows: "A hand holding up a slice of watermelon against a blue sky",
+    blurb:
+      "Saturation goes up first, so the sky prints as cyan dots on bare paper. Then Misregistration slips the plates 3 px, and thin edges of color show around the rind, as in a cheap comic.",
   },
   louder: {
     by: MADE_HERE,
@@ -184,40 +202,23 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     blurb:
       "A still life with every process ink at work: yellow alone in the lemons, cyan and magenta in the wall, black only where the shadows need it.",
   },
-  "safe-harbor": {
-    by: MADE_HERE,
-    sources: [
-      model("Rubber Duck Toy", "rubber_duck_toy"),
-      model("Dutch Ship Large 01", "dutch_ship_large_01"),
-    ],
+  v8: {
+    by: "Photograph by Clem Onojeghuo",
+    sources: [commons("Macro_of_vintage_grille_and_headlight_(Unsplash).jpg")],
     license: "CC0",
-    shows: "A giant rubber duck next to a sailing ship in calm water",
+    shows: "The grille and headlight of an orange 1938 Ford V8, up close",
     blurb:
-      "Misregistration at 3 px: the plates slip, and thin edges of cyan and red show around the duck, as in a cheap comic.",
-    focus: { x: 0.88 },
+      "Orange takes two inks, magenta dots over yellow. Cyan and black only come in for the gaps in the grille and the glass of the headlight.",
+    focus: { x: 0.95, y: 0.45 },
   },
-  descent: {
-    by: "Photograph from the rawpixel collection",
-    sources: [rawpixel("3283943/free-photo-image-ocean-underwater-scuba")],
+  tiger: {
+    by: "Photograph by Jessica Weiller",
+    sources: [commons("Tiger_fangs_(Unsplash).jpg")],
     license: "CC0",
-    shows: "A diver sinking through blue water",
+    shows: "A tiger looking straight at the camera, its mouth half open",
     blurb:
-      "RGB is the opposite of ink: red, green and blue dots of light added up on black, like the face of a screen. Blue water barely uses the red.",
-  },
-  "good-seats": {
-    by: MADE_HERE,
-    sources: [
-      model("Plastic Monobloc Chair 01", "plastic_monobloc_chair_01"),
-      {
-        name: "Blue Marble, NASA",
-        href: "https://science.nasa.gov/earth/earth-observatory/collections/blue-marble/",
-      },
-    ],
-    license: "CC0",
-    shows: "A plastic garden chair on the Moon, facing the Earth",
-    blurb:
-      "Atkinson passes on only three quarters of the error, so space stays black and the ground keeps its grain. It is the dither the first Macintosh was known for.",
-    focus: { x: 0.35, y: 0.75 },
+      "Atkinson passes on only three quarters of the error, so the stripes go solid black, the whites stay clean and the grays keep their grain. It is the dither the first Macintosh was known for.",
+    focus: { x: 0.3, y: 0.45 },
   },
   parked: {
     by: MADE_HERE,
@@ -246,13 +247,14 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     blurb:
       "One red on near-black. The blur of the lens becomes a gradient of dots, and Two-Row Sierra keeps the edges of the front pieces sharp.",
   },
-  earthrise: {
-    by: "NASA, William Anders, Apollo 8, 1968",
-    sources: [nasa("as08-14-2383")],
-    license: "Public domain",
-    shows: "The Earth rising over the edge of the Moon",
+  blueprint: {
+    by: "Photograph by Osman Rana",
+    sources: [commons("Black_and_white_facade_(Unsplash).jpg")],
+    license: "CC0",
+    shows: "A concrete tower seen from its foot, white on blue",
     blurb:
-      "Atkinson in 1-bit, black on white, at about the 512 × 342 pixels of the first Macintosh screen.",
+      "Still one bit per pixel. Dots and Background take any two colors, white and blue here, and Contrast goes up until the sky closes into flat ink and only the concrete keeps its grain.",
+    focus: { y: 0 },
   },
   "small-wave": {
     by: "Photograph by Wyncliffe",
@@ -280,14 +282,14 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
       "Sixteen colors, picked for games, on a street with every color there is. Yliluoma finds the pair of palette colors that mixes closest to each pixel, so the signs keep their hues.",
     focus: { y: 0.1 },
   },
-  "croissant-moon": {
-    by: MADE_HERE,
-    sources: [model("Croissant", "croissant")],
+  "mount-fuji": {
+    by: "Photograph by JJ Ying",
+    sources: [commons("JJ_Ying_2017_(Unsplash).jpg")],
     license: "CC0",
-    shows: "A croissant hanging over the sea like a crescent moon",
+    shows: "Mount Fuji, white with snow, framed by cherry blossoms",
     blurb:
-      "NES colors have a warm brown and a lot of blues, which is all this needs. At 240 × 300 the pixels are part of the drawing.",
-    focus: { x: 0.58, y: 0.2 },
+      "NES colors at 320 × 240. Saturation at 0.60 takes the blossoms to the palette’s pinks instead of its grays, and Bayer 4×4 steps the sky from one blue to the next.",
+    focus: { x: 0.8, y: 1 },
   },
   "house-cat": {
     by: MADE_HERE,
@@ -317,18 +319,13 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     blurb:
       "Six colors chosen for one sunset, matched by color, at 320 × 180. The sky is four of them and a Bayer matrix.",
   },
-  overworld: {
-    by: "Drawn in code for PixelSynth",
-    sources: [
-      {
-        name: "PixelSynth on GitHub",
-        href: `${siteConfig.links.repository}/blob/main/scripts/overworld-scene.mjs`,
-      },
-    ],
+  whiskers: {
+    by: "Photograph by Caleb Woods",
+    sources: [commons("Wide-eyed_tiger_cat_(Unsplash).jpg")],
     license: "CC0",
-    shows: "A path through hills and trees up to a castle",
+    shows: "The face of a cat with wide eyes, up close",
     blurb:
-      "Drawn in code on a grid of four, so each block lands on one Game Boy pixel: four greens, Bayer 4×4, 160 × 144.",
+      "The editor’s Game Boy look with more Contrast and Brightness: four greens and 160 × 144 pixels, the size of the console’s screen. From this close, two eyes and some whiskers are enough.",
   },
   galleon: {
     by: MADE_HERE,
@@ -347,13 +344,13 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
       "Your text runs across the picture and gets bolder where there is more light. Here the text is what the cat would say.",
     focus: { x: 0.42, y: 0 },
   },
-  "stately-saturn": {
-    by: "NASA/JPL/Space Science Institute, 2009",
-    sources: [nasa("PIA12513")],
-    license: "Public domain",
-    shows: "Half of Saturn, its rings seen edge-on, drawn with digits",
+  "water-lily": {
+    by: "Photograph by Ryan Baker",
+    sources: [commons("Water_lily_on_black_(Unsplash).jpg")],
+    license: "CC0",
+    shows: "A pink water lily with a yellow heart, drawn with characters",
     blurb:
-      "The Digits set sorts 0 to 9 by how much ink each one has, so you can read the light falling off across the planet. Cassini’s photograph, in amber.",
+      "ASCII works with a palette too. Each cell takes the character that matches its tone and the closest of the palette’s colors, so the petals come out pink and the heart yellow.",
   },
   carousel: {
     by: MADE_HERE,

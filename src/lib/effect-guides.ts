@@ -289,7 +289,7 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     line: "Four inks, each screened at its own angle, with a file of each for the press.",
     heading: "Turn a photo into a CMYK halftone",
     lead: "Cyan, magenta, yellow and black, each in dots at an angle of its own, printed over one another on white. Magazines and billboards are made this way. Here the dots can be as large as you like, and every ink can leave as a file.",
-    cover: { work: "safe-harbor", focus: { x: 0.62, y: 0.45 }, fine: true },
+    cover: { work: "v8", focus: { x: 0.95 }, fine: true },
     recipes: [
       {
         figure: "cmyk-rosettes",
@@ -384,7 +384,7 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     line: `Every pixel on or off, with ${ALGORITHMS.length} ways to decide which.`,
     heading: "Turn an image into 1-bit",
     lead: `One bit per pixel leaves two choices, on or off. Dithering spreads them so the eye still sees the grays in between. The editor has ${ALGORITHMS.length} ways to do it, and both colors are yours to pick.`,
-    cover: { work: "good-seats", focus: { y: 0.6 } },
+    cover: { work: "tiger", focus: { y: 0.6 } },
     recipes: [
       {
         figure: "1-bit-classic-mac",
@@ -487,7 +487,7 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     line: "Fewer, larger pixels in the colors of a console.",
     heading: "Turn a photo into pixel art",
     lead: "Pixel art from a photo comes down to two decisions: how many pixels, and which colors. Set both here, with the palettes of old consoles and computers at hand, and save every pixel as a clean square.",
-    cover: { work: "croissant-moon" },
+    cover: { work: "mount-fuji", focus: { x: 0.45, y: 1 } },
     recipes: [
       {
         figure: "pixel-art-game-boy",
@@ -699,7 +699,7 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
       {
         figure: "engraving-waves",
         name: "Waves",
-        text: "Wave ripples every line. The shading still comes from how thick each one gets, so the moon and the sea stay readable.",
+        text: "Wave ripples every line. The shading still comes from how thick each one gets, so the planet still looks round.",
       },
     ],
     stepsTitle: "How to make an engraving",

@@ -8,7 +8,7 @@ export const siteConfig = {
   url: "https://pixelsynth.art",
   description: `Turn a photo or a GIF into halftone dots, riso inks, pixel art or ASCII. A free dithering editor with ${ALGORITHMS.length} algorithms that runs in your browser.`,
   creator: "m4rcone",
-  previewImage: "/specimens/floyd-steinberg.png",
+  previewImage: "/editor/desktop@2x.webp",
   /**
    * Last meaningful content update (YYYY-MM-DD) of the pages without a date
    * of their own in `pageUpdates`; used by the sitemap, the structured data

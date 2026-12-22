@@ -14,24 +14,24 @@ export const WALL_GAP = 40;
 
 export const WALL_ROWS: readonly (readonly string[])[] = [
   ["free-flight", "open-late"],
-  ["safe-harbor", "gazanias"],
+  ["v8", "gazanias"],
   ["meow", "carousel", "mercury"],
   ["liquid", "parked"],
-  ["ameyoko", "back-street", "overworld"],
-  ["descent", "lion"],
+  ["ameyoko", "back-street", "whiskers"],
+  ["jellyfish", "lion"],
   ["boombox", "house-cat"],
-  ["kickflip", "the-great-wave"],
+  ["kickflip", "water-lily"],
   ["stairway", "long-distance", "night-swim"],
   ["antinoos", "dunes"],
-  ["good-seats", "small-wave"],
+  ["tiger", "small-wave"],
   ["ridges", "louder"],
-  ["croissant-moon", "galleon"],
+  ["mount-fuji", "galleon"],
   ["street-rat", "rearing-horse"],
-  ["stately-saturn", "turntable", "earthrise"],
+  ["stately-saturn", "turntable", "watermelon"],
   ["marble", "cafe-racer"],
   ["endgame", "horse-in-motion"],
   ["seashell", "lemons-and-a-pomegranate"],
-  ["nikola-tesla", "front-row"],
+  ["nikola-tesla", "front-row", "blueprint"],
 ];
 
 /** Every work, in the order it hangs. */

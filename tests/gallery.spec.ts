@@ -43,15 +43,15 @@ test("the gallery filters its works by effect", async ({ page }) => {
 test("a work's page shows the result, its original and its neighbors", async ({
   page,
 }) => {
-  await page.goto("/gallery/the-great-wave");
+  await page.goto("/gallery/v8");
   await page.waitForLoadState("networkidle");
   await expect(
-    page.getByRole("heading", { level: 1, name: "The Great Wave" }),
+    page.getByRole("heading", { level: 1, name: "V8" }),
   ).toBeVisible();
-  const work = page.getByRole("article", { name: "The Great Wave" });
-  const result = work.getByRole("img", { name: /^Hokusai’s .+ in CMYK$/ });
-  await expect(result).toHaveAttribute("src", "/gallery/the-great-wave.png");
-  await expect(work.getByText("800 × 538 px at 1×")).toBeVisible();
+  const work = page.getByRole("article", { name: "V8" });
+  const result = work.getByRole("img", { name: /^The grille .+ in CMYK$/ });
+  await expect(result).toHaveAttribute("src", "/gallery/v8.png");
+  await expect(work.getByText("760 × 570 px at 1×")).toBeVisible();
 
   // The editor's own three views, and its divider.
   const views = work.getByRole("group", { name: "Compare" });
@@ -71,9 +71,9 @@ test("a work's page shows the result, its original and its neighbors", async ({
   // The download is named like the editor's own export.
   await expect(
     work.getByRole("link", { name: "Download PNG" }),
-  ).toHaveAttribute("download", "the-great-wave-halftone-cmyk.png");
+  ).toHaveAttribute("download", "v8-halftone-cmyk.png");
 
-  const { next } = neighbors("the-great-wave");
+  const { next } = neighbors("v8");
   await work.getByRole("link", { name: `Next work: ${next.title}` }).click();
   await expect(page).toHaveURL(new RegExp(`/gallery/${next.slug}$`));
 });
@@ -145,8 +145,8 @@ test("Open in editor brings a work's settings, and Undo puts back the image befo
     .getByRole("link", { name: "Gallery" })
     .click();
   await expect(page).toHaveURL(/\/gallery$/);
-  await page.getByRole("link", { name: "The Great Wave", exact: true }).click();
-  await expect(page).toHaveURL(/\/gallery\/the-great-wave$/);
+  await page.getByRole("link", { name: "V8", exact: true }).click();
+  await expect(page).toHaveURL(/\/gallery\/v8$/);
   await page.getByRole("link", { name: "Open in the editor" }).click();
 
   // The link's ?work= leaves the address, so Back won't open it again.
@@ -156,16 +156,16 @@ test("Open in editor brings a work's settings, and Undo puts back the image befo
     .filter({ hasText: "Image and settings replaced." });
   await expect(toast).toBeVisible();
   await expect(algorithm).toHaveText("Halftone");
-  await expect(file).toContainText("the-great-wave.jpg");
+  await expect(file).toContainText("v8.jpg");
   await expect(live).toContainText("Rendered image is ready");
 
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(algorithm).toHaveText("Atkinson");
-  await expect(file).not.toContainText("the-great-wave");
+  await expect(file).not.toContainText("v8");
 });
 
 test("?work= opens a work in the empty editor", async ({ page }) => {
-  await page.goto("/editor?work=overworld");
+  await page.goto("/editor?work=whiskers");
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );

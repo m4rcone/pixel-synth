@@ -32,8 +32,7 @@ export function useLoadSample() {
           }
           const blob = await response.blob();
           return new File([blob], sample.name, {
-            type:
-              blob.type || (kind === "animated" ? "image/gif" : "image/png"),
+            type: blob.type || sample.type,
           });
         }, "sample");
         if (image) {

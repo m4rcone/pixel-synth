@@ -187,7 +187,7 @@ test("Cmd/Ctrl+S opens the save dialog, and saves from it", async ({
   await page.keyboard.press("ControlOrMeta+s");
   // Named after the image it came from.
   expect((await download).suggestedFilename()).toBe(
-    "synthwave-sunset-floyd-steinberg.png",
+    "whale-floyd-steinberg.png",
   );
 });
 
@@ -234,10 +234,10 @@ test("a pasted or dropped image replaces the loaded one, keeping the settings", 
   // Dropped over the canvas: it shows where the drop goes first.
   const canvas = page.getByRole("application");
   const dataTransfer = await page.evaluateHandle(async () => {
-    const response = await fetch("/samples/synthwave-sunset.png");
+    const response = await fetch("/samples/whale.jpg");
     const data = new DataTransfer();
     data.items.add(
-      new File([await response.blob()], "dropped.png", { type: "image/png" }),
+      new File([await response.blob()], "dropped.jpg", { type: "image/jpeg" }),
     );
     return data;
   });

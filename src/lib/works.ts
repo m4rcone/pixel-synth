@@ -5,10 +5,10 @@
  * in work-guides.ts.
  *
  * The originals are inputs, in public/gallery/originals: JPEGs up to 1200
- * pixels a side, the animations as GIFs that aren't dithered. Only
- * Overworld's is generated, with every dithered picture, by
- * scripts/generate-previews.mjs. A slug is the work's title in kebab case
- * and a public URL, /gallery/<slug>: never change one.
+ * pixels a side, the animations as GIFs that aren't dithered. Every dithered
+ * picture is generated, by scripts/generate-previews.mjs. A slug is the
+ * work's title in kebab case and a public URL, /gallery/<slug>: never change
+ * one.
  */
 
 import type { EffectId } from "@/lib/effects";
@@ -48,8 +48,8 @@ export type Work = {
   short: string;
   /** The picture the recipe starts from, as the editor opens it. */
   original: Size & {
-    /** A JPEG, a PNG (the drawn one) or an animated GIF. */
-    format: "jpg" | "png" | "gif";
+    /** A JPEG or an animated GIF. */
+    format: "jpg" | "gif";
     /** Animated GIFs: how many frames, and milliseconds per frame. */
     frames?: number;
     delay?: number;
@@ -172,6 +172,20 @@ export const WORKS: readonly Work[] = [
     },
   },
   {
+    slug: "jellyfish",
+    title: "Jellyfish",
+    effect: "halftone",
+    short: "RGB · Halftone · 6 px",
+    original: jpg(960, 720),
+    resolution: 800 * 600,
+    patch: (base) => ({
+      algorithm: "halftone",
+      ...screen({ size: 6 }),
+      ...mode(base, "rgb"),
+      ...filters({ contrast: 0.35, saturation: 1.25 }),
+    }),
+  },
+  {
     slug: "night-swim",
     title: "Night swim",
     effect: "risograph",
@@ -232,16 +246,30 @@ export const WORKS: readonly Work[] = [
     }),
   },
   {
-    slug: "the-great-wave",
-    title: "The Great Wave",
+    slug: "stately-saturn",
+    title: "Stately Saturn",
+    effect: "risograph",
+    short: "Blue Noise · 5 inks",
+    original: jpg(738, 1200),
+    resolution: 369 * 600,
+    patch: (base) => ({
+      algorithm: "blue-noise",
+      ...inks(base, ["#0D0B1E", "#7A1F5C", "#FF5C39", "#FFC857", "#FFF4DC"]),
+    }),
+  },
+  {
+    slug: "watermelon",
+    title: "Watermelon",
     effect: "cmyk-halftone",
-    short: "CMYK · Halftone · 8 px",
-    original: jpg(800, 538),
-    resolution: "full",
+    short: "CMYK · Halftone · 3 px out of register",
+    original: jpg(800, 1000),
+    resolution: 480 * 600,
     patch: (base) => ({
       algorithm: "halftone",
       ...screen({ size: 8 }),
       ...mode(base, "cmyk"),
+      ...filters({ brightness: 1.1, contrast: 0.1, saturation: 1.6 }),
+      misregister: 3,
     }),
   },
   {
@@ -271,40 +299,30 @@ export const WORKS: readonly Work[] = [
     }),
   },
   {
-    slug: "safe-harbor",
-    title: "Safe harbor",
+    slug: "v8",
+    title: "V8",
     effect: "cmyk-halftone",
-    short: "CMYK · Halftone · 3 px out of register",
-    original: jpg(1200, 900),
-    resolution: 800 * 600,
+    short: "CMYK · Halftone · 7 px",
+    original: jpg(1140, 855),
+    resolution: 760 * 570,
     patch: (base) => ({
       algorithm: "halftone",
       ...screen({ size: 7 }),
       ...mode(base, "cmyk"),
-      misregister: 3,
+      ...filters({ contrast: 0.1, saturation: 1.15 }),
     }),
   },
   {
-    slug: "descent",
-    title: "Descent",
-    effect: "cmyk-halftone",
-    short: "RGB · Halftone · 6 px",
-    original: jpg(1024, 768),
-    resolution: 800 * 600,
-    patch: (base) => ({
-      algorithm: "halftone",
-      ...screen({ size: 6 }),
-      ...mode(base, "rgb"),
-    }),
-  },
-  {
-    slug: "good-seats",
-    title: "Good seats",
+    slug: "tiger",
+    title: "Tiger",
     effect: "1-bit",
     short: "Atkinson · 1-bit",
-    original: jpg(960, 1200),
+    original: jpg(864, 1080),
     resolution: 480 * 600,
-    patch: () => ({ algorithm: "atkinson" }),
+    patch: () => ({
+      algorithm: "atkinson",
+      ...filters({ brightness: 1.25, contrast: 0.2 }),
+    }),
   },
   {
     slug: "parked",
@@ -340,12 +358,17 @@ export const WORKS: readonly Work[] = [
     }),
   },
   {
-    slug: "earthrise",
-    title: "Earthrise",
+    slug: "blueprint",
+    title: "Blueprint",
     effect: "1-bit",
-    short: "Atkinson · 1-bit · 483 × 362",
-    original: jpg(800, 600),
-    ...look("classic-mac"),
+    short: "Atkinson · white on blue",
+    original: jpg(960, 1200),
+    resolution: 320 * 400,
+    patch: () => ({
+      algorithm: "atkinson",
+      ...ink("#F4F1E6", "#1B2FE0"),
+      ...filters({ brightness: 1.1, contrast: 0.35 }),
+    }),
   },
   {
     slug: "small-wave",
@@ -379,13 +402,17 @@ export const WORKS: readonly Work[] = [
     patch: (base) => ({ algorithm: "yliluoma", ...palette(base, "pico8") }),
   },
   {
-    slug: "croissant-moon",
-    title: "Croissant moon",
+    slug: "mount-fuji",
+    title: "Mount Fuji",
     effect: "pixel-art",
-    short: "NES · Yliluoma · 240 × 300",
-    original: jpg(960, 1200),
-    resolution: 240 * 300,
-    patch: (base) => ({ algorithm: "yliluoma", ...palette(base, "nes") }),
+    short: "NES · Bayer 4×4 · 320 × 240",
+    original: jpg(1200, 900),
+    resolution: 320 * 240,
+    patch: (base) => ({
+      algorithm: "bayer-4-4",
+      ...palette(base, "nes"),
+      ...filters({ brightness: 1.15, saturation: 1.6 }),
+    }),
   },
   {
     slug: "house-cat",
@@ -425,12 +452,16 @@ export const WORKS: readonly Work[] = [
     }),
   },
   {
-    slug: "overworld",
-    title: "Overworld",
+    slug: "whiskers",
+    title: "Whiskers",
     effect: "pixel-art",
     short: "Game Boy · Bayer 4×4 · 160 × 144",
-    original: { format: "png", width: 640, height: 576 },
-    ...gameBoy,
+    original: jpg(1120, 1008),
+    resolution: gameBoy.resolution,
+    patch: (base) => ({
+      ...gameBoy.patch(base),
+      ...filters({ brightness: 1.1, contrast: 0.2 }),
+    }),
   },
   {
     slug: "galleon",
@@ -456,16 +487,21 @@ export const WORKS: readonly Work[] = [
     }),
   },
   {
-    slug: "stately-saturn",
-    title: "Stately Saturn",
+    slug: "water-lily",
+    title: "Water lily",
     effect: "ascii-art",
-    short: "ASCII · digits · amber on black",
-    original: jpg(369, 600),
-    resolution: "full",
-    patch: () => ({
+    short: "ASCII · 5 colors",
+    original: jpg(1170, 900),
+    resolution: 780 * 600,
+    patch: (base) => ({
       algorithm: "ascii",
-      ...ascii({ set: "digits" }),
-      ...ink("#FFC857", "#0D0A05"),
+      ...ascii({ size: 1, set: "detailed" }),
+      ...inks(
+        base,
+        ["#0B0508", "#8E1D5E", "#FF5FA2", "#FFC2DC", "#FFD23F"],
+        "color",
+      ),
+      ...filters({ contrast: 0.2, gamma: 1.25, blackPoint: 24 }),
     }),
   },
   {

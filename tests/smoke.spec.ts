@@ -81,9 +81,7 @@ test("a still image renders, takes a palette and saves a PNG", async ({
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe(
-    "synthwave-sunset-floyd-steinberg-gameboy.png",
-  );
+  expect(file.suggestedFilename()).toBe("whale-floyd-steinberg-gameboy.png");
   // A 4-color indexed PNG, at the size the sample opens at on this screen.
   const png = readFileSync(await file.path());
   expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);

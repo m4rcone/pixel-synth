@@ -8,8 +8,7 @@ import { readPng } from "@/lib/read-png";
 
 /**
  * The site's social cards: the page's own picture down one side, at a whole
- * scale and cut by the edges, and its title beside it. (The editor's card
- * is og-image.tsx.)
+ * scale and cut by the edges, and its title beside it.
  */
 
 export const CARD_SIZE = { width: 1200, height: 630 };

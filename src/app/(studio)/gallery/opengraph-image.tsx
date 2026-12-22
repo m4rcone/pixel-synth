@@ -3,7 +3,7 @@ import { getWorkGuide } from "@/lib/work-guides";
 import { getWork, workResult, WORKS } from "@/lib/works";
 
 /** Four that differ in subject, effect and color. */
-const SHOWN = ["gazanias", "meow", "liquid", "croissant-moon"];
+const SHOWN = ["tiger", "watermelon", "liquid", "stately-saturn"];
 
 export const alt = "Four pictures from the PixelSynth gallery";
 export const size = CARD_SIZE;

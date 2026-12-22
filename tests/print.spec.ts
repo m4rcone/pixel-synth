@@ -63,15 +63,13 @@ test("plates save as a ZIP with a PNG per ink", async ({ page }) => {
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save plates" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe(
-    "synthwave-sunset-halftone-cmyk-plates.zip",
-  );
+  expect(file.suggestedFilename()).toBe("whale-halftone-cmyk-plates.zip");
   expect(zipNames(readFileSync(await file.path()))).toEqual([
-    "synthwave-sunset-halftone-cmyk-composite.png",
-    "synthwave-sunset-halftone-cmyk-1-cyan-00aeef.png",
-    "synthwave-sunset-halftone-cmyk-2-magenta-ec008c.png",
-    "synthwave-sunset-halftone-cmyk-3-yellow-fff200.png",
-    "synthwave-sunset-halftone-cmyk-4-black-231f20.png",
+    "whale-halftone-cmyk-composite.png",
+    "whale-halftone-cmyk-1-cyan-00aeef.png",
+    "whale-halftone-cmyk-2-magenta-ec008c.png",
+    "whale-halftone-cmyk-3-yellow-fff200.png",
+    "whale-halftone-cmyk-4-black-231f20.png",
   ]);
 });
 
@@ -281,7 +279,7 @@ test("an SVG has a layer per ink and opens at the print size", async ({
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save SVG" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe("synthwave-sunset-halftone-cmyk.svg");
+  expect(file.suggestedFilename()).toBe("whale-halftone-cmyk.svg");
   const svg = await readSvg(page, readFileSync(await file.path(), "utf8"));
   expect(svg).toEqual({
     error: null,
@@ -334,9 +332,7 @@ test("a dither saves as an SVG of its pixels, and plates as SVGs", async ({
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save SVG" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe(
-    "synthwave-sunset-floyd-steinberg-gameboy.svg",
-  );
+  expect(file.suggestedFilename()).toBe("whale-floyd-steinberg-gameboy.svg");
   const svg = await readSvg(page, readFileSync(await file.path(), "utf8"));
   expect(svg.error).toBeNull();
   expect([svg.width, svg.height, svg.viewBox]).toEqual([
@@ -362,13 +358,13 @@ test("a dither saves as an SVG of its pixels, and plates as SVGs", async ({
   await dialog.getByRole("button", { name: "Save plates" }).click();
   const zip = await zipped;
   expect(zip.suggestedFilename()).toBe(
-    "synthwave-sunset-floyd-steinberg-gameboy-plates.zip",
+    "whale-floyd-steinberg-gameboy-plates.zip",
   );
   expect(zipNames(readFileSync(await zip.path()))).toEqual([
-    "synthwave-sunset-floyd-steinberg-gameboy-composite.svg",
-    "synthwave-sunset-floyd-steinberg-gameboy-1-0f380f.svg",
-    "synthwave-sunset-floyd-steinberg-gameboy-2-306230.svg",
-    "synthwave-sunset-floyd-steinberg-gameboy-3-8bac0f.svg",
+    "whale-floyd-steinberg-gameboy-composite.svg",
+    "whale-floyd-steinberg-gameboy-1-0f380f.svg",
+    "whale-floyd-steinberg-gameboy-2-306230.svg",
+    "whale-floyd-steinberg-gameboy-3-8bac0f.svg",
   ]);
 });
 
@@ -391,10 +387,10 @@ test("the print size stays for the next image", async ({ page }) => {
   await expect(print).toBeHidden();
 
   // The next one prints as wide, with pixels of its own.
-  await page.getByRole("button", { name: /^Earthrise/ }).click();
+  await page.getByRole("button", { name: /^Whiskers/ }).click();
   await expect(print).toBeChecked();
   await expect(width).toHaveValue("7");
-  await expect(page.getByText("one pixel is 0.37 mm")).toBeVisible();
+  await expect(page.getByText("one pixel is 1.1 mm")).toBeVisible();
 });
 
 test("the print controls and the plates dialog have no axe violations", async ({
@@ -599,14 +595,12 @@ test("RGB dithers three lights, and saves one plate and one SVG layer each", asy
   const zip = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save plates" }).click();
   const plates = await zip;
-  expect(plates.suggestedFilename()).toBe(
-    "synthwave-sunset-halftone-rgb-plates.zip",
-  );
+  expect(plates.suggestedFilename()).toBe("whale-halftone-rgb-plates.zip");
   expect(zipNames(readFileSync(await plates.path()))).toEqual([
-    "synthwave-sunset-halftone-rgb-composite.png",
-    "synthwave-sunset-halftone-rgb-1-red-ff0000.png",
-    "synthwave-sunset-halftone-rgb-2-green-00ff00.png",
-    "synthwave-sunset-halftone-rgb-3-blue-0000ff.png",
+    "whale-halftone-rgb-composite.png",
+    "whale-halftone-rgb-1-red-ff0000.png",
+    "whale-halftone-rgb-2-green-00ff00.png",
+    "whale-halftone-rgb-3-blue-0000ff.png",
   ]);
 
   // As vectors: a layer per light, added up on black as a screen does.
@@ -616,7 +610,7 @@ test("RGB dithers three lights, and saves one plate and one SVG layer each", asy
   const saved = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save SVG" }).click();
   const file = await saved;
-  expect(file.suggestedFilename()).toBe("synthwave-sunset-halftone-rgb.svg");
+  expect(file.suggestedFilename()).toBe("whale-halftone-rgb.svg");
   const svg = await readSvg(page, readFileSync(await file.path(), "utf8"));
   expect(svg.error).toBeNull();
   expect(svg.layers).toEqual([

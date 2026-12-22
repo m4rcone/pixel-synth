@@ -1,10 +1,7 @@
 // Regenerates every derived image with the real pipeline, so the site always
 // shows what the editor produces:
-//   public/samples/        the editor's sample image (a synthwave sunset,
-//                          scripts/sample-scene.mjs) and its animation
-//   public/specimens/      a CRT terminal on a table (specimen-scene.mjs)
-//                          through every algorithm, and the picker's swatches
-//                          (a gray ramp per algorithm, in one sprite)
+//   public/specimens/      the algorithm picker's swatches (a gray ramp per
+//                          algorithm, in one sprite)
 //   public/bust/           the portrait the algorithms are compared on
 //                          (src/lib/specimens.ts)
 //   public/stage/          the home's stage: its photo and the five looks it
@@ -15,12 +12,13 @@
 //                          and its plates, a GIF dithered two ways
 //   public/gallery/        the gallery's works (src/lib/works.ts) dithered
 //                          with their recipes, the cards' pictures, and the
-//                          animations' GIFs and first frames; and the drawn
-//                          work's original (scripts/overworld-scene.mjs)
+//                          animations' GIFs and first frames
 //   public/not-found-*.png the 404 page's picture (src/lib/not-found.ts)
 //   src/data/*-palettes.json  the colors pictures take from themselves
 //   src/app/icon.svg, favicon.ico, apple-icon.png and public/icons/
 //                          the app icons, from the mark in src/lib/brand.ts
+// What they start from isn't derived, and stays: public/gallery/originals,
+// public/samples and src/assets.
 //
 //   node scripts/generate-previews.mjs    everything, or one of these alone:
 //     --icons  --not-found  --gallery  --figures  --stage  --specimens
@@ -34,9 +32,6 @@ import {
 import { dirname, join } from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
 import { createServer } from "vite";
-import { makeSampleAnimation, makeSampleScene } from "./sample-scene.mjs";
-import { makeSpecimen } from "./specimen-scene.mjs";
-import { overworldSvg } from "./overworld-scene.mjs";
 
 const root = process.cwd();
 
@@ -164,13 +159,6 @@ async function renderNotFound() {
   }
 }
 
-/**
- * The gallery: every work dithered with its recipe from its original, at its
- * own resolution; the card's render where the work is larger than its card;
- * for an animation, its GIF and the first frames of the GIF and of the
- * original. The drawn work's original is drawn first. Pictures are decoded
- * with sharp, which comes with Next (its image optimizer).
- */
 /** sharp, which Next installs: it reads the photos the pictures start from. */
 async function loadSharp() {
   try {
@@ -193,6 +181,12 @@ async function decodeImage(image) {
   };
 }
 
+/**
+ * The gallery: every work dithered with its recipe from its original, at its
+ * own resolution; the card's render where the work is larger than its card;
+ * for an animation, its GIF and the first frames of the GIF and of the
+ * original.
+ */
 async function renderGallery() {
   const sharp = await loadSharp();
   const {
@@ -242,12 +236,6 @@ async function renderGallery() {
   for (const name of readdirSync(gallery)) {
     if (name !== "originals") rmSync(join(gallery, name), { recursive: true });
   }
-  const overworld = WORKS.find((work) => work.slug === "overworld");
-  await write(
-    workOriginal(overworld).src,
-    await decode(Buffer.from(overworldSvg())),
-    overworld.original,
-  );
 
   for (const work of WORKS) {
     const original = workOriginal(work);
@@ -559,23 +547,13 @@ try {
 
   await renderNotFound();
 
-  const { ALGORITHMS, ALGORITHM_SWATCHES, PREVIEW_SOURCE, PREVIEW_SIZE } =
-    await server.ssrLoadModule("/src/lib/algorithms.ts");
+  const { ALGORITHMS, ALGORITHM_SWATCHES } = await server.ssrLoadModule(
+    "/src/lib/algorithms.ts",
+  );
   const { renderPixels } = await server.ssrLoadModule(
     "/src/lib/editor/pipeline.ts",
   );
   const defaults = await loadDefaults();
-
-  // The specimen and every algorithm's preview of it: 1-bit, or with the
-  // palette an algorithm needs to differ (Knoll, Yliluoma).
-  rmSync(join(root, "public", "specimens"), { recursive: true, force: true });
-  mkdirSync(join(root, "public", "specimens"), { recursive: true });
-  const source = makeSpecimen(PREVIEW_SIZE);
-  writeFileSync(
-    join(root, "public", PREVIEW_SOURCE.slice(1)),
-    encodePng(source),
-  );
-  console.log(`specimen → ${PREVIEW_SOURCE}`);
 
   // The picker's swatches: a gray ramp, dark to light, dithered with each
   // algorithm (and its preview palette), stacked in catalog order, then the
@@ -614,12 +592,6 @@ try {
         match: "color",
       };
     }
-    const { pixels: result } = renderPixels(source, settings, {
-      dither: true,
-    });
-    const file = join(root, "public", algorithm.preview.slice(1));
-    writeFileSync(file, encodePng(result));
-    console.log(`${algorithm.slug.padEnd(32)} → ${algorithm.preview}`);
     addSwatch(index, settings);
   }
   addSwatch(ALGORITHMS.length, { ...defaults, algorithm: "none" });
@@ -628,57 +600,6 @@ try {
     encodePng(swatches),
   );
   console.log(`swatches → ${ALGORITHM_SWATCHES.src}`);
-
-  // The editor's sample images.
-  const { SAMPLE_IMAGE, ANIMATED_SAMPLE } = await server.ssrLoadModule(
-    "/src/lib/samples.ts",
-  );
-  mkdirSync(join(root, "public", "samples"), { recursive: true });
-  writeFileSync(
-    publicFile(SAMPLE_IMAGE.src),
-    encodePng(makeSampleScene(SAMPLE_IMAGE.width, SAMPLE_IMAGE.height)),
-  );
-  console.log(`→ ${SAMPLE_IMAGE.src}`);
-
-  // Animated sample: the grid rolls and the sun's stripes move once per
-  // loop. One 256-color palette for every frame, nearest color only
-  // (dithering is the editor's job).
-  const { renderAnimation } = await server.ssrLoadModule(
-    "/src/lib/editor/pipeline.ts",
-  );
-  const { encodeAnimation } = await server.ssrLoadModule(
-    "/src/lib/editor/animation.ts",
-  );
-  const animationFrames = makeSampleAnimation(
-    ANIMATED_SAMPLE.width,
-    ANIMATED_SAMPLE.height,
-    ANIMATED_SAMPLE.frames,
-  );
-  const quantized = renderAnimation(
-    animationFrames,
-    {
-      ...defaults,
-      algorithm: "none",
-      color: {
-        ...defaults.color,
-        mode: "palette",
-        palette: "extracted",
-        match: "color",
-        extractCount: 256,
-      },
-    },
-    { dither: true },
-  );
-  const animatedFile = join(root, "public", ANIMATED_SAMPLE.src.slice(1));
-  writeFileSync(
-    animatedFile,
-    encodeAnimation(
-      quantized.frames,
-      animationFrames.map(() => ANIMATED_SAMPLE.delay),
-      0,
-    ),
-  );
-  console.log(`→ ${ANIMATED_SAMPLE.src}`);
 
   await renderStage();
   await renderSpecimens();

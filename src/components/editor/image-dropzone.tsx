@@ -23,13 +23,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { focusRing, textLink } from "@/components/ui/link-styles";
 
 /**
- * The works to start from, one in each of three color modes (CMYK, a palette,
+ * The works to start from, one in each of three color modes (RGB, a palette,
  * 1-bit), and where each thumbnail's crop centers.
  */
 const STARTERS = [
-  { slug: "the-great-wave", focus: "32% 38%" },
-  { slug: "overworld", focus: "70% 40%" },
-  { slug: "earthrise", focus: "50% 30%" },
+  { slug: "jellyfish", focus: "40% 42%" },
+  { slug: "whiskers", focus: "33% 54%" },
+  { slug: "small-wave", focus: "52% 45%" },
 ].map(({ slug, focus }) => ({ work: getWork(slug)!, focus }));
 
 /** What a look is called: its algorithm, then its colors. */

@@ -87,7 +87,7 @@ test("Open Graph images render", async ({ request }) => {
     `/palettes/${PALETTE_GUIDES[0].slug}`,
     "/gallery",
     // A still, and an animation (its card is a still too).
-    "/gallery/the-great-wave",
+    "/gallery/v8",
     "/gallery/horse-in-motion",
     "/privacy",
   ]) {

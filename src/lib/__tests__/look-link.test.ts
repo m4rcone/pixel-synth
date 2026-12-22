@@ -22,14 +22,14 @@ describe("a look for an image of the visitor's own", () => {
       expect({ ...look, scale: settings.scale }, work.slug).toEqual(settings);
       if (scale !== null) expect(scale).toBeGreaterThanOrEqual(MIN_SCALE);
     }
-    const wave = getWork("the-great-wave")!;
+    const melon = getWork("watermelon")!;
     expect(
-      settingsOf(lookHref(workSettings(wave), workResult(wave))).scale,
+      settingsOf(lookHref(workSettings(melon), workResult(melon))).scale,
     ).toBeNull();
   });
 
   it("asks for few pixels where the look is made of them", () => {
-    const settings = workSettings(getWork("overworld")!);
+    const settings = workSettings(getWork("whiskers")!);
     const { scale } = settingsOf(
       lookHref(settings, { width: 160, height: 144 }),
     );

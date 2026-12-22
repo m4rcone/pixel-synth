@@ -107,7 +107,7 @@ test("an animated GIF can be dropped or picked like any image", async ({
     page.getByRole("application"),
   );
   await expect(
-    page.getByRole("button", { name: /^Image menu\W+synthwave-sunset\.gif/ }),
+    page.getByRole("button", { name: /^Image menu\W+whale\.gif/ }),
   ).toBeVisible();
   await expect(counter(page)).toHaveText(`Frame 1 of ${FRAMES}`);
 });
@@ -132,9 +132,7 @@ test("every frame renders on arrival, then saves as an animated GIF", async ({
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save GIF" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe(
-    "synthwave-sunset-floyd-steinberg-gameboy-2x.gif",
-  );
+  expect(file.suggestedFilename()).toBe("whale-floyd-steinberg-gameboy-2x.gif");
 
   const gif = decodeGif(new Uint8Array(readFileSync((await file.path())!)));
   expect(gif.frames).toHaveLength(FRAMES);

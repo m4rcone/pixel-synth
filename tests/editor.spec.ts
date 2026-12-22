@@ -395,7 +395,7 @@ test("the empty editor starts from a work, with its settings", async ({
     name: "No image handy? Start from a work",
   });
   await expect(works.getByRole("button")).toHaveCount(3);
-  await works.getByRole("button", { name: /^The Great Wave/ }).click();
+  await works.getByRole("button", { name: /^Jellyfish/ }).click();
 
   await expect(
     page.getByRole("application", { name: "Processed image canvas" }),
@@ -407,10 +407,10 @@ test("the empty editor starts from a work, with its settings", async ({
     "Halftone",
   );
   await expect(
-    page.getByRole("button", { name: "CMYK", exact: true }),
+    page.getByRole("button", { name: "RGB", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: /^Image menu/ })).toContainText(
-    "the-great-wave.jpg",
+    "jellyfish.jpg",
   );
 });
 
@@ -464,7 +464,7 @@ test("?palette= switches to palette mode with that palette", async ({
   await expect(
     page.getByText("No image handy? Try Bayer 4×4 · Game Boy on a work"),
   ).toBeVisible();
-  await page.getByRole("button", { name: /^The Great Wave/ }).click();
+  await page.getByRole("button", { name: /^Jellyfish/ }).click();
 
   await expect(
     page.getByRole("button", { name: "Palette", exact: true }),
@@ -497,7 +497,7 @@ for (const gone of ["darkroom", "pixelsynth"]) {
 test("a link opens the editor with its palette", async ({ page }) => {
   await page.goto("/editor?palette=cyanotype");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: /^Overworld/ }).click();
+  await page.getByRole("button", { name: /^Whiskers/ }).click();
   await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
     "Cyanotype",
   );
@@ -508,12 +508,12 @@ test("the pixel art link applies the full preset", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   // The visitor picks the image, here a work: the waiting preset wins over
   // its recipe.
-  await page.getByRole("button", { name: /^Earthrise/ }).click();
+  await page.getByRole("button", { name: /^Small wave/ }).click();
 
-  // Earthrise 800×600 → 128×96, rendered on arrival.
+  // 960 × 480 → 157 × 78, as many pixels as 128 × 96, rendered on arrival.
   await expect(
     page.getByRole("spinbutton", { name: "Output size" }),
-  ).toHaveValue("128");
+  ).toHaveValue("157");
   await expect(
     page.getByRole("button", { name: "Reset", exact: true }),
   ).toBeVisible();
@@ -652,7 +652,7 @@ test("a settings link reopens the editor with the same look", async ({
   await page.getByRole("button", { name: "Share settings" }).click();
   const link = await page.getByLabel("Settings link").inputValue();
   expect(new URL(link).pathname).toBe("/editor");
-  expect(link).not.toContain("synthwave");
+  expect(link).not.toContain("whale");
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.getByText("Link copied to the clipboard.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
@@ -661,7 +661,7 @@ test("a settings link reopens the editor with the same look", async ({
   const { pathname, search } = new URL(link);
   await other.goto(pathname + search);
   await other.waitForLoadState("networkidle");
-  await other.getByRole("button", { name: /^The Great Wave/ }).click();
+  await other.getByRole("button", { name: /^Jellyfish/ }).click();
 
   // Dithered right away, with every shared setting.
   await expect(
@@ -797,7 +797,7 @@ test("ASCII takes a character set, a size and a text, and saves as text", async 
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save text" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe("synthwave-sunset-ascii.txt");
+  expect(file.suggestedFilename()).toBe("whale-ascii.txt");
   const lines = readFileSync(await file.path(), "utf8").split("\n");
   expect(lines).toHaveLength(25);
   expect(lines.slice(0, 24).every((line) => line.length === 47)).toBe(true);
@@ -1298,9 +1298,9 @@ test("Invert gives the negative, and Reset takes it back", async ({ page }) => {
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
-  // A sunset at night: few dots are lit.
+  // A bright sky: more dots are lit than not.
   const lit = await litShare(page);
-  expect(lit).toBeLessThan(0.45);
+  expect(lit).toBeGreaterThan(0.53);
   const original = await canvasPrint(page);
 
   await pressFold(page, "More filters");
@@ -1608,13 +1608,13 @@ test("an image loaded with a pending preset renders once", async ({ page }) => {
   });
   await page.goto("/editor?preset=pixel-art");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: /^Earthrise/ }).click();
+  await page.getByRole("button", { name: /^Small wave/ }).click();
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
   await expect(
     page.getByRole("spinbutton", { name: "Output size" }),
-  ).toHaveValue("128");
+  ).toHaveValue("157");
   expect(
     await page.evaluate(
       () => (window as unknown as { renders: number }).renders,
@@ -2068,7 +2068,7 @@ test("the control panel waits for an image, then slides in", async ({
   );
 
   await slides();
-  await page.getByRole("button", { name: /^Earthrise/ }).click();
+  await page.getByRole("button", { name: /^Small wave/ }).click();
   await expect(panel).toBeVisible();
   await expect(toggle).toBeEnabled();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -2100,7 +2100,7 @@ test("a phone shows the image and its adjustments at once", async ({
   await page.waitForLoadState("networkidle");
   // Without an image, the start alone.
   await expect(page.getByRole("tablist")).toBeHidden();
-  await page.getByRole("button", { name: /^Earthrise/ }).click();
+  await page.getByRole("button", { name: /^Small wave/ }).click();
   await page.getByRole("tab", { name: "Adjust" }).click();
 
   const inSight = [

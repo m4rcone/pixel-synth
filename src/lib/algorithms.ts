@@ -62,12 +62,7 @@ export type AlgorithmInfo = {
   year: string | null;
   author: string | null;
   /**
-   * The specimen (PREVIEW_SOURCE) rendered with this algorithm: in 1-bit, or
-   * with `previewPalette`.
-   */
-  preview: string;
-  /**
-   * A palette (matched by color) for the preview, for algorithms that only
+   * A palette (matched by color) to show it with, for algorithms that only
    * differ from others with one: in 1-bit, Knoll is Bayer 4×4.
    */
   previewPalette?: { id: string; name: string };
@@ -103,7 +98,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "1976",
     author: "Robert W. Floyd & Louis Steinberg",
-    preview: "/specimens/floyd-steinberg.png",
   },
   {
     slug: "jarvis-judice-and-ninke-jjn",
@@ -116,7 +110,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "1976",
     author: "J.F. Jarvis, C.N. Judice & W.H. Ninke",
-    preview: "/specimens/jarvis-judice-and-ninke-jjn.png",
   },
   {
     slug: "stucki",
@@ -129,7 +122,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "1981",
     author: "Peter Stucki",
-    preview: "/specimens/stucki.png",
   },
   {
     slug: "burkes",
@@ -142,7 +134,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "1988",
     author: "Daniel Burkes",
-    preview: "/specimens/burkes.png",
   },
   {
     slug: "sierra",
@@ -155,7 +146,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "1989",
     author: "Frankie Sierra",
-    preview: "/specimens/sierra.png",
   },
   {
     slug: "two-row-sierra",
@@ -168,7 +158,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "1990",
     author: "Frankie Sierra",
-    preview: "/specimens/two-row-sierra.png",
   },
   {
     slug: "sierra-lite",
@@ -181,7 +170,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "1990",
     author: "Frankie Sierra",
-    preview: "/specimens/sierra-lite.png",
   },
   {
     slug: "atkinson",
@@ -194,7 +182,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "1984",
     author: "Bill Atkinson (Apple)",
-    preview: "/specimens/atkinson.png",
   },
   {
     slug: "dot-diffusion",
@@ -207,7 +194,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "1987",
     author: "Donald E. Knuth",
-    preview: "/specimens/dot-diffusion.png",
   },
   {
     slug: "riemersma",
@@ -220,7 +206,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "1998",
     author: "Thiadmer Riemersma",
-    preview: "/specimens/riemersma.png",
   },
   {
     slug: "ostromoukhov",
@@ -233,7 +218,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "2001",
     author: "Victor Ostromoukhov",
-    preview: "/specimens/ostromoukhov.png",
   },
   {
     slug: "bayer-2-2",
@@ -246,7 +230,6 @@ export const ALGORITHMS = [
     complexity: "low",
     year: "1973",
     author: "Bryce Bayer",
-    preview: "/specimens/bayer-2-2.png",
   },
   {
     slug: "bayer-4-4",
@@ -259,7 +242,6 @@ export const ALGORITHMS = [
     complexity: "low",
     year: "1973",
     author: "Bryce Bayer",
-    preview: "/specimens/bayer-4-4.png",
   },
   {
     slug: "bayer-8-8",
@@ -272,7 +254,6 @@ export const ALGORITHMS = [
     complexity: "low",
     year: "1973",
     author: "Bryce Bayer",
-    preview: "/specimens/bayer-8-8.png",
   },
   {
     slug: "clustered-dot-halftone-ordered",
@@ -285,7 +266,6 @@ export const ALGORITHMS = [
     complexity: "low",
     year: "1980s",
     author: "Various researchers",
-    preview: "/specimens/clustered-dot-halftone-ordered.png",
   },
   {
     slug: "blue-noise",
@@ -298,7 +278,6 @@ export const ALGORITHMS = [
     complexity: "high",
     year: "1993",
     author: "Robert Ulichney",
-    preview: "/specimens/blue-noise.png",
   },
   {
     slug: "knoll",
@@ -311,7 +290,6 @@ export const ALGORITHMS = [
     complexity: "high",
     year: "1999",
     author: "Thomas Knoll (Adobe)",
-    preview: "/specimens/knoll.png",
     previewPalette: { id: "pico8", name: "PICO-8" },
     unmixed: "bayer-4-4",
   },
@@ -326,7 +304,6 @@ export const ALGORITHMS = [
     complexity: "high",
     year: "2011",
     author: "Joel Yliluoma",
-    preview: "/specimens/yliluoma.png",
     previewPalette: { id: "pico8", name: "PICO-8" },
     unmixed: "bayer-8-8",
   },
@@ -341,7 +318,6 @@ export const ALGORITHMS = [
     complexity: "low",
     year: null,
     author: null,
-    preview: "/specimens/random-dither.png",
   },
   {
     slug: "void-and-cluster",
@@ -354,7 +330,6 @@ export const ALGORITHMS = [
     complexity: "high",
     year: "1993",
     author: "Robert Ulichney",
-    preview: "/specimens/void-and-cluster.png",
   },
   {
     slug: "halftone",
@@ -367,7 +342,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: "1880s",
     author: "Frederic Ives",
-    preview: "/specimens/halftone.png",
   },
   {
     slug: "line-screen",
@@ -380,7 +354,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: null,
     author: null,
-    preview: "/specimens/line-screen.png",
   },
   {
     slug: "cross-hatch",
@@ -393,7 +366,6 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: null,
     author: null,
-    preview: "/specimens/cross-hatch.png",
   },
   {
     slug: "ascii",
@@ -406,7 +378,6 @@ export const ALGORITHMS = [
     complexity: "low",
     year: "1960s",
     author: null,
-    preview: "/specimens/ascii.png",
   },
   {
     slug: "edge-ascii",
@@ -419,21 +390,10 @@ export const ALGORITHMS = [
     complexity: "medium",
     year: null,
     author: null,
-    preview: "/specimens/edge-ascii.png",
   },
 ] as const satisfies readonly AlgorithmInfo[];
 
 export type AlgorithmId = (typeof ALGORITHMS)[number]["slug"];
-
-/**
- * The specimen every preview is rendered from, and their "before" image: a
- * CRT terminal on a checkered table (scripts/specimen-scene.mjs). 400 px is
- * the smallest size where the halftone screens still read.
- */
-export const PREVIEW_SOURCE = "/specimens/terminal.png";
-export const PREVIEW_SIZE = 400;
-/** Where crops of the specimen center (fractions of its size): the screen. */
-export const PREVIEW_FOCUS = { x: 0.42, y: 0.52 } as const;
 
 export type Algorithm = (typeof ALGORITHMS)[number];
 
@@ -454,7 +414,7 @@ export function getCategory(category: AlgorithmCategory) {
 }
 
 /** Name before the word "dithering": "Random Dither" reads "Random". */
-/** The palette an algorithm's preview is drawn with; null for 1-bit. */
+/** The palette an algorithm is shown with; null for 1-bit. */
 export function previewPalette(algorithm: AlgorithmInfo) {
   return algorithm.previewPalette ?? null;
 }
@@ -465,22 +425,6 @@ export function previewPalette(algorithm: AlgorithmInfo) {
  */
 export function unmixedAlgorithm(algorithm: AlgorithmInfo): Algorithm | null {
   return algorithm.unmixed ? (getAlgorithm(algorithm.unmixed) ?? null) : null;
-}
-
-/** How the preview is drawn: "1-bit", or the palette's name. */
-export function previewLook(algorithm: AlgorithmInfo) {
-  return previewPalette(algorithm)?.name ?? "1-bit";
-}
-
-/** "in 1-bit", "to the PICO-8 palette". */
-export function previewIn(algorithm: AlgorithmInfo) {
-  const palette = previewPalette(algorithm);
-  return palette ? `to the ${palette.name} palette` : "in 1-bit";
-}
-
-/** Alt text of an algorithm's preview. */
-export function previewAlt(algorithm: AlgorithmInfo) {
-  return `A CRT terminal on a checkered table, dithered with ${algorithm.name} ${previewIn(algorithm)}`;
 }
 
 export function ditheringName(algorithm: Pick<AlgorithmInfo, "name">) {

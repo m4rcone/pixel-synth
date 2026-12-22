@@ -1,18 +1,23 @@
-import { ALGORITHMS, getAlgorithm } from "@/lib/algorithms";
-import { OG_SIZE, renderOgImage } from "@/lib/og-image";
+import { ALGORITHMS } from "@/lib/algorithms";
+import { CARD_SIZE, renderCard } from "@/lib/og-card";
+import { getWorkGuide } from "@/lib/work-guides";
+import { getWork, workResult } from "@/lib/works";
 
-const SHOWN = getAlgorithm("blue-noise")!;
+/** Four that differ in color mode and algorithm. */
+const SHOWN = ["tiger", "v8", "whiskers", "water-lily"];
 
-export const alt = `The PixelSynth editor: a CRT terminal dithered with ${SHOWN.name}`;
-export const size = OG_SIZE;
+export const alt =
+  "Four pictures made with the PixelSynth editor: a tiger in 1-bit, a car in CMYK dots, a cat in Game Boy greens and a flower in characters";
+export const size = CARD_SIZE;
 export const contentType = "image/png";
 
 export default function OpengraphImage() {
-  return renderOgImage({
-    eyebrow: "Editor",
-    title: "Dither any image.",
-    subtitle: `Open a photo or GIF, pick one of ${ALGORITHMS.length} algorithms, export PNG or GIF. Nothing leaves your device.`,
-    image: SHOWN.preview,
-    caption: `${SHOWN.shortName} · 1-bit`,
+  return renderCard({
+    title: "Dither any image",
+    text: `Open a photo or GIF, pick one of ${ALGORITHMS.length} algorithms, export PNG or GIF. Nothing leaves your device.`,
+    pictures: SHOWN.map((slug) => {
+      const { still, width, height } = workResult(getWork(slug)!);
+      return { src: still, width, height, focus: getWorkGuide(slug).focus };
+    }),
   });
 }

@@ -357,7 +357,7 @@ test("a work that opens over the tool closes it, and its Undo brings back all of
     .getByRole("navigation", { name: "Primary" })
     .getByRole("link", { name: "Gallery" })
     .click();
-  await page.getByRole("link", { name: "The Great Wave", exact: true }).click();
+  await page.getByRole("link", { name: "V8", exact: true }).click();
   await page.getByRole("link", { name: "Open in the editor" }).click();
   await expect(page).toHaveURL(/\/editor/);
   await expect(live(page)).toContainText("Opening image.");
@@ -365,7 +365,7 @@ test("a work that opens over the tool closes it, and its Undo brings back all of
   await expect(readout(page)).toContainText("80 by 120");
   send();
   await expect(tool(page)).toHaveCount(0);
-  await expect(pill(page)).toContainText("the-great-wave.jpg");
+  await expect(pill(page)).toContainText("v8.jpg");
   const algorithm = page.getByRole("combobox", { name: "Algorithm" });
   await expect(algorithm).toHaveText("Halftone");
 

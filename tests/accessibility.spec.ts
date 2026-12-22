@@ -59,7 +59,7 @@ test.describe("accessibility", () => {
     "/palettes",
     "/gallery",
     // A still, and an animation with its pause button.
-    "/gallery/the-great-wave",
+    "/gallery/v8",
     "/gallery/horse-in-motion",
     "/privacy",
   ]) {
@@ -84,7 +84,7 @@ test.describe("accessibility", () => {
       "/palettes",
       "/palettes/game-boy",
       "/gallery",
-      "/gallery/the-great-wave",
+      "/gallery/v8",
       "/privacy",
       "/no-such-page",
     ]) {

@@ -99,9 +99,9 @@ describe("gallery works", () => {
   });
 
   it("names a download like the editor's own export at 1×", () => {
-    expect(workDownload(getWork("the-great-wave")!)).toEqual({
-      href: "/gallery/the-great-wave.png",
-      name: "the-great-wave-halftone-cmyk.png",
+    expect(workDownload(getWork("watermelon")!)).toEqual({
+      href: "/gallery/watermelon.png",
+      name: "watermelon-halftone-cmyk.png",
       format: "PNG",
     });
     expect(workDownload(getWork("horse-in-motion")!)).toEqual({
@@ -148,11 +148,8 @@ describe("gallery copy", () => {
     );
     expect([...hosts].sort()).toEqual([
       "commons.wikimedia.org",
-      // The one drawn in code links to the code.
-      "github.com",
       "images.nasa.gov",
       "polyhaven.com",
-      "science.nasa.gov",
       "stocksnap.io",
       "www.metmuseum.org",
       "www.rawpixel.com",

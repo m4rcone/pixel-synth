@@ -147,19 +147,20 @@ export const EFFECT_FIGURES = {
   ),
   "cmyk-rosettes": upright(
     "cmyk-rosettes",
-    "safe-harbor",
-    region(600, 230, 480, 600),
+    "watermelon",
+    region(64, 140, 608, 760),
     400,
     (base) => ({
       algorithm: "halftone",
       ...screen({ size: 14 }),
       ...mode(base, "cmyk"),
+      ...filters({ brightness: 1.1, contrast: 0.1, saturation: 1.6 }),
     }),
   ),
   "cmyk-misregistered": upright(
     "cmyk-misregistered",
-    "the-great-wave",
-    region(0, 0, 430, 538),
+    "v8",
+    region(0, 0, 684, 855),
     400,
     (base) => ({
       algorithm: "halftone",
@@ -181,8 +182,8 @@ export const EFFECT_FIGURES = {
   ),
   "1-bit-classic-mac": upright(
     "1-bit-classic-mac",
-    "croissant-moon",
-    region(200, 150, 560, 700),
+    "whiskers",
+    region(144, 0, 804, 1005),
     400,
     () => ({ algorithm: "atkinson" }),
   ),
@@ -288,8 +289,8 @@ export const EFFECT_FIGURES = {
   ),
   "engraving-waves": upright(
     "engraving-waves",
-    "croissant-moon",
-    region(0, 0, 960, 1200),
+    "stately-saturn",
+    region(0, 140, 736, 920),
     400,
     () => ({
       algorithm: "line-screen",
@@ -371,11 +372,11 @@ export const PALETTE_FIGURES: Record<PresetId, Figure> = {
   ega: landscape("ega", "ameyoko", [0, 330, 768], 480, "floyd-steinberg", 0.5),
   "zx-spectrum": landscape(
     "zx-spectrum",
-    "croissant-moon",
-    [0, 80, 960],
+    "jellyfish",
+    [0, 0, 960],
     240,
     "bayer-4-4",
-    0.69,
+    0.2,
   ),
   c64: landscape(
     "c64",
@@ -385,7 +386,7 @@ export const PALETTE_FIGURES: Record<PresetId, Figure> = {
     "bayer-4-4",
     0.3,
   ),
-  msx: landscape("msx", "safe-harbor", [0, 0, 1200], 240, "bayer-4-4", 0.55),
+  msx: landscape("msx", "watermelon", [40, 160, 720], 240, "bayer-4-4", 0.4),
   nes: landscape("nes", "dunes", [120, 0, 720], 240, "yliluoma", 0.18),
   "grayscale-4": landscape(
     "grayscale-4",

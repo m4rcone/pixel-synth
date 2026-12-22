@@ -35,9 +35,7 @@ describe("the gallery's wall", () => {
 
 describe("a strip", () => {
   it("starts with its tallest work, and keeps the others' order", () => {
-    const works = ["the-great-wave", "marble", "safe-harbor"].map(
-      (slug) => getWork(slug)!,
-    );
+    const works = ["v8", "marble", "watermelon"].map((slug) => getWork(slug)!);
     const heights = works.map((work) => hungPicture(work).height);
     const strip = onFloor(works);
     expect(hungPicture(strip[0]).height).toBe(Math.max(...heights));

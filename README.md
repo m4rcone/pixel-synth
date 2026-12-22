@@ -67,7 +67,7 @@ A free dithering editor that runs in the browser. Turn a photo or a GIF into hal
 | `/algorithms/<slug>` | One guide per algorithm: its kernel or threshold matrix, where it does well                |
 | `/palettes`          | The palettes (`#palette-<id>` anchors)                                                     |
 | `/palettes/<slug>`   | Guides to the best-known palettes, with hex codes to copy or download                      |
-| `/gallery`           | 42 pictures made with the editor                                                           |
+| `/gallery`           | 43 pictures made with the editor                                                           |
 | `/gallery/<slug>`    | One of them: the original, the result, its settings and a link that opens it in the editor |
 | `/privacy`           | What the site counts and what it keeps in your browser                                     |
 
@@ -76,7 +76,7 @@ The editor accepts deep links, which can be combined:
 - `/editor?algorithm=<slug>` preselects an algorithm (e.g. `?algorithm=atkinson`)
 - `/editor?palette=<id>` switches to palette mode with that palette (e.g. `?palette=gameboy`)
 - `/editor?preset=pixel-art` applies the pixel art preset to the next image you load; `?preset=<id>` a curated look (e.g. `?preset=game-boy`)
-- `/editor?work=<slug>` opens a gallery work with its recipe (e.g. `?work=the-great-wave`)
+- `/editor?work=<slug>` opens a gallery work with its recipe (e.g. `?work=watermelon`)
 - `/editor?sample=1` opens the editor on the sample image; `?sample=animated` on the animated sample
 - `/editor?s=<code>` reopens the editor with shared settings (Share, in the top bar, copies one)
 

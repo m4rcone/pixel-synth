@@ -5,8 +5,6 @@ import figurePalettes from "@/data/figure-palettes.json";
 import {
   ALGORITHM_SWATCHES,
   ALGORITHMS,
-  PREVIEW_SIZE,
-  PREVIEW_SOURCE,
   type AlgorithmInfo,
 } from "@/lib/algorithms";
 import { EDITOR_SHOTS } from "@/lib/editor-shot";
@@ -63,15 +61,13 @@ describe("the editor's pictures", () => {
     expect(gifInfo(ANIMATED_SAMPLE.src)).toEqual({ width, height, frames });
   });
 
-  it("has the catalog's specimen, and a preview per algorithm", () => {
-    const square = { width: PREVIEW_SIZE, height: PREVIEW_SIZE };
-    expect(imageSize(PREVIEW_SOURCE)).toEqual(square);
-    for (const { slug, preview } of ALGORITHMS) {
-      expect(imageSize(preview), slug).toEqual(square);
-    }
+  it("has the two samples, and no more", () => {
+    expect(filesIn("/samples").sort()).toEqual(
+      [SAMPLE_IMAGE.src, ANIMATED_SAMPLE.src].sort(),
+    );
   });
 
-  it("draws palette previews with palettes that exist", () => {
+  it("shows algorithms with palettes that exist", () => {
     for (const algorithm of ALGORITHMS as readonly AlgorithmInfo[]) {
       const palette = algorithm.previewPalette;
       if (palette) {
@@ -87,6 +83,7 @@ describe("the editor's pictures", () => {
       width: ALGORITHM_SWATCHES.width,
       height: ALGORITHM_SWATCHES.height * (ALGORITHMS.length + 1),
     });
+    expect(filesIn("/specimens")).toEqual([ALGORITHM_SWATCHES.src]);
   });
 });
 

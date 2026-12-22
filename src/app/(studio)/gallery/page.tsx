@@ -153,11 +153,10 @@ export default function GalleryPage() {
             </h2>
             <p className="text-fg-muted max-w-2xl leading-relaxed lg:col-span-8">
               {made} of them started as 3D scenes built for {siteConfig.name},
-              many with models that Poly Haven gives away, and one was drawn in
-              code. The others are photographs and artworks in the public domain
-              or under CC0, from NASA, The Met, Wikimedia Commons, StockSnap and
-              rawpixel. Every page credits its picture, with a link to the
-              original where there is one.
+              many with models that Poly Haven gives away. The others are
+              photographs in the public domain or under CC0, from NASA, The Met,
+              Wikimedia Commons, StockSnap and rawpixel. Every page credits its
+              picture, with a link to the original where there is one.
             </p>
           </div>
         </section>
