@@ -306,9 +306,9 @@
   --header-height: 3.5rem;
 }
 
-/* Fills the viewport below the top bar. */
+/* Fills the viewport below the top bar and its hairline. */
 @utility h-below-header {
-  height: calc(100svh - var(--header-height));
+  height: calc(100svh - var(--header-height) - 1px);
 }
 
 /* Phones held upright keep the canvas (once it shows an image) in view,

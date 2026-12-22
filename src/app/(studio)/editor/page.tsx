@@ -301,7 +301,12 @@ export default function EditorPage() {
               </div>
             </div>
           )}
-          <div className="relative min-h-0 flex-1">
+          <div
+            className={cn(
+              "relative min-h-0 flex-1",
+              status === "empty" && "lg:overflow-y-auto",
+            )}
+          >
             {status === "empty" ? (
               <ImageDropzone isDragging={isDragging} />
             ) : (

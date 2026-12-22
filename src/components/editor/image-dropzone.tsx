@@ -11,14 +11,7 @@ import {
   SUPPORTED_IMAGE_TYPES,
 } from "@/lib/editor/load-image";
 import { cn } from "@/lib/utils";
-import {
-  getWork,
-  isTransparent,
-  workCard,
-  workResult,
-  WORKS,
-  type Work,
-} from "@/lib/works";
+import { getWork, workCard, WORKS, type Work } from "@/lib/works";
 import { useCommandKey } from "@/hooks/use-command-key";
 import { useOpenOwnImage } from "@/hooks/use-image-drop";
 import { useLoadSample } from "@/hooks/use-load-sample";
@@ -26,14 +19,14 @@ import { useLoadWork } from "@/hooks/use-load-work";
 import { buttonVariants } from "@/components/ui/button";
 import { focusRing, textLink } from "@/components/ui/link-styles";
 
-/** The works to start from, and where each thumbnail's crop centers. */
+/**
+ * The works to start from, one in each of three color modes (CMYK, a palette,
+ * 1-bit), and where each thumbnail's crop centers.
+ */
 const STARTERS = [
   { slug: "the-great-wave", focus: "32% 38%" },
   { slug: "overworld", focus: "70% 40%" },
   { slug: "earthrise", focus: "50% 30%" },
-  { slug: "wheat-field-with-cypresses", focus: "50% 50%" },
-  { slug: "free-flight", focus: "52% 22%" },
-  { slug: "frankfort-rose", focus: "55% 22%" },
 ].map(({ slug, focus }) => ({ work: getWork(slug)!, focus }));
 
 /**
@@ -65,7 +58,8 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
   return (
     <div
       className={cn(
-        "@container relative flex min-h-140 items-center justify-center px-6 pt-12 pb-28 transition-colors sm:pb-24 lg:h-full",
+        // On a short screen it grows past the room it has, and scrolls.
+        "@container relative flex min-h-140 items-center justify-center px-6 pt-10 pb-28 transition-colors sm:px-10 sm:pb-18 lg:min-h-full",
         isDragging && "bg-raised/60",
       )}
     >
@@ -77,7 +71,7 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
         )}
       />
 
-      <div className="relative flex w-full max-w-5xl flex-col items-center text-center">
+      <div className="relative flex w-full max-w-4xl flex-col items-center text-center">
         <DitheredPicture
           className={cn(
             "h-12 w-16 transition-colors",
@@ -137,14 +131,15 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
           )}
         </div>
 
-        <p id="dropzone-works" className="text-eyebrow text-fg-muted mt-14">
+        <p id="dropzone-works" className="text-eyebrow text-fg-muted mt-12">
           {ownSettings
             ? "No image handy? Try your settings on a work"
             : "No image handy? Start from a work"}
         </p>
         <ul
           aria-labelledby="dropzone-works"
-          className="mt-5 grid w-full gap-3 text-left @xl:grid-cols-2 @4xl:grid-cols-3"
+          // One column or one row: two of the three never leave the last alone.
+          className="mt-5 grid w-full gap-3 text-left @lg:grid-cols-3"
         >
           {STARTERS.map(({ work, focus }) => (
             <li key={work.slug} className="min-w-0">
@@ -197,8 +192,9 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
 }
 
 /**
- * A work to start from: a crop of its card 1:1, its title and recipe. With
- * the visitor's own settings, only its picture opens.
+ * A work to start from: a crop of its card 1:1, its title and recipe, side
+ * by side in a column and one over the other in a row. With the visitor's
+ * own settings, only its picture opens.
  */
 function WorkButton({
   work,
@@ -214,33 +210,27 @@ function WorkButton({
   busy: boolean;
   onClick: () => void;
 }) {
-  // The picture at 1×: the work itself where its card enlarges it.
-  const card = workCard(work);
-  const src = card.enlarge > 1 ? workResult(work).still : card.src;
   return (
     <button
       type="button"
       onClick={() => !busy && onClick()}
       aria-disabled={busy}
       className={cn(
-        "bg-surface border-line hover:border-line-strong flex w-full items-center gap-3.5 rounded-xl border p-2.5 text-left transition-colors aria-disabled:cursor-default",
+        "bg-surface border-line hover:border-line-strong flex size-full items-center gap-3.5 rounded-xl border p-2.5 text-left transition-colors aria-disabled:cursor-default @lg:flex-col @lg:items-stretch @lg:gap-3",
         busy && !loading && "opacity-60",
         focusRing,
       )}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={src}
+        src={workCard(work).src}
         alt=""
         width={112}
         height={84}
-        className={cn(
-          "pixelated h-21 w-28 shrink-0 object-none",
-          isTransparent(work) ? "bg-checker" : "bg-well",
-        )}
+        className="pixelated bg-well h-21 w-28 shrink-0 object-none @lg:h-24 @lg:w-full"
         style={{ objectPosition: focus }}
       />
-      <span className="flex min-w-0 flex-col gap-1">
+      <span className="flex min-w-0 flex-col gap-1 @lg:px-1 @lg:pb-0.5">
         <span className="text-cta text-fg flex items-center gap-1.5 font-semibold">
           {loading && (
             <LoaderCircle
@@ -250,7 +240,13 @@ function WorkButton({
           )}
           {loading ? "Loading…" : work.title}
         </span>
-        <span className="text-readout text-fg-muted">{work.short}</span>
+        {/* Wraps between its parts, never inside a size like "160 × 144". */}
+        <span className="text-readout text-fg-muted">
+          {work.short
+            .split(" · ")
+            .map((part) => part.replaceAll(" ", "\u00a0"))
+            .join("\u00a0· ")}
+        </span>
       </span>
     </button>
   );

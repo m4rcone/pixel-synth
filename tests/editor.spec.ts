@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { canvasColors, canvasPrint } from "./helpers";
@@ -391,10 +391,11 @@ test("the empty editor starts from a work, with its settings", async ({
 }) => {
   await page.goto("/editor");
   await page.waitForLoadState("networkidle");
-  await expect(
-    page.getByText("No image handy? Start from a work"),
-  ).toBeVisible();
-  await page.getByRole("button", { name: /^The Great Wave/ }).click();
+  const works = page.getByRole("list", {
+    name: "No image handy? Start from a work",
+  });
+  await expect(works.getByRole("button")).toHaveCount(3);
+  await works.getByRole("button", { name: /^The Great Wave/ }).click();
 
   await expect(
     page.getByRole("application", { name: "Processed image canvas" }),
@@ -409,6 +410,47 @@ test("the empty editor starts from a work, with its settings", async ({
   await expect(page.getByRole("button", { name: /^Image menu/ })).toContainText(
     "the-great-wave.jpg",
   );
+});
+
+test("the start is never cut, on any screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/editor");
+  const workspace = page.getByRole("region", {
+    name: "Image editor workspace",
+  });
+  const picture = workspace.locator("svg").first();
+  const gallery = workspace.getByRole("link", { name: /works in the gallery/ });
+  const formats = workspace.getByText("PNG · JPEG");
+  const works = page.getByRole("list", { name: /^No image handy/ });
+  const box = async (locator: Locator) => (await locator.boundingBox())!;
+  const rows = async () => {
+    const buttons = await works.getByRole("button").all();
+    return new Set(
+      await Promise.all(buttons.map(async (b) => (await box(b)).y)),
+    ).size;
+  };
+
+  // A tablet on its side: one row of works, all of it in sight.
+  expect(await rows()).toBe(1);
+  const top = (await box(workspace)).y;
+  expect((await box(picture)).y).toBeGreaterThan(top);
+  const link = await box(gallery);
+  expect(link.y + link.height).toBeLessThan((await box(formats)).y);
+
+  // Shorter than the start: it scrolls inside its frame, never the page.
+  await page.setViewportSize({ width: 1024, height: 560 });
+  expect((await box(picture)).y).toBeGreaterThan(top);
+  await expect(gallery).not.toBeInViewport({ ratio: 1 });
+  await gallery.scrollIntoViewIfNeeded();
+  await expect(gallery).toBeInViewport({ ratio: 1 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    ),
+  ).toBe(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await rows()).toBe(3);
 });
 
 test("?palette= switches to palette mode with that palette", async ({
@@ -465,7 +507,7 @@ test("palette cards open the editor with that palette", async ({ page }) => {
   await page.getByRole("link", { name: "Use Cyanotype in the editor" }).click();
   await expect(page).toHaveURL(/\/editor\?palette=cyanotype$/);
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: /^Free flight/ }).click();
+  await page.getByRole("button", { name: /^Overworld/ }).click();
   await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
     "Cyanotype",
   );

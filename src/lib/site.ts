@@ -18,7 +18,7 @@ export const siteConfig = {
   /** Pages updated since `updated`, by path. */
   pageUpdates: {
     "/": "2026-12-20",
-    "/editor": "2026-12-20",
+    "/editor": "2026-12-21",
     "/gallery": "2026-12-20",
     "/palettes": "2026-10-08",
     "/privacy": "2026-12-20",
