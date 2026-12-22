@@ -2,6 +2,7 @@
 
 import { CircleHelp } from "lucide-react";
 import { useEditorState } from "@/contexts/editor-context";
+import { MAX_SAVED_PRESETS } from "@/lib/editor/presets";
 import { bugReportUrl, FEATURE_IDEA_URL } from "@/lib/feedback";
 import {
   Popover,
@@ -11,6 +12,10 @@ import {
 import { iconButton } from "./history-buttons";
 
 const TIPS = [
+  {
+    title: "Looks",
+    body: `A look applies a finished style in one step, starting from the defaults, at a resolution of its own. Pixel art and Game Boy shrink the image to about as many pixels as those screens had: export it at ×4 or ×8 to share. Save look keeps your own settings to use on any image; up to ${MAX_SAVED_PRESETS} stay in this browser.`,
+  },
   {
     title: "Processing scale",
     body: "Dithers a smaller copy of the image; the canvas and the export enlarge it without smoothing, so every pixel stays a crisp block. Lower values give bigger, chunkier grain.",
@@ -24,20 +29,32 @@ const TIPS = [
     body: "Halftone, Line Screen and Cross-Hatch draw a grid of dots or lines that grow with the tone; Halftone’s dots take five shapes. Screen size is the distance between dots or lines, in processed pixels; angle turns the grid (45° is the classic for one ink). Big screens read best at full processing scale. On Line Screen, displacement lifts the lines where the image is bright (an oscilloscope or CRT look) and wave ripples them; both are measured in line spacings.",
   },
   {
+    title: "ASCII",
+    body: "ASCII and Edge ASCII draw the image with characters. Pick a character set, type your own, or repeat a text of yours across the image. Edge ASCII also traces the contours with lines. Export saves the characters as plain text too.",
+  },
+  {
+    title: "Linear light",
+    body: "Under Dither: dithers the light itself, so the midtones keep their brightness. Off is the classic look, with lighter midtones.",
+  },
+  {
     title: "Palette",
     body: "Dithers straight to a set of colors. “Match by color” suits many-hued palettes; “Match by brightness” suits single-hue ones like Game Boy or sepia.",
   },
   {
-    title: "CMYK",
-    body: "Separates the image into cyan, magenta, yellow and black, dithers each ink on its own and overprints them on white paper, like a four-color press. With Halftone, the screens take the classic angles and form rosettes. Black ink sets how much of the shared gray prints in black instead of all three colors.",
+    title: "CMYK and RGB",
+    body: "CMYK separates the image into cyan, magenta, yellow and black, dithers each ink on its own and overprints them on white paper, like a four-color press. With Halftone, the screens take the classic angles and form rosettes. Black ink sets how much of the shared gray prints in black instead of all three colors. RGB does the same with red, green and blue lights, added up on black like a screen’s.",
+  },
+  {
+    title: "Knock out a color",
+    body: "Under Color: leaves one color of the image transparent, to print on something of that color, such as a black shirt. Tolerance sets how close to it a color must be to go; Feather thins the edge of the cut out into dots.",
+  },
+  {
+    title: "Seamless tile",
+    body: "Under Resolution: makes the result repeat side by side without a seam, for fabric or a background. Repeat suits an image whose edges already meet; Mirror makes any image meet itself.",
   },
   {
     title: "Printing",
     body: "Print size, under Resolution, gives the image a width in millimeters, centimeters or inches: it shows the size of one pixel and a halftone’s ruling in LPI, and PNGs, plates and SVGs carry that size. Export also saves an SVG (a halftone’s dots as outlines, sharp at any size) and Plates: a ZIP with a file per ink, black for film and masters or each in its ink’s color. Misregistration, under Color, slips the inks apart like plates on a risograph; plates and SVGs stay in register.",
-  },
-  {
-    title: "Presets",
-    body: "Presets apply a finished look, starting from the defaults; the processing scale stays. Pixel art also shrinks the image to about 128 × 96 pixels’ worth of detail, whatever its shape: save it at ×4 or ×8 to share. Save your own look to reuse it on any image; it stays in this browser.",
   },
   {
     title: "1-bit dot colors",
@@ -50,6 +67,10 @@ const TIPS = [
   {
     title: "Levels",
     body: "Black point and white point pick the tones that become pure black and pure white; gamma lightens or darkens the midtones. Small changes here reshape a dither more than any other filter. Sharpen brings out fine edges before dithering.",
+  },
+  {
+    title: "Invert and Edges",
+    body: "Under Adjust: Invert dithers the negative of the image. Edges, in More filters, draws the image’s contours over it in black, so shapes hold where the dither alone would lose them.",
   },
   {
     title: "Animated GIF",
@@ -65,7 +86,7 @@ const TIPS = [
   },
   {
     title: "Replace the image",
-    body: "Drop or paste another image over the canvas, or use Replace image in the image menu (…): the settings stay, so one look can go on many images.",
+    body: "Drop or paste another image over the canvas, or use Replace image in the image menu, at the top: the settings stay, so one look can go on many images.",
   },
   {
     title: "Canvas",

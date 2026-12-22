@@ -539,6 +539,7 @@ test("'Report a bug' carries the settings, never the image", async ({
   expect(url.searchParams.get("template")).toBe("bug.yml");
   const context = url.searchParams.get("context")!;
   expect(context).toContain("Algorithm: atkinson");
+  expect(context).toContain("Changed settings: none");
   expect(context).toContain("Image: 250 × 250 px");
   expect(href).not.toContain("sphere");
   await expect(
