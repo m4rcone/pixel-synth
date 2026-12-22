@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  clampPosition,
   clampZoom,
   FIT_PADDING,
   fitZoom,
   formatZoom,
+  KEPT_IN_VIEW,
   MAX_ZOOM,
   placeImage,
   presetLabel,
   rescalePosition,
+  WHEEL_ZOOM,
+  wheelZoom,
+  ZOOM_STEP,
+  zoomAround,
 } from "../zoom";
 
 describe("zoom", () => {
@@ -81,6 +87,13 @@ describe("zoom", () => {
     expect(clampZoom(1, 200)).toBe(1);
   });
 
+  it("lands on the named levels, rounding errors aside", () => {
+    expect(clampZoom(0.9999997, 0.5)).toBe(1);
+    expect(clampZoom(4.000002, 0.5)).toBe(4);
+    // Any other zoom is left alone, however close.
+    expect(clampZoom(2.001, 0.5)).toBe(2.001);
+  });
+
   it("names the zoom", () => {
     expect(formatZoom(1)).toBe("100%");
     expect(formatZoom(0.374)).toBe("37%");
@@ -88,5 +101,116 @@ describe("zoom", () => {
     expect(presetLabel(1)).toBe("1:1");
     expect(presetLabel(4)).toBe("4×");
     expect(presetLabel(3)).toBeNull();
+  });
+});
+
+describe("a wheel", () => {
+  const scroll = (deltaY: number, deltaMode = 0) =>
+    wheelZoom({ deltaY, deltaMode, ctrlKey: false });
+  const pinch = (deltaY: number) =>
+    wheelZoom({ deltaY, deltaMode: 0, ctrlKey: true });
+
+  it("zooms by the distance, however many events carry it", () => {
+    expect(scroll(-100)).toBeCloseTo(WHEEL_ZOOM);
+    expect(scroll(100)).toBeCloseTo(1 / WHEEL_ZOOM);
+    // A trackpad's stream of small steps, and one notch of a mouse.
+    expect(scroll(-4) ** 25).toBeCloseTo(scroll(-100));
+    // Three lines are a notch, the way Firefox counts them.
+    expect(scroll(-3, 1)).toBeCloseTo(scroll(-100));
+  });
+
+  it("doesn't zoom on a sideways scroll", () => {
+    expect(scroll(0)).toBe(1);
+    expect(pinch(0)).toBe(1);
+  });
+
+  it("follows the fingers of a trackpad pinch", () => {
+    // Chromium sends 100 × the natural logarithm of each step's spread.
+    const steps = [1.02, 1.05, 1.1, 1.08];
+    const zoomed = steps.reduce(
+      (zoom, step) => zoom * pinch(-100 * Math.log(step)),
+      1,
+    );
+    expect(zoomed).toBeCloseTo(1.02 * 1.05 * 1.1 * 1.08);
+    // Ctrl and a mouse's notch come the same way, with a distance no pinch
+    // has in one event: one step.
+    expect(pinch(-120)).toBe(ZOOM_STEP);
+    expect(pinch(120)).toBe(1 / ZOOM_STEP);
+  });
+});
+
+describe("zooming around a point", () => {
+  const view = { width: 800, height: 600 };
+  /** Where a point of the image (from its center, at 1:1) is in the view. */
+  const shown = (
+    { zoom, position }: ReturnType<typeof zoomAround>,
+    point: { x: number; y: number },
+  ) => ({
+    x: view.width / 2 + position.x + point.x * zoom,
+    y: view.height / 2 + position.y + point.y * zoom,
+  });
+
+  it("keeps what is under the pointer there", () => {
+    const start = { zoom: 2, position: { x: 30, y: -10 } };
+    const from = shown(start, { x: 100, y: 50 });
+    const next = zoomAround(start, 1.5, { view, fit: 1, from, to: from });
+    expect(next.zoom).toBe(3);
+    expect(shown(next, { x: 100, y: 50 }).x).toBeCloseTo(from.x);
+    expect(shown(next, { x: 100, y: 50 }).y).toBeCloseTo(from.y);
+  });
+
+  it("moves with the fingers, as far as they go", () => {
+    const start = { zoom: 1, position: { x: 0, y: 0 } };
+    const from = { x: 500, y: 200 };
+    const to = { x: 460, y: 260 };
+    const next = zoomAround(start, 2, { view, fit: 1, from, to });
+    // The point that was between the fingers still is.
+    const point = { x: from.x - 400, y: from.y - 300 };
+    expect(shown(next, point)).toEqual(to);
+  });
+
+  it("stops at the limits without sliding the image", () => {
+    const start = { zoom: MAX_ZOOM, position: { x: 12, y: 34 } };
+    const from = { x: 700, y: 20 };
+    expect(zoomAround(start, 1.5, { view, fit: 1, from, to: from })).toEqual(
+      start,
+    );
+  });
+});
+
+describe("panning", () => {
+  const view = { width: 800, height: 600 };
+  const result = { width: 1000, height: 100 };
+
+  it("leaves part of the image in the view, on every side", () => {
+    for (const [dpr, zoom] of [
+      [1, 1],
+      [2, 2],
+      [2, 1],
+    ]) {
+      const width = (result.width * zoom) / dpr;
+      const height = (result.height * zoom) / dpr;
+      const far = clampPosition({ x: 1e6, y: 1e6 }, zoom, result, view, dpr);
+      // The image's left edge is that far from the view's right one.
+      const left = view.width / 2 + far.x - width / 2;
+      const top = view.height / 2 + far.y - height / 2;
+      expect(view.width - left).toBeCloseTo(KEPT_IN_VIEW);
+      expect(view.height - top).toBeCloseTo(KEPT_IN_VIEW);
+      // The other way too, the same distance from the center.
+      expect(
+        clampPosition({ x: -1e6, y: -1e6 }, zoom, result, view, dpr),
+      ).toEqual({ x: -far.x, y: -far.y });
+    }
+  });
+
+  it("keeps an image smaller than that whole", () => {
+    const icon = { width: 16, height: 16 };
+    const far = clampPosition({ x: 1e6, y: 0 }, 1, icon, view, 1);
+    expect(view.width / 2 + far.x + icon.width / 2).toBe(view.width);
+  });
+
+  it("leaves a position within the limits as it is", () => {
+    const position = { x: 212.5, y: -90 };
+    expect(clampPosition(position, 1, result, view, 2)).toEqual(position);
   });
 });

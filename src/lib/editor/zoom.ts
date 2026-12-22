@@ -9,14 +9,27 @@ export type Zoom = number | "fit";
 /** Zoom levels offered by name ("1:1", "2×"…), besides Fit. */
 export const ZOOM_PRESETS = [1, 2, 4, 8] as const;
 
-/** One step of zoom in or out (buttons, keys, wheel notch). */
+/** One step of zoom in or out (buttons, keys). */
 export const ZOOM_STEP = 1.25;
+
+/** Zoom of a mouse wheel's notch, which browsers report as 100 px. */
+export const WHEEL_ZOOM = 1.1;
+const WHEEL_NOTCH = 100;
+
+/** Pixels in each unit a wheel event can measure in: a pixel, a line, a page. */
+const WHEEL_UNITS = [1, WHEEL_NOTCH / 3, WHEEL_NOTCH * 8];
 
 /** Largest zoom: a rendered pixel at most this many screen pixels wide. */
 export const MAX_ZOOM = 64;
 
+/** A difference in zoom that can't show: 0.1 px over 10,000. */
+const ZOOM_PRECISION = 1e-5;
+
 /** Share of the viewport the image fills when fitted. */
 export const FIT_PADDING = 0.92;
+
+/** How much of the image panning leaves in the view, in CSS pixels. */
+export const KEPT_IN_VIEW = 48;
 
 type Size = { width: number; height: number };
 type Point = { x: number; y: number };
@@ -76,12 +89,85 @@ export function rescalePosition(position: Point, from: Size, to: Size): Point {
 /**
  * Keeps a zoom between a tenth of the fitted size (and never above 1:1 at
  * that end, so small images can still be seen 1:1) and {@link MAX_ZOOM} (or
- * the fit, for images smaller than the view).
+ * the fit, for images smaller than the view). Many small steps that lead to
+ * a level offered by name land on it, not on 0.9999997 of it.
  */
 export function clampZoom(zoom: number, fit: number): number {
   const min = Math.min(1, fit) / 10;
   const max = Math.max(MAX_ZOOM, fit);
-  return Math.min(max, Math.max(min, zoom));
+  const level = ZOOM_PRESETS.find(
+    (preset) => Math.abs(zoom / preset - 1) < ZOOM_PRECISION,
+  );
+  return Math.min(max, Math.max(min, level ?? zoom));
+}
+
+/**
+ * How much a wheel event zooms: by the distance scrolled up or down, so the
+ * many small events of a trackpad and the few large ones of a mouse zoom the
+ * same over the same distance, and a sideways scroll doesn't zoom.
+ *
+ * Browsers send a trackpad's pinch as a wheel event with Ctrl down, whose
+ * distance is 100 × the natural logarithm of how far the fingers spread.
+ * Undone here, the image follows the fingers. A mouse's notch with Ctrl held
+ * is far longer than any pinch: it counts as one {@link ZOOM_STEP}.
+ */
+export function wheelZoom({
+  deltaY,
+  deltaMode,
+  ctrlKey,
+}: Pick<WheelEvent, "deltaY" | "deltaMode" | "ctrlKey">): number {
+  const distance = deltaY * (WHEEL_UNITS[deltaMode] ?? 1);
+  if (!ctrlKey) return WHEEL_ZOOM ** (-distance / WHEEL_NOTCH);
+  return Math.min(
+    ZOOM_STEP,
+    Math.max(1 / ZOOM_STEP, Math.exp(-distance / 100)),
+  );
+}
+
+/**
+ * Zooms by `factor` with what is at `from` in the view (CSS pixels from its
+ * corner) going to `to`: the same point under a wheel, the middle of the
+ * fingers before and after a pinch moved them.
+ */
+export function zoomAround(
+  { zoom, position }: { zoom: number; position: Point },
+  factor: number,
+  { view, fit, from, to }: { view: Size; fit: number; from: Point; to: Point },
+): { zoom: number; position: Point } {
+  const next = clampZoom(zoom * factor, fit);
+  // The image's center moves away from the point by the same ratio.
+  const ratio = next / zoom;
+  const along = (length: number, at: number, start: number, end: number) =>
+    end + (length / 2 + at - start) * ratio - length / 2;
+  return {
+    zoom: next,
+    position: {
+      x: along(view.width, position.x, from.x, to.x),
+      y: along(view.height, position.y, from.y, to.y),
+    },
+  };
+}
+
+/**
+ * The nearest pan offset that leaves some of the image in the view, on each
+ * axis: {@link KEPT_IN_VIEW} of it, or all of an image smaller than that.
+ */
+export function clampPosition(
+  position: Point,
+  zoom: number,
+  result: Size,
+  view: Size,
+  dpr: number,
+): Point {
+  const clamp = (offset: number, pixels: number, length: number) => {
+    const shown = (zoom * pixels) / dpr;
+    const most = (length + shown) / 2 - Math.min(KEPT_IN_VIEW, shown, length);
+    return Math.min(most, Math.max(-most, offset));
+  };
+  return {
+    x: clamp(position.x, result.width, view.width),
+    y: clamp(position.y, result.height, view.height),
+  };
 }
 
 /** The zoom as shown, a percentage of 1:1 ("200%", "37%", "0.5%"). */

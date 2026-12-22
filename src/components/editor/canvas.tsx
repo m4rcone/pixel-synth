@@ -17,11 +17,13 @@ import {
 } from "@/hooks/use-animation-playback";
 import { useCanvasZoom } from "@/hooks/use-canvas-zoom";
 import {
-  clampZoom,
+  clampPosition,
   formatZoom,
   placeImage,
   presetLabel,
   rescalePosition,
+  wheelZoom,
+  zoomAround,
   ZOOM_PRESETS,
   ZOOM_STEP,
 } from "@/lib/editor/zoom";
@@ -37,7 +39,6 @@ type CanvasProps = {
 
 const PAN_STEP = 25;
 const LARGE_PAN_STEP = 100;
-const WHEEL_ZOOM = 1.1;
 /** Distance in px within which a press grabs the split divider. */
 const DIVIDER_GRAB = 16;
 const SPLIT_STEP = 0.05;
@@ -116,8 +117,9 @@ function scaleTile(
 /**
  * Pan/zoom viewport for the editor image. The zoom counts screen pixels per
  * rendered pixel (see `useCanvasZoom`); `position` is the pan offset from
- * the centered placement. The image is drawn on whole device pixels and
- * enlarged nearest-neighbor, so dither patterns stay crisp and 1:1 is exact.
+ * the centered placement, never so far that the image leaves the view. The
+ * image is drawn on whole device pixels and enlarged nearest-neighbor, so
+ * dither patterns stay crisp and 1:1 is exact.
  * A seamless tile fills the view with its repeats, so its seams can be seen
  * (or not).
  */
@@ -125,11 +127,12 @@ export function Canvas({ onStatusChange }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointers = useRef(new Map<number, Point>());
-  const pinchDistance = useRef<number | null>(null);
+  /** How far apart the two fingers of a pinch are, and their middle. */
+  const pinch = useRef<(Point & { distance: number }) | null>(null);
   const draggingDivider = useRef(false);
 
   const {
-    position,
+    position: panned,
     setPosition,
     setZoom,
     view,
@@ -181,6 +184,11 @@ export function Canvas({ onStatusChange }: CanvasProps) {
     : (showsResult ? processed : original) || null;
   // A tile is shown the way it will be used: repeated.
   const repeats = showsResult && state.settings.tile !== "off";
+  // Whatever moved it (a drag, a zoom, a smaller view), some of the image
+  // stays in sight. A tile fills the view wherever it is.
+  const keepInView = (at: Point, atZoom: number) =>
+    repeats ? at : clampPosition(at, atZoom, resultSize, view, dpr);
+  const { x: panX, y: panY } = keepInView(panned, zoom);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -250,7 +258,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       zoom,
       { width: resultWidth, height: resultHeight },
       { width: pixelWidth, height: pixelHeight },
-      position,
+      { x: panX, y: panY },
       dpr,
     );
     // Smooth only when shrinking (in device pixels); enlarged pixels stay
@@ -346,47 +354,74 @@ export function Canvas({ onStatusChange }: CanvasProps) {
     zoom,
     resultWidth,
     resultHeight,
-    position,
+    panX,
+    panY,
     splitting,
     split,
     original,
     repeats,
   ]);
 
-  /** Zoom by `factor`, keeping the point under (x, y) fixed on screen. */
-  function zoomAround(factor: number, x: number, y: number) {
-    const next = clampZoom(zoom * factor, fit);
-    const ratio = next / zoom;
-    // The image's center moves away from (x, y) by the same ratio.
-    const centerX = view.width / 2 + position.x;
-    const centerY = view.height / 2 + position.y;
-    setZoom(next);
-    setPosition({
-      x: x + (centerX - x) * ratio - view.width / 2,
-      y: y + (centerY - y) * ratio - view.height / 2,
-    });
+  // Where the next event of a gesture starts from: several can come before
+  // React renders the first (both fingers of a pinch move within a frame),
+  // so each one starts from what the last one left, not from what is drawn.
+  const live = useRef({ zoom, position: { x: panX, y: panY } });
+  useLayoutEffect(() => {
+    live.current = { zoom, position: { x: panX, y: panY } };
+  });
+
+  /** Pans by a distance; where the image ends up, kept in the view. */
+  function panBy(dx: number, dy: number) {
+    const { zoom, position } = live.current;
+    const next = keepInView({ x: position.x + dx, y: position.y + dy }, zoom);
+    live.current = { zoom, position: next };
+    setPosition(next);
+    return next;
+  }
+
+  /** Zooms by `factor`, what is at `from` in the view going to `to`. */
+  function zoomFrom(factor: number, from: Point, to = from) {
+    const next = zoomAround(live.current, factor, { view, fit, from, to });
+    next.position = keepInView(next.position, next.zoom);
+    live.current = next;
+    setZoom(next.zoom);
+    setPosition(next.position);
   }
 
   // Wheel listeners must be non-passive to prevent page scroll.
-  const zoomAroundRef = useRef(zoomAround);
+  const zoomFromRef = useRef(zoomFrom);
   useEffect(() => {
-    zoomAroundRef.current = zoomAround;
+    zoomFromRef.current = zoomFrom;
   });
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const onWheel = (event: WheelEvent) => {
+      // A sideways scroll too, though it doesn't zoom: over the image it
+      // must not take the browser back a page.
       event.preventDefault();
+      const factor = wheelZoom(event);
+      if (factor === 1) return;
       const rect = el.getBoundingClientRect();
-      zoomAroundRef.current(
-        event.deltaY > 0 ? 1 / WHEEL_ZOOM : WHEEL_ZOOM,
-        event.clientX - rect.left,
-        event.clientY - rect.top,
-      );
+      zoomFromRef.current(factor, {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+      });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
+
+  /** The two fingers on the canvas, as a pinch; null with one, or more. */
+  function measurePinch(rect: DOMRect) {
+    if (pointers.current.size !== 2) return null;
+    const [a, b] = [...pointers.current.values()];
+    return {
+      distance: Math.hypot(a.x - b.x, a.y - b.y),
+      x: (a.x + b.x) / 2 - rect.left,
+      y: (a.y + b.y) / 2 - rect.top,
+    };
+  }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -398,6 +433,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       x: event.clientX,
       y: event.clientY,
     });
+    pinch.current = measurePinch(rect);
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -413,30 +449,25 @@ export function Canvas({ onStatusChange }: CanvasProps) {
     }
 
     if (pointers.current.size === 2) {
-      // Pinch to zoom around the midpoint of both fingers.
-      const [a, b] = [...pointers.current.values()];
-      const distance = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinchDistance.current) {
-        const rect = event.currentTarget.getBoundingClientRect();
-        zoomAround(
-          distance / pinchDistance.current,
-          (a.x + b.x) / 2 - rect.left,
-          (a.y + b.y) / 2 - rect.top,
-        );
+      // The image follows the fingers: it grows as they spread, and what is
+      // under their middle stays there.
+      const before = pinch.current;
+      const now = measurePinch(event.currentTarget.getBoundingClientRect())!;
+      pinch.current = now;
+      if (before?.distance && now.distance) {
+        zoomFrom(now.distance / before.distance, before, now);
       }
-      pinchDistance.current = distance;
       return;
     }
 
-    setPosition((p) => ({
-      x: p.x + current.x - previous.x,
-      y: p.y + current.y - previous.y,
-    }));
+    if (pointers.current.size === 1) {
+      panBy(current.x - previous.x, current.y - previous.y);
+    }
   }
 
   function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
     pointers.current.delete(event.pointerId);
-    pinchDistance.current = null;
+    pinch.current = measurePinch(event.currentTarget.getBoundingClientRect());
     draggingDivider.current = false;
   }
 
@@ -444,8 +475,14 @@ export function Canvas({ onStatusChange }: CanvasProps) {
     if (isShortcut(event)) return;
     const step = event.shiftKey ? LARGE_PAN_STEP : PAN_STEP;
     const pan = (dx: number, dy: number, direction: string) => {
-      setPosition((p) => ({ x: p.x + dx, y: p.y + dy }));
-      onStatusChange?.(`Canvas panned ${direction}.`);
+      const from = live.current.position;
+      const to = panBy(dx, dy);
+      const moved = to.x !== from.x || to.y !== from.y;
+      onStatusChange?.(
+        moved
+          ? `Canvas panned ${direction}.`
+          : "The image is at the edge of the view.",
+      );
     };
     const zoomed = (next: number | "fit") =>
       onStatusChange?.(
