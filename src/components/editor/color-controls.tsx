@@ -4,6 +4,7 @@ import { Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useOptionPreview } from "@/hooks/use-option-preview";
 import { WHOLE } from "@/lib/editor/readouts";
 import { DEFAULT_SETTINGS, type ColorSettings } from "@/lib/editor/settings";
 import {
@@ -11,6 +12,7 @@ import {
   defaultMatch,
   getPalettePreset,
   isPaletteId,
+  type PaletteId,
   MAX_PALETTE_COLORS,
   MIN_PALETTE_COLORS,
   PALETTE_GROUPS,
@@ -127,6 +129,8 @@ function PaletteControls({
   const { status, settings, resultPalette } = useEditorState();
   const { update, commit } = useEditorActions();
   const { color } = settings;
+  const { list, content, option } = useOptionPreview();
+  const pick = (id: PaletteId) => ({ palette: id, match: defaultMatch(id) });
   // Announces the last import; cleared once the colors are edited.
   const [imported, setImported] = useState("");
   // Extract and Edit go once pressed: the focus moves to the palette they
@@ -149,23 +153,30 @@ function PaletteControls({
           Palette
         </Label>
         <Select
+          {...list}
           value={color.palette}
           onValueChange={(id) => {
             if (!isPaletteId(id)) return;
             setImported("");
-            setColor({ palette: id, match: defaultMatch(id) });
+            setColor(pick(id));
           }}
           disabled={disabled}
         >
           <SelectTrigger ref={select} id="palette" className="w-full">
             <SelectValue placeholder="Choose a palette" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent {...content}>
             {PALETTE_OPTIONS.map(({ group, items }) => (
               <SelectGroup key={group}>
                 <SelectLabel>{group}</SelectLabel>
                 {items.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
+                  <SelectItem
+                    key={item.id}
+                    value={item.id}
+                    {...option(({ color }) => ({
+                      color: { ...color, ...pick(item.id) },
+                    }))}
+                  >
                     <span className="flex w-full items-center justify-between gap-3">
                       {item.name}
                       {item.colors.length > 0 && (

@@ -1,6 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
-import { MAX_PALETTE_COLORS, MIN_PALETTE_COLORS } from "../src/lib/palettes";
-import { canvasPrint, imageFile, pressFold, WHOLE_IMAGE } from "./helpers";
+import {
+  getPalettePreset,
+  MAX_PALETTE_COLORS,
+  MIN_PALETTE_COLORS,
+} from "../src/lib/palettes";
+import {
+  canvasColors,
+  canvasPrint,
+  imageFile,
+  pressFold,
+  WHOLE_IMAGE,
+} from "./helpers";
 
 /** How the inspector's controls answer to the mouse and the keyboard. */
 
@@ -391,3 +401,124 @@ test("a value typed back as it reads changes nothing", async ({ page }) => {
     expect([...typed]).toContain(id);
   }
 });
+
+/**
+ * Moves the pointer onto an option, and a little more: reaching it can
+ * scroll the list under a pointer that then rests.
+ */
+async function pointAt(page: Page, name: string) {
+  const option = page.getByRole("option", { name });
+  await option.hover();
+  await option.hover({ position: { x: 40, y: 12 } });
+  await expect(option).toBeFocused();
+}
+
+test("a list shows each option on the image before one is chosen", async ({
+  page,
+}) => {
+  // The panel comes in at once, so the canvas has its size from the start.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openSample(page);
+  const print = () => canvasPrint(page);
+  const before = await print();
+  const list = page.getByRole("combobox", { name: "Algorithm" });
+  const option = (name: string) => page.getByRole("option", { name });
+
+  // By the arrows; closed with none chosen, everything is as it was.
+  await list.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await expect(option("Jarvis–Judice–Ninke")).toBeFocused();
+  await expect.poll(print).not.toBe(before);
+  const jarvis = await print();
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(print).not.toBe(jarvis);
+  await page.keyboard.press("Escape");
+  await expect.poll(print).toBe(before);
+  await expect(list).toHaveText("Floyd–Steinberg");
+  await expect(undo(page)).toBeDisabled();
+
+  // By the pointer; off the options, the image as it was.
+  await list.click();
+  await pointAt(page, "Bayer 8×8");
+  await expect.poll(print).not.toBe(before);
+  await page.mouse.move(200, 300);
+  await expect.poll(print).toBe(before);
+  await pointAt(page, "Bayer 8×8");
+  await expect.poll(print).not.toBe(before);
+  const tried = await print();
+
+  // Chosen, it stays: the old look never shows in between.
+  await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      "#editor-canvas canvas",
+    )!;
+    const seen = new Set<number>();
+    const look = () => {
+      const { data } = canvas
+        .getContext("2d")!
+        .getImageData(0, 0, canvas.width, canvas.height);
+      let hash = 0;
+      for (let i = 0; i < data.length; i += 7) hash = (hash * 31 + data[i]) | 0;
+      seen.add(hash);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    Object.assign(window, { seen });
+  });
+  await option("Bayer 8×8").click();
+  await expect(list).toHaveText("Bayer 8×8");
+  await expect(live(page)).toContainText("Rendered image is ready");
+  await page.waitForTimeout(400);
+  expect(
+    await page.evaluate(() => [
+      ...(window as unknown as { seen: Set<number> }).seen,
+    ]),
+  ).toEqual([tried]);
+  await undo(page).click();
+  await expect.poll(print).toBe(before);
+  await expect(undo(page)).toBeDisabled();
+});
+
+test("the palettes show on the image too, with their own colors", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openSample(page, "&palette=gameboy");
+  /** Whether every color on the image is one of the palette's. */
+  const drawnWith = async (id: "gameboy" | "pico8") => {
+    const colors: string[] = getPalettePreset(id)!.colors.map((color) =>
+      color.toLowerCase(),
+    );
+    return (await canvasColors(page)).every((color) => colors.includes(color));
+  };
+  await expect.poll(() => drawnWith("gameboy")).toBe(true);
+
+  const list = page.getByRole("combobox", { name: "Palette" });
+  await list.click();
+  await pointAt(page, "PICO-8");
+  await expect.poll(() => drawnWith("pico8")).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => drawnWith("gameboy")).toBe(true);
+  await expect(list).toContainText("Game Boy");
+  // The palette's own way to match colors was tried with it, and left too.
+  await expect(
+    page.getByRole("button", { name: "Brightness", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+
+for (const [algorithm, name, option] of [
+  ["halftone", "Dot shape", "Diamond"],
+  ["ascii", "Character set", "Blocks"],
+]) {
+  test(`the ${name} list shows its options on the image`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openSample(page, `&algorithm=${algorithm}`);
+    const before = await canvasPrint(page);
+    await page.getByRole("combobox", { name }).click();
+    await pointAt(page, option);
+    await expect.poll(() => canvasPrint(page)).not.toBe(before);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => canvasPrint(page)).toBe(before);
+  });
+}

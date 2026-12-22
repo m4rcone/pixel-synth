@@ -80,6 +80,12 @@ export type EditorState = {
   previewSettings: EditorSettings | null;
   /** Incremented, while a control is dragged, to ask for a new preview. */
   previewRequest: number;
+  /**
+   * The settings with the option a list is on, while it is open: the image
+   * shows them (still images only), and nothing else knows of them until
+   * the option is chosen.
+   */
+  trying: EditorSettings | null;
   /** An image is being read to load it (upload, paste or sample). */
   opening: boolean;
   /** Settings as the image loaded or was last saved with. */
@@ -123,6 +129,7 @@ export type EditorAction =
   | { type: "discard" }
   | { type: "reset" }
   | { type: "update"; update: SettingsUpdate; render: boolean }
+  | { type: "try"; update: SettingsUpdate | null }
   | { type: "render" }
   | { type: "joinSteps"; from: EditorSettings }
   | { type: "undo"; expect?: EditorSettings }
@@ -174,6 +181,7 @@ export const initialEditorState: EditorState = {
   preview: null,
   previewSettings: null,
   previewRequest: 0,
+  trying: null,
   opening: false,
   savedSettings: null,
   ownUnsaved: false,
@@ -204,6 +212,12 @@ export function loadedSettings(
   return next
     ? { ...settings, ...next.settings(settings, source.pixels) }
     : settings;
+}
+
+/** `settings` with an update's changes. */
+function updated(settings: EditorSettings, update: SettingsUpdate) {
+  const changes = typeof update === "function" ? update(settings) : update;
+  return { ...settings, ...changes };
 }
 
 /** The error a failed render shows (its alert offers to render again). */
@@ -252,7 +266,11 @@ export function editorReducer(
   state: EditorState,
   action: EditorAction,
 ): EditorState {
-  const next = transition(state, action);
+  let next = transition(state, action);
+  // An option tried was one of the settings before.
+  if (next.trying && next.settings !== state.settings) {
+    next = { ...next, trying: null };
+  }
   if (
     next === state ||
     (next.settings === state.settings &&
@@ -317,11 +335,7 @@ function transition(state: EditorState, action: EditorAction): EditorState {
           : state.renderRequest,
       };
     case "update": {
-      const partial =
-        typeof action.update === "function"
-          ? action.update(state.settings)
-          : action.update;
-      const settings = { ...state.settings, ...partial };
+      const settings = updated(state.settings, action.update);
       // A drag step only moves `settings` (and asks for a preview of a
       // still image); before an image, every change is the new starting
       // point.
@@ -343,6 +357,17 @@ function transition(state: EditorState, action: EditorAction): EditorState {
         renderRequest: state.renderRequest + 1,
       };
     }
+    case "try":
+      if (!action.update) {
+        // Chosen, it is the settings by now: its preview stays for them.
+        return state.trying ? { ...state, trying: null, ...NO_PREVIEW } : state;
+      }
+      if (state.status !== "ready" || state.source?.animation) return state;
+      return {
+        ...state,
+        trying: updated(state.settings, action.update),
+        previewRequest: state.previewRequest + 1,
+      };
     case "render":
       return {
         ...state,
@@ -372,7 +397,8 @@ function transition(state: EditorState, action: EditorAction): EditorState {
       return stepHistory(state, redoHistory(state.history, state.committed));
     case "renderStart":
       return { ...state, isRendering: true, renderFailed: false, error: null };
-    case "renderDone":
+    case "renderDone": {
+      const shown = state.trying ?? state.settings;
       return {
         ...state,
         isRendering: false,
@@ -384,12 +410,13 @@ function transition(state: EditorState, action: EditorAction): EditorState {
         // of earlier settings leaves a newer preview on screen.
         // Once the render shows what the preview did, or the settings the
         // preview stood in for, the preview has done its job.
-        ...(sameValue(action.settings, state.settings) ||
+        ...(sameValue(action.settings, shown) ||
         (state.previewSettings &&
           sameValue(action.settings, state.previewSettings))
           ? NO_PREVIEW
           : {}),
       };
+    }
     case "framesRendered": {
       const count = state.source?.animation?.frames.length ?? 0;
       const frames =
@@ -494,19 +521,20 @@ export function currentFrames({
 }
 
 /**
- * What the canvas shows for a frame: the processed image, or while a
- * control is dragged on a still image, the preview of the settings
- * being dragged, until a render of the current settings arrives. Never a
- * preview of what the processed image shows already, at full size.
+ * What the canvas shows for a frame: the processed image, or on a still
+ * image, the preview of the settings being dragged or of the option being
+ * tried, until a render of the current settings arrives. Never a preview of
+ * what the processed image shows already.
  */
 export function shownResult(
   state: EditorState,
   frame: number,
 ): ImageBitmap | null {
   const { preview, previewSettings, resultSettings } = state;
+  const settings = state.trying ?? state.settings;
   if (
     preview &&
-    !isFrameCurrent(state, frame) &&
+    !isFrameCurrent({ ...state, settings }, frame) &&
     !(
       previewSettings &&
       resultSettings &&

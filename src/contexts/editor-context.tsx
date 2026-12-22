@@ -76,6 +76,11 @@ type EditorActions = {
   /** Change settings and render the result. */
   commit: (update?: SettingsUpdate) => void;
   /**
+   * Shows a still image with a change to the settings, without making it (an
+   * option, while its list is open); null shows it as it is again.
+   */
+  tryOut: (update: SettingsUpdate | null) => void;
+  /**
    * Makes one step to undo of all those since `from`, the committed settings
    * of that moment: a gesture that committed on its way (the first click of
    * a double-click) undoes as a whole.
@@ -336,6 +341,11 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         update
           ? dispatch({ type: "update", update, render: true })
           : dispatch({ type: "render" }),
+      tryOut: (update) => {
+        // One still being made must not show once the list is closed.
+        if (!update) latestPreview.current += 1;
+        dispatch({ type: "try", update });
+      },
       joinSteps: (from) => dispatch({ type: "joinSteps", from }),
       // A step requests its own render, which supersedes any running one;
       // with nothing to step, a running render must still finish. A preview
@@ -458,10 +468,10 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     liveBitmaps.current = live;
   }, [result, resultFrames, preview]);
 
-  // While a control is dragged over a still image, previews of the settings
-  // at full size, the very pixels a render gives (a smaller stand-in,
-  // enlarged, looked like another effect): one at a time, at most one per
-  // animation frame, always of the latest settings.
+  // While a control is dragged over a still image, or an option tried on
+  // it, previews of the settings at full size, the very pixels a render
+  // gives (a smaller stand-in, enlarged, looked like another effect): one at
+  // a time, at most one per animation frame, always of the latest settings.
   const previewing = useRef(false);
   const previewAgain = useRef(false);
   const requestPreview = useCallback(() => {
@@ -476,22 +486,28 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       }
       previewAgain.current = false;
       requestAnimationFrame(() => {
-        const { source, status, settings, committed } = stateRef.current;
-        // Dragged back where it started: the result shows these settings.
+        const { source, status, committed, trying, settings } =
+          stateRef.current;
+        const shown = trying ?? settings;
+        // Back where it started: the result shows these settings.
         if (
           !source ||
           source.animation ||
           status !== "ready" ||
-          sameValue(settings, committed)
+          sameValue(shown, committed)
         ) {
           return next();
         }
         const id = latestPreview.current;
         getRenderer()
-          .preview(settings)
+          .preview(shown)
           .then(({ bitmap }) => {
             if (id === latestPreview.current) {
-              dispatch({ type: "previewDone", preview: bitmap, settings });
+              dispatch({
+                type: "previewDone",
+                preview: bitmap,
+                settings: shown,
+              });
             } else {
               bitmap.close();
             }

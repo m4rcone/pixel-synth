@@ -391,21 +391,22 @@ describe("undo and redo", () => {
   });
 });
 
+/** `state` with a render of `settings` (its own, by default) done. */
+const rendered = (state: EditorState, settings = state.settings) =>
+  reducer(reducer(state, { type: "renderStart" }), {
+    type: "renderDone",
+    result: bitmap(),
+    index: 0,
+    palette: null,
+    settings,
+  });
+/** A preview of `settings` (the current ones, by default) arrived. */
+const previewed = (state: EditorState, settings = state.settings) =>
+  reducer(state, { type: "previewDone", preview: bitmap(), settings });
+
 describe("previews while a control is dragged", () => {
-  /** `state` with a render of `settings` (its own, by default) done. */
-  const rendered = (state: EditorState, settings = state.settings) =>
-    reducer(reducer(state, { type: "renderStart" }), {
-      type: "renderDone",
-      result: bitmap(),
-      index: 0,
-      palette: null,
-      settings,
-    });
   const drag = (state: EditorState, diffusion: number) =>
     reducer(state, { type: "update", update: { diffusion }, render: false });
-  /** A preview of `settings` (the current ones, by default) arrived. */
-  const previewed = (state: EditorState, settings = state.settings) =>
-    reducer(state, { type: "previewDone", preview: bitmap(), settings });
 
   it("asks for one per drag step, on a still image only", () => {
     expect(drag(initial, 0.5).previewRequest).toBe(0);
@@ -486,5 +487,92 @@ describe("previews while a control is dragged", () => {
       // Request counts only grow, so an effect never sees an old value.
       expect(after.previewRequest).toBe(base.previewRequest);
     }
+  });
+});
+
+describe("an option tried on the image", () => {
+  const attempt = (
+    state: EditorState,
+    update: Partial<EditorState["settings"]> | null,
+  ) => reducer(state, { type: "try", update });
+
+  it("shows on the image and changes nothing else", () => {
+    const before = rendered(loaded(still, false));
+    const tried = attempt(before, { algorithm: "atkinson" });
+    expect(tried.trying).toEqual({ ...before.settings, algorithm: "atkinson" });
+    expect(tried).toMatchObject({
+      previewRequest: before.previewRequest + 1,
+      renderRequest: before.renderRequest,
+      unsaved: false,
+    });
+    expect(tried.settings).toBe(before.settings);
+    expect(tried.committed).toBe(before.committed);
+    expect(tried.history).toBe(before.history);
+    // The panel, a save and a link know nothing of it.
+    expect(isFrameCurrent(tried, 0)).toBe(true);
+
+    // Until its preview arrives, the image is as it was.
+    expect(shownResult(tried, 0)).toBe(before.result);
+    const shown = previewed(tried, tried.trying!);
+    expect(shownResult(shown, 0)).toBe(shown.preview);
+
+    // From one option to the next, never back to the first in between.
+    const next = attempt(shown, { algorithm: "stucki" });
+    expect(shownResult(next, 0)).toBe(shown.preview);
+    // Off the options, or on the one chosen already, the image as it was.
+    expect(shownResult(attempt(next, {}), 0)).toBe(before.result);
+
+    const closed = attempt(next, null);
+    expect(shownResult(closed, 0)).toBe(before.result);
+    expect(closed).toMatchObject({ trying: null, preview: null });
+    expect(attempt(closed, null)).toBe(closed);
+  });
+
+  it("stays on the image once chosen, until its render", () => {
+    let state = attempt(rendered(loaded(still)), { algorithm: "atkinson" });
+    state = previewed(state, state.trying!);
+    const { preview } = state;
+    state = reducer(state, {
+      type: "update",
+      update: { algorithm: "atkinson" },
+      render: true,
+    });
+    // The list closes right after.
+    state = attempt(state, null);
+    expect(state.trying).toBeNull();
+    expect(state.settings.algorithm).toBe("atkinson");
+    expect(state.history.past).toHaveLength(1);
+    expect(shownResult(state, 0)).toBe(preview);
+    state = rendered(state);
+    expect(state.preview).toBeNull();
+    expect(shownResult(state, 0)).toBe(state.result);
+  });
+
+  it("stays on the image through a render of the settings under it", () => {
+    let state = reducer(rendered(loaded(still)), {
+      type: "update",
+      update: { diffusion: 0.5 },
+      render: true,
+    });
+    state = attempt(state, { algorithm: "atkinson" });
+    state = rendered(previewed(state, state.trying!));
+    expect(shownResult(state, 0)).toBe(state.preview);
+    expect(state.preview).not.toBeNull();
+    expect(shownResult(attempt(state, null), 0)).toBe(state.result);
+  });
+
+  it("goes with the settings it was tried on, and waits for a still", () => {
+    const tried = attempt(rendered(loaded(still)), { algorithm: "stucki" });
+    for (const action of [
+      { type: "reset" },
+      { type: "discard" },
+      { type: "load", source: still, next: null, own: true },
+      { type: "update", update: { diffusion: 0.5 }, render: false },
+    ] as const) {
+      expect(reducer(tried, action).trying, action.type).toBeNull();
+    }
+    const moving = rendered(loaded(animated));
+    expect(attempt(moving, { algorithm: "stucki" })).toBe(moving);
+    expect(attempt(initial, { algorithm: "stucki" })).toBe(initial);
   });
 });

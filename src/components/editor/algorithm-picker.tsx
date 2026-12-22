@@ -4,6 +4,7 @@ import {
   algorithmsByCategory,
   isAlgorithmId,
 } from "@/lib/algorithms";
+import { useOptionPreview } from "@/hooks/use-option-preview";
 import type { DitherChoice } from "@/lib/editor/settings";
 import {
   Select,
@@ -46,7 +47,10 @@ function Swatch({ choice }: { choice: DitherChoice }) {
   );
 }
 
-/** The algorithm, picked by its texture: every option shows its swatch. */
+/**
+ * The algorithm, picked by its texture: every option shows its swatch, and
+ * on the image, what it makes of it.
+ */
 export function AlgorithmPicker({
   value,
   onChange,
@@ -58,8 +62,10 @@ export function AlgorithmPicker({
   disabled: boolean;
   describedBy?: string;
 }) {
+  const { list, content, option } = useOptionPreview();
   return (
     <Select
+      {...list}
       value={value}
       onValueChange={(next) => {
         if (isDitherChoice(next)) onChange(next);
@@ -73,7 +79,7 @@ export function AlgorithmPicker({
       >
         <SelectValue placeholder="Select an algorithm" />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent {...content}>
         {CATEGORIES.map((category) => (
           <SelectGroup key={category.id}>
             <SelectLabel className={groupLabel}>
@@ -85,6 +91,7 @@ export function AlgorithmPicker({
                 key={algorithm.slug}
                 value={algorithm.slug}
                 aside={algorithm.year}
+                {...option({ algorithm: algorithm.slug })}
               >
                 <span className="flex items-center gap-3">
                   <Swatch choice={algorithm.slug} />
@@ -96,7 +103,7 @@ export function AlgorithmPicker({
         ))}
         <SelectGroup>
           <SelectLabel className={groupLabel}>No dithering</SelectLabel>
-          <SelectItem value="none">
+          <SelectItem value="none" {...option({ algorithm: "none" })}>
             <span className="flex items-center gap-3">
               <Swatch choice="none" />
               None (nearest color)

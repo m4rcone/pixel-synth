@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useOptionPreview } from "@/hooks/use-option-preview";
 import { multipleOf, WHOLE } from "@/lib/editor/readouts";
 import {
   ASCII_CELL,
@@ -57,6 +58,7 @@ export function AsciiControls({ outline }: { outline: boolean }) {
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
   const { ascii } = settings;
+  const { list, content, option } = useOptionPreview();
   const set = (change: typeof update, patch: Partial<AsciiSettings>) =>
     change(({ ascii }) => ({ ascii: { ...ascii, ...patch } }));
   const size = source && renderSize(source.pixels, settings);
@@ -69,6 +71,7 @@ export function AsciiControls({ outline }: { outline: boolean }) {
           Character set
         </Label>
         <Select
+          {...list}
           value={ascii.set}
           onValueChange={(value) => {
             if (isSet(value)) set(apply, { set: value });
@@ -78,9 +81,16 @@ export function AsciiControls({ outline }: { outline: boolean }) {
           <SelectTrigger id="ascii-set" className="w-full">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent {...content}>
             {SETS.map(({ value, label, sample }) => (
-              <SelectItem key={value} value={value} aside={sample}>
+              <SelectItem
+                key={value}
+                value={value}
+                aside={sample}
+                {...option(({ ascii }) => ({
+                  ascii: { ...ascii, set: value },
+                }))}
+              >
                 {label}
               </SelectItem>
             ))}

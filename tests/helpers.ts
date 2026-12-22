@@ -35,19 +35,23 @@ export function pressFold(page: Page, title: string) {
   return page.locator("summary", { hasText: title }).click();
 }
 
+/**
+ * The editor's canvas, also behind an open list or dialog, which hide the
+ * page from assistive technology.
+ */
+const editorCanvas = (page: Page) =>
+  page.getByRole("application", { includeHidden: true }).locator("canvas");
+
 /** A hash of what the editor's canvas shows. */
 export function canvasPrint(page: Page) {
-  return page
-    .getByRole("application")
-    .locator("canvas")
-    .evaluate((canvas: HTMLCanvasElement) => {
-      const { data } = canvas
-        .getContext("2d")!
-        .getImageData(0, 0, canvas.width, canvas.height);
-      let hash = 0;
-      for (let i = 0; i < data.length; i += 7) hash = (hash * 31 + data[i]) | 0;
-      return hash;
-    });
+  return editorCanvas(page).evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas
+      .getContext("2d")!
+      .getImageData(0, 0, canvas.width, canvas.height);
+    let hash = 0;
+    for (let i = 0; i < data.length; i += 7) hash = (hash * 31 + data[i]) | 0;
+    return hash;
+  });
 }
 
 /**
@@ -55,24 +59,21 @@ export function canvasPrint(page: Page) {
  * common first. Exact at 1:1 and above, where nothing is smoothed.
  */
 export function canvasColors(page: Page) {
-  return page
-    .getByRole("application")
-    .locator("canvas")
-    .evaluate((canvas: HTMLCanvasElement) => {
-      const { data } = canvas
-        .getContext("2d")!
-        .getImageData(0, 0, canvas.width, canvas.height);
-      const counts = new Map<number, number>();
-      for (let i = 0; i < data.length; i += 4) {
-        // Around the image the canvas is clear.
-        if (data[i + 3] === 0) continue;
-        const color = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
-        counts.set(color, (counts.get(color) ?? 0) + 1);
-      }
-      return [...counts]
-        .sort((a, b) => b[1] - a[1])
-        .map(([color]) => `#${color.toString(16).padStart(6, "0")}`);
-    });
+  return editorCanvas(page).evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas
+      .getContext("2d")!
+      .getImageData(0, 0, canvas.width, canvas.height);
+    const counts = new Map<number, number>();
+    for (let i = 0; i < data.length; i += 4) {
+      // Around the image the canvas is clear.
+      if (data[i + 3] === 0) continue;
+      const color = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      counts.set(color, (counts.get(color) ?? 0) + 1);
+    }
+    return [...counts]
+      .sort((a, b) => b[1] - a[1])
+      .map(([color]) => `#${color.toString(16).padStart(6, "0")}`);
+  });
 }
 
 /**

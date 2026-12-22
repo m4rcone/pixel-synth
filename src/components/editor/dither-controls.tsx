@@ -1,6 +1,7 @@
 "use client";
 
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useOptionPreview } from "@/hooks/use-option-preview";
 import {
   getAlgorithm,
   previewPalette,
@@ -83,6 +84,7 @@ export function DitherControls() {
       : undefined;
   const category = algorithm?.category;
   const errorDiffusion = category === "error-diffusion";
+  const { list, content, option } = useOptionPreview();
   const setScreen = (set: typeof update, patch: Partial<ScreenSettings>) =>
     set(({ screen }) => ({ screen: { ...screen, ...patch } }));
   // Error diffusion reacts to every pixel, so small changes between frames
@@ -289,6 +291,7 @@ export function DitherControls() {
                 Dot shape
               </Label>
               <Select
+                {...list}
                 value={settings.screen.shape}
                 onValueChange={(shape) => {
                   if (isShape(shape)) setScreen(apply, { shape });
@@ -298,9 +301,15 @@ export function DitherControls() {
                 <SelectTrigger id="dither-screen-shape" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent {...content}>
                   {SHAPES.map((shape) => (
-                    <SelectItem key={shape.value} value={shape.value}>
+                    <SelectItem
+                      key={shape.value}
+                      value={shape.value}
+                      {...option(({ screen }) => ({
+                        screen: { ...screen, shape: shape.value },
+                      }))}
+                    >
                       {shape.label}
                     </SelectItem>
                   ))}
