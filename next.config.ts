@@ -2,12 +2,22 @@ import type { NextConfig } from "next";
 import VERSIONS from "./src/data/picture-versions.json";
 
 // Work around a Vercel adapter crash in Next 16.2.6 where Preview Comments
-// injection receives an undefined projectDir during `modifyConfig`.
+// injection receives an undefined projectDir during `modifyConfig`. Next passes
+// it again (16.5.3 does): once a preview deploys without this, it can go.
 if (process.env.VERCEL_PREVIEW_COMMENTS_ENABLED === "1") {
   process.env.VERCEL_PREVIEW_COMMENTS_ENABLED = "0";
 }
 
 const live = process.env.NODE_ENV === "production";
+
+/**
+ * Any deployment but the public one (a preview, a staging address) is the
+ * whole site a second time, so search engines are asked to leave it out.
+ * Vercel asks them itself, but not when a domain of ours points at a branch.
+ */
+const unlisted =
+  process.env.VERCEL_ENV !== undefined &&
+  process.env.VERCEL_ENV !== "production";
 
 /**
  * A picture the optimizer serves, and only as the pages ask for it. In
@@ -21,9 +31,6 @@ const nextConfig: NextConfig = {
   // Next blocks its dev resources there and the page never hydrates.
   allowedDevOrigins: ["127.0.0.1"],
   images: {
-    // 95 keeps smooth gradients (the undithered "before" images) free of WebP
-    // blocking.
-    qualities: [75, 95],
     localPatterns: [
       optimized("/gallery/originals/*", VERSIONS.gallery),
       optimized("/bust/original.jpg", VERSIONS.bust),
@@ -42,6 +49,7 @@ const nextConfig: NextConfig = {
           },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          ...(unlisted ? [{ key: "X-Robots-Tag", value: "noindex" }] : []),
         ],
       },
       {
