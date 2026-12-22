@@ -4,13 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { CrispPicture } from "@/components/crisp-picture";
 import { focusRing, textLink } from "@/components/ui/link-styles";
-import { pictureUrl } from "@/lib/picture-url";
+import { pictureLoaded } from "@/lib/picture-url";
 import { cn } from "@/lib/utils";
 
 export type IndexEntry = {
   slug: string;
   name: string;
-  /** "1976, by Robert W. Floyd and Louis Steinberg"; none for the undated. */
+  /** "Robert W. Floyd and Louis Steinberg, 1976", or what is known of it. */
   origin: string;
   year: string | null;
   /** Its place in the swatches' sprite. */
@@ -54,18 +54,12 @@ export function AlgorithmIndex({
   const latest = useRef(active);
   const list = useRef<HTMLDivElement>(null);
 
-  function look(entry: IndexEntry) {
+  async function look(entry: IndexEntry) {
     if (latest.current === entry.slug) return;
     latest.current = entry.slug;
     setActive(entry.slug);
-    const image = new Image();
-    image.src = pictureUrl(entry.picture.src);
-    image
-      .decode()
-      .catch(() => {})
-      .then(() => {
-        if (latest.current === entry.slug) setShown(entry);
-      });
+    await pictureLoaded(entry.picture.src);
+    if (latest.current === entry.slug) setShown(entry);
   }
 
   // Without a pointer that hovers, the row crossing the reading line.

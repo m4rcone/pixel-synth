@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { EFFECTS } from "../src/lib/effects";
-import { HUNG_WORKS } from "../src/lib/gallery-wall";
+import { HUNG_WORKS, hungPicture } from "../src/lib/gallery-wall";
 import { pictureUrl } from "../src/lib/picture-url";
 import { workOriginal, WORKS, worksWith } from "../src/lib/works";
 
@@ -58,6 +58,14 @@ test("the pointer over a work uncovers the picture it was made from", async ({
   await expect(original).toHaveClass(/stage-in/);
   await page.mouse.move(0, 0);
   await expect(original).toHaveCount(0);
+
+  // On a narrower wall, where the work hangs smaller than it is, both do.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await tile.hover();
+  await expect(original).toHaveClass(/stage-in/);
+  const picture = await tile.getByRole("img").boundingBox();
+  expect(picture!.width).toBeLessThan(hungPicture(work).width);
+  expect(await original.boundingBox()).toEqual(picture);
 });
 
 test("a work's page shows the result, its original and its neighbors", async ({

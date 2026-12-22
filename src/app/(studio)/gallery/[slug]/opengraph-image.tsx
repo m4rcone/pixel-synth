@@ -6,6 +6,7 @@ import { getWork, workResult, WORKS, workSettings } from "@/lib/works";
 export const alt = "A picture from the PixelSynth gallery and its colors";
 export const size = CARD_SIZE;
 export const contentType = "image/png";
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return WORKS.map(({ slug }) => ({ slug }));

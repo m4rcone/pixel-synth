@@ -125,6 +125,16 @@ test.describe("accessibility", () => {
     await expectNoAccessibilityViolations(page);
   });
 
+  test("the phone's menu is named, and lists the site", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/effects");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Menu" }).click();
+    const menu = page.getByRole("dialog", { name: "Menu" });
+    await expect(menu.getByRole("link", { name: "Gallery" })).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+
   test("keyboard focus draws the ink outline", async ({ page }) => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");

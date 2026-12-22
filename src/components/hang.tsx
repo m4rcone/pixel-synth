@@ -63,7 +63,11 @@ export function HungWork({
         {isAnimated(work) ? (
           <Loop src={src} still={still} {...picture} className={mat} />
         ) : (
-          <Unveil original={workOriginal(work).src} size={{ width, height }}>
+          <Unveil
+            original={workOriginal(work).src}
+            size={{ width, height }}
+            whole
+          >
             <CrispPicture
               src={src}
               {...picture}

@@ -42,6 +42,7 @@ export function MobileNav({
         <MenuIcon />
       </PopoverTrigger>
       <PopoverContent
+        aria-label="Menu"
         align="end"
         sideOffset={8}
         collisionPadding={8}

@@ -45,26 +45,24 @@ const layout = (count: number) =>
  * least 4.5:1.
  */
 export function ColorTiles({ name, tiles }: { name: string; tiles: Tile[] }) {
-  const [copied, setCopied] = useState<number | null>(null);
-  const [message, setMessage] = useState("");
+  // The last one pressed, for a moment, and whether its code was copied.
+  const [pressed, setPressed] = useState<{ index: number; ok: boolean }>();
   const { list, tile } = layout(tiles.length);
   const many = tiles.length > 16;
   const few = tiles.length < 15;
 
   useEffect(() => {
-    if (copied === null) return;
-    const timer = setTimeout(() => setCopied(null), 1600);
+    if (!pressed) return;
+    const timer = setTimeout(() => setPressed(undefined), 2000);
     return () => clearTimeout(timer);
-  }, [copied]);
+  }, [pressed]);
 
   async function copy(index: number) {
-    const { hex } = tiles[index];
     try {
-      await navigator.clipboard.writeText(hex);
-      setCopied(index);
-      setMessage(`${hex} copied`);
+      await navigator.clipboard.writeText(tiles[index].hex);
+      setPressed({ index, ok: true });
     } catch {
-      setMessage("The browser blocked the clipboard.");
+      setPressed({ index, ok: false });
     }
   }
 
@@ -104,8 +102,12 @@ export function ColorTiles({ name, tiles }: { name: string; tiles: Tile[] }) {
                 )}
               >
                 <span className="sr-only">Copy </span>
-                {copied === index ? (
-                  "Copied"
+                {pressed?.index === index ? (
+                  pressed.ok ? (
+                    "Copied"
+                  ) : (
+                    "Not copied"
+                  )
                 ) : (
                   <span>
                     {/* Six to a row, a small phone has no room for it. */}
@@ -131,7 +133,10 @@ export function ColorTiles({ name, tiles }: { name: string; tiles: Tile[] }) {
         ))}
       </ul>
       <p role="status" className="sr-only">
-        {message}
+        {pressed &&
+          (pressed.ok
+            ? `${tiles[pressed.index].hex} copied`
+            : "The browser blocked the clipboard.")}
       </p>
     </>
   );

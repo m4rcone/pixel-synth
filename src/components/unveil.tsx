@@ -16,6 +16,7 @@ export function Unveil({
   size,
   focus,
   fine,
+  whole = false,
   children,
 }: {
   /** The file the picture was made from. */
@@ -24,6 +25,8 @@ export function Unveil({
   size: { width: number; height: number };
   focus?: Focus;
   fine?: boolean;
+  /** The picture isn't cropped: it is all the box holds. */
+  whole?: boolean;
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -66,7 +69,11 @@ export function Unveil({
             onLoad={() => setLoaded(true)}
             className={
               loaded
-                ? cn("crisp-fill image-smooth stage-in", fine && "crisp-fine")
+                ? cn(
+                    "image-smooth stage-in",
+                    whole ? "size-full object-cover" : "crisp-fill",
+                    fine && "crisp-fine",
+                  )
                 : "sr-only"
             }
             style={crispFill(size, focus)}

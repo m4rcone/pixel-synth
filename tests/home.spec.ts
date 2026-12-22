@@ -63,6 +63,33 @@ test("the headline's words change the picture", async ({ page }) => {
   );
 });
 
+test("a look stays until the next one's picture is here", async ({ page }) => {
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route("**/stage/lines.png*", async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.goto("/");
+  await expect(picture(page)).toHaveAttribute(
+    "src",
+    pictureUrl("/stage/ink.png"),
+  );
+  // Longer than a look takes to dissolve in.
+  await pick(page, "Lines");
+  await page.waitForTimeout(600);
+  await expect(stage(page).getByRole("radio", { name: "Lines" })).toBeChecked();
+  await expect(picture(page)).toHaveAttribute(
+    "src",
+    pictureUrl("/stage/ink.png"),
+  );
+  arrive();
+  await expect(picture(page)).toHaveAttribute(
+    "src",
+    pictureUrl("/stage/lines.png"),
+  );
+});
+
 test("a slider draws the picture again, and the link carries it", async ({
   page,
 }) => {

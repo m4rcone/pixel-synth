@@ -14,7 +14,7 @@ import Link from "next/link";
 import { OpenImage, PageDrop } from "@/components/open-image";
 import { focusRing, textLink } from "@/components/ui/link-styles";
 import { paletteStripes } from "@/lib/palettes";
-import { pictureUrl } from "@/lib/picture-url";
+import { pictureLoaded, pictureUrl } from "@/lib/picture-url";
 import {
   isStart,
   STAGE_LOOKS,
@@ -146,7 +146,12 @@ export function Stage({
 
   async function draw(of: StageLook, next: StageValues) {
     const mine = ++turn.current;
-    if (isStart(of, next)) return show(of.id, null);
+    if (isStart(of, next)) {
+      // The look before it stays until then, not the bare photograph.
+      await pictureLoaded(stageLook(of.id).src);
+      if (mine === turn.current) show(of.id, null);
+      return;
+    }
     try {
       const { engine } = await wake();
       if (mine !== turn.current) return;
@@ -200,7 +205,11 @@ export function Stage({
       </div>
 
       <div className="px-page stage-under pt-6 pb-12 md:pt-7 lg:pb-16">
-        <h1 id="stage-title" className="text-heading">
+        <h1
+          id="stage-title"
+          tabIndex={-1}
+          className="text-heading focus:outline-hidden"
+        >
           <span className="sr-only">
             Turn any image into ink, dots, lines, letters or pixels
           </span>

@@ -7,8 +7,8 @@
 /** The editor's file input: an empty editor's, or the one behind Replace. */
 const INPUT = "#image-upload, #image-replace";
 
-/** Long enough for the editor's script on a slow connection. */
-const PATIENCE = 20_000;
+/** Long enough for the editor's script on a very slow connection. */
+const PATIENCE = 60_000;
 
 function whenPresent(selector: string): Promise<HTMLInputElement | null> {
   return new Promise((resolve) => {

@@ -59,8 +59,11 @@ export async function generateMetadata({
   const work = getWork((await params).slug);
   if (!work) return {};
   const { shows } = getWorkGuide(work.slug);
+  const effect = effectName(work.effect).replace(/\b[a-z]/g, (letter) =>
+    letter.toUpperCase(),
+  );
   return pageMetadata({
-    title: `${work.title}: ${effectName(work.effect)} and Its Settings`,
+    title: `${work.title}: ${effect} and Its Settings`,
     description: `${shows}. ${workCaption(work)}. With the original and every setting.`,
     path: `/gallery/${work.slug}`,
   });

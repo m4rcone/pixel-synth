@@ -6,6 +6,7 @@ import { specimen, SPECIMEN_SIZE } from "@/lib/specimens";
 export const alt = "A marble bust dithered with this algorithm";
 export const size = CARD_SIZE;
 export const contentType = "image/png";
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return ALGORITHMS.map(({ slug }) => ({ slug }));

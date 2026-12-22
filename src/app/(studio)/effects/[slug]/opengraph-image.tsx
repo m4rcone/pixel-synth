@@ -8,6 +8,7 @@ import { getWork, workResult, workSettings } from "@/lib/works";
 export const alt = "A picture made with this effect, and its colors";
 export const size = CARD_SIZE;
 export const contentType = "image/png";
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return EFFECTS.map(({ id }) => ({ slug: id }));

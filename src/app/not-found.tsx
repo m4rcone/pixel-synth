@@ -21,6 +21,8 @@ const SHOW_PATH = `(function(){var p=location.pathname;try{p=decodeURIComponent(
 export const metadata: Metadata = {
   title: "Page not found",
   robots: { index: false, follow: true },
+  // Not the home's, which the layout gives every page without its own.
+  alternates: {},
 };
 
 export default function NotFound() {

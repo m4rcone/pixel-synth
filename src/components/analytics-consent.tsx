@@ -41,11 +41,17 @@ function emit() {
 }
 
 function subscribe(listener: () => void) {
+  // The choice was changed in another tab: it is this one's too.
+  const follow = ({ key }: StorageEvent) => {
+    if (key !== STORAGE_KEY && key !== null) return;
+    apply(readConsent());
+    listener();
+  };
   listeners.add(listener);
-  window.addEventListener("storage", listener);
+  window.addEventListener("storage", follow);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", listener);
+    window.removeEventListener("storage", follow);
   };
 }
 
@@ -74,6 +80,17 @@ function clearAnalyticsCookies() {
   }
 }
 
+/** Turns GA on or off in this tab, where it may already be running. */
+function apply(consent: Consent | null) {
+  const granted = consent === "granted";
+  const flags = window as unknown as Record<string, unknown>;
+  flags[`ga-disable-${GA_MEASUREMENT_ID}`] = !granted;
+  window.gtag?.("consent", "update", {
+    analytics_storage: granted ? "granted" : "denied",
+  });
+  if (!granted) clearAnalyticsCookies();
+}
+
 function choose(consent: Consent) {
   memoryConsent = consent;
   try {
@@ -81,18 +98,11 @@ function choose(consent: Consent) {
   } catch {
     // Kept in memory for this page view.
   }
-  // GA may already be running (the choice was changed from the settings).
-  const disableKey = `ga-disable-${GA_MEASUREMENT_ID}`;
-  if (consent === "denied") {
-    (window as unknown as Record<string, unknown>)[disableKey] = true;
-    window.gtag?.("consent", "update", { analytics_storage: "denied" });
-    clearAnalyticsCookies();
-  } else {
-    (window as unknown as Record<string, unknown>)[disableKey] = false;
-    window.gtag?.("consent", "update", { analytics_storage: "granted" });
-  }
+  apply(consent);
   settingsOpen = false;
-  returnFocus?.focus();
+  // The button pressed goes with the banner: its focus goes to the page.
+  const next = returnFocus ?? document.getElementById("main-content");
+  next?.focus({ preventScroll: true });
   returnFocus = null;
   emit();
 }
@@ -158,7 +168,8 @@ function ConsentBanner({ reopened }: { reopened: boolean }) {
       </h2>
       <p className="text-fg-muted text-sm leading-relaxed">
         PixelSynth uses Google Analytics cookies to count visits and see which
-        pages are used. Your images never leave your device either way.
+        pages and tools are used. Your images never leave your device either
+        way.
       </p>
       {/* Two equal choices: neither is the filled one. The privacy link sits
           left of them, and under them on phones. */}

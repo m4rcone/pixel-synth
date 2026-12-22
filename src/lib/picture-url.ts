@@ -12,3 +12,13 @@ export function pictureUrl(path: string) {
     ? `${path}?v=${VERSIONS[folder as keyof typeof VERSIONS]}`
     : path;
 }
+
+/**
+ * Loads a picture ahead of showing it, so that it doesn't come in as a gap.
+ * One that can't be loaded isn't waited for.
+ */
+export async function pictureLoaded(path: string) {
+  const image = new Image();
+  image.src = pictureUrl(path);
+  await image.decode().catch(() => {});
+}

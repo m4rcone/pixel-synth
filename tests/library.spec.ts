@@ -229,6 +229,24 @@ test("a palette's codes are copied, a color or all, and downloaded", async ({
   );
 });
 
+test("a color that can't be copied says so", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"));
+  });
+  await page.goto("/palettes/game-boy");
+  await page.waitForLoadState("networkidle");
+  const color = page
+    .getByRole("list", { name: "Game Boy colors" })
+    .getByRole("button")
+    .first();
+  await color.click();
+  await expect(color).toContainText("Not copied");
+  await expect(
+    page.getByRole("status").filter({ hasText: "blocked the clipboard" }),
+  ).toBeAttached();
+  await expect(color).toContainText("0F380F");
+});
+
 test("a palette opens in the editor in its colors", async ({ page }) => {
   await page.goto("/palettes/nes");
   await page

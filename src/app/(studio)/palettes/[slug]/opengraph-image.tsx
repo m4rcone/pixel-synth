@@ -9,6 +9,7 @@ import {
 export const alt = "A picture dithered in this palette, over its colors";
 export const size = CARD_SIZE;
 export const contentType = "image/png";
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return PALETTE_GUIDES.map(({ slug }) => ({ slug }));

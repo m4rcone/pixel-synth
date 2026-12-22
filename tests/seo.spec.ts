@@ -113,6 +113,32 @@ test("every page has what a search result shows, and only once", async ({
   }
 });
 
+test("an address that isn't there is a 404, and no page's double", async ({
+  request,
+}) => {
+  const page = await request.get("/gallery/not-a-work");
+  expect(page.status()).toBe(404);
+  const html = await page.text();
+  expect(html).toMatch(/<meta name="robots" content="noindex/);
+  expect(html).not.toContain('rel="canonical"');
+
+  // Nor is there a social image for one.
+  for (const path of [
+    `/effects/${EFFECTS[0].id}`,
+    `/algorithms/${ALGORITHMS[0].slug}`,
+    `/palettes/${PALETTE_GUIDES[0].slug}`,
+    `/gallery/${WORKS[0].slug}`,
+  ]) {
+    const [, image] = (await (await request.get(path)).text()).match(
+      /<meta property="og:image" content="([^"]+)"/,
+    )!;
+    const { pathname } = new URL(image);
+    const missing = pathname.replace(path.split("/")[2], "not-one");
+    expect((await request.get(pathname)).status(), pathname).toBe(200);
+    expect((await request.get(missing)).status(), missing).toBe(404);
+  }
+});
+
 test("Open Graph images render", async ({ request }) => {
   for (const path of [
     "/",
