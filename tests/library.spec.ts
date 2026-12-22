@@ -9,6 +9,21 @@ import { canvasColors, imageFile } from "./helpers";
 // The site's own pages: effects, algorithms and palettes. The gallery and the
 // home have specs of their own.
 
+/** Every page but the editor, by kind. */
+const SITE = {
+  "the home and privacy": ["/", "/privacy"],
+  effects: ["/effects", ...EFFECTS.map(({ id }) => `/effects/${id}`)],
+  algorithms: [
+    "/algorithms",
+    ...ALGORITHMS.map(({ slug }) => `/algorithms/${slug}`),
+  ],
+  palettes: [
+    "/palettes",
+    ...PALETTE_GUIDES.map(({ slug }) => `/palettes/${slug}`),
+  ],
+  gallery: ["/gallery", ...WORKS.map(({ slug }) => `/gallery/${slug}`)],
+};
+
 const live = (page: Page) => page.locator('[aria-live="polite"]');
 const algorithm = (page: Page) =>
   page.getByRole("combobox", { name: "Algorithm" });
@@ -20,18 +35,6 @@ const photo = () =>
 test("no link inside the site is broken", async ({ request }) => {
   // About a hundred pages: a development server renders each on request.
   test.setTimeout(180_000);
-  const paths = [
-    "/",
-    "/effects",
-    ...EFFECTS.map(({ id }) => `/effects/${id}`),
-    "/algorithms",
-    ...ALGORITHMS.map(({ slug }) => `/algorithms/${slug}`),
-    "/palettes",
-    ...PALETTE_GUIDES.map(({ slug }) => `/palettes/${slug}`),
-    "/gallery",
-    ...WORKS.map(({ slug }) => `/gallery/${slug}`),
-    "/privacy",
-  ];
   const pages = new Map<string, string>();
   const read = async (path: string) => {
     if (!pages.has(path)) {
@@ -41,7 +44,7 @@ test("no link inside the site is broken", async ({ request }) => {
     }
     return pages.get(path)!;
   };
-  for (const path of paths) await read(path);
+  for (const path of Object.values(SITE).flat()) await read(path);
 
   const links = new Set(
     [...pages].flatMap(([path, html]) =>
@@ -62,6 +65,24 @@ test("no link inside the site is broken", async ({ request }) => {
     else expect(html, link).not.toBe("");
   }
 });
+
+for (const [kind, paths] of Object.entries(SITE)) {
+  test(`no page scrolls sideways, on a phone or a desktop: ${kind}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    for (const path of paths) {
+      await page.goto(path);
+      for (const width of [320, 360, 390, 640, 768, 1024, 1180, 1280, 1920]) {
+        await page.setViewportSize({ width, height: 800 });
+        const needs = await page.evaluate(
+          () => document.documentElement.scrollWidth,
+        );
+        expect(needs, `${path} at ${width} px`).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+}
 
 test("an effect's settings go to the editor with the visitor's image", async ({
   page,

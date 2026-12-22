@@ -282,7 +282,7 @@ function HoldingStill() {
       >
         Decide whether the dots should move
       </h2>
-      <ul className="mt-10 grid gap-x-6 gap-y-12 lg:mt-14 lg:grid-cols-2">
+      <ul className="mt-10 grid gap-x-6 gap-y-12 lg:mt-14 lg:grid-cols-2 xl:gap-x-0">
         {sides.map(({ algorithm, name, text }) => (
           <li key={algorithm}>
             <Loop
@@ -292,7 +292,7 @@ function HoldingStill() {
               height={height}
               alt={`${shows}, in black and white with ${getAlgorithm(algorithm)!.name}`}
               whole={2}
-              className="lg:w-150"
+              className="xl:w-150"
             />
             <h3 className="font-display text-heading mt-4">{name}</h3>
             <p className="text-fg-muted mt-2 max-w-xl leading-relaxed">

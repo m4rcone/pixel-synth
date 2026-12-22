@@ -23,7 +23,7 @@ const LAYOUTS = {
   fifteen: { list: "grid-cols-3 md:grid-cols-5", tile: "min-h-24 md:min-h-32" },
   sixteen: { list: "grid-cols-2 md:grid-cols-8", tile: "min-h-20 md:min-h-40" },
   many: {
-    list: "grid-cols-6 md:grid-cols-9 lg:grid-cols-18",
+    list: "grid-cols-6 md:grid-cols-9 xl:grid-cols-18",
     tile: "min-h-14",
   },
 };
@@ -85,7 +85,7 @@ export function ColorTiles({ name, tiles }: { name: string; tiles: Tile[] }) {
                 "group text-fg-strong focus-visible:outline-fg-strong relative flex cursor-pointer text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-4",
                 tile,
                 many
-                  ? "items-end p-1.5 lg:p-2"
+                  ? "xs:p-1.5 items-end p-1 lg:p-2"
                   : few
                     ? "max-md:items-center max-md:justify-between max-md:px-4 md:flex-col md:justify-between md:p-4"
                     : "flex-col justify-between p-3 md:p-4",
@@ -104,7 +104,15 @@ export function ColorTiles({ name, tiles }: { name: string; tiles: Tile[] }) {
                 )}
               >
                 <span className="sr-only">Copy </span>
-                {copied === index ? "Copied" : hex}
+                {copied === index ? (
+                  "Copied"
+                ) : (
+                  <span>
+                    {/* Six to a row, a small phone has no room for it. */}
+                    <span className={cn(many && "max-xs:hidden")}>#</span>
+                    {hex.slice(1)}
+                  </span>
+                )}
                 {!many && (
                   <span className={cn(!few && "max-lg:hidden")}>
                     <span className="sr-only">RGB </span>

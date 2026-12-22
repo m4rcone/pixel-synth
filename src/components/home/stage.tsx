@@ -104,7 +104,10 @@ export function Stage({
   // The engine's worker leaves with the page.
   useEffect(
     () => () => {
-      void loading.current?.then(({ engine }) => engine.stop());
+      loading.current?.then(
+        ({ engine }) => engine.stop(),
+        () => {},
+      );
       loading.current = null;
     },
     [],
@@ -112,15 +115,22 @@ export function Stage({
 
   /** The engine, loaded once, with the first control reached for. */
   const wake = useCallback(() => {
-    loading.current ??= import("@/lib/stage-engine").then(
-      async ({ startStage, stageLinks }) => {
+    loading.current ??= import("@/lib/stage-engine")
+      .then(async ({ startStage, stageLinks }) => {
         const loaded = { engine: await startStage(), linksTo: stageLinks };
         setTools(loaded);
         return loaded;
-      },
-    );
+      })
+      .catch((error) => {
+        // Lost on the way here: the next change of a control asks again.
+        loading.current = null;
+        throw error;
+      });
     return loading.current;
   }, []);
+
+  /** Loads it ahead of the change; what fails then is told by the change. */
+  const warm = useCallback(() => void wake().catch(() => {}), [wake]);
 
   /** Puts a layer on the stage: over the one shown, or in its place. */
   function show(next: StageLookId, bitmap: ImageBitmap | null) {
@@ -219,10 +229,10 @@ export function Stage({
         <div className="mt-6 grid gap-x-16 gap-y-9 md:mt-8 lg:grid-cols-12">
           <div
             className="flex flex-col gap-5 lg:col-span-7"
-            onPointerEnter={() => void wake()}
+            onPointerEnter={warm}
           >
             <p className="text-fg-muted text-sm">
-              {failed ? "This browser couldn’t draw that here." : look.line}{" "}
+              {failed ? "That couldn’t be drawn on this page." : look.line}{" "}
               <Link href={scene} className={textLink}>
                 Open this look in the editor
               </Link>
@@ -233,7 +243,7 @@ export function Stage({
                   key={`${id} ${slider.key}`}
                   slider={slider}
                   value={current.sliders[slider.key]}
-                  onReach={() => void wake()}
+                  onReach={warm}
                   onChange={(value) =>
                     change({
                       sliders: { ...current.sliders, [slider.key]: value },
@@ -245,7 +255,7 @@ export function Stage({
                 <StageText
                   {...look.text}
                   value={current.text}
-                  onReach={() => void wake()}
+                  onReach={warm}
                   onChange={(text) => change({ text })}
                 />
               )}

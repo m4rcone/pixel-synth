@@ -310,7 +310,7 @@ function GlyphTable({
             Character
           </th>
           {characters.map((character) => (
-            <td key={character} className="px-1 pb-2 text-center">
+            <td key={character} className="xs:px-1 px-0.5 pb-2 text-center">
               <svg
                 viewBox={`0 0 ${CELL.width} ${CELL.height}`}
                 className="bg-well text-fg mx-auto h-8 w-6"
@@ -346,7 +346,7 @@ function GlyphTable({
           {values.map((value, index) => (
             <td
               key={characters[index]}
-              className="text-readout text-fg-muted px-1 text-center"
+              className="text-readout text-fg-muted xs:px-1 px-0.5 text-center"
             >
               {value}
             </td>
@@ -553,7 +553,7 @@ function MatrixTable({
               return (
                 <td
                   key={x}
-                  className="text-readout size-10 text-center"
+                  className="text-readout xs:size-10 size-9 text-center"
                   // Ink over the paper, lighter as the rank rises; it stays
                   // dark enough for the text to keep 5:1. A plain rgb(), so
                   // axe can measure the contrast.

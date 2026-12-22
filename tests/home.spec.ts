@@ -108,6 +108,26 @@ test("a slider draws the picture again, and the link carries it", async ({
   );
 });
 
+test("a control tries again after its engine was lost on the way", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const contrast = stage(page).getByRole("slider", { name: "Contrast" });
+  const lost = stage(page).getByText("That couldn’t be drawn on this page.");
+  const scripts = /\/_next\/static\/chunks\//;
+
+  await page.route(scripts, (route) => route.abort());
+  await contrast.press("End");
+  await expect(lost).toBeVisible();
+  // What it showed stays, with the way into the editor.
+  await expect(picture(page)).toHaveAttribute("src", "/stage/ink.png");
+
+  await page.unroute(scripts);
+  await contrast.press("ArrowLeft");
+  await expect(stage(page).locator("canvas")).toBeVisible();
+  await expect(lost).toBeHidden();
+});
+
 test("the visitor's words and image go to the editor together", async ({
   page,
 }) => {
