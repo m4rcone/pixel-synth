@@ -576,7 +576,9 @@
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* None, not a short one: every element would then fade, in turn, what it
+       inherits (the panel's controls, hidden a level at a time). */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
   /* `*` doesn't reach view-transition pseudo-elements: page changes cut. */

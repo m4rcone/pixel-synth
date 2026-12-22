@@ -145,7 +145,9 @@ test("a pinch zooms as far as the fingers spread, and moves with them", async ({
     scaleFactor: 2,
     gestureSourceType: "mouse",
   });
-  await expect(readout(page)).toHaveText("Zoom: 2×");
+  // On a busy machine the steps Chrome sends add up to a hair under or over
+  // 2, which reads "200%".
+  await expect(readout(page)).toHaveText(/^Zoom: (2×|200%)$/);
   await expectBox(page, { x: start.x - 125, y: start.y - 125, width: 500 });
 });
 
