@@ -1,15 +1,17 @@
 /**
- * The gallery's works: pictures from open collections, and one drawn in
- * code, each with the editor's own recipe. What the editor needs to open one
- * lives here; the credits and copy of the gallery pages, in work-guides.ts.
+ * The gallery's works: scenes made for PixelSynth, photographs and pictures
+ * from open collections, each with the editor's own recipe. What the editor
+ * needs to open one lives here; the credits and copy of the gallery pages,
+ * in work-guides.ts.
  *
- * The originals are inputs, in public/gallery/originals: each collection's
- * file fitted inside 800 × 600 (a few cropped first), the animations as GIFs
- * (256 colors, not dithered). Only the drawn one is generated, with every
- * dithered picture, by scripts/generate-previews.mjs. A slug is the work's
- * title in kebab case and a public URL, /gallery/<slug>: never change one.
+ * The originals are inputs, in public/gallery/originals: JPEGs up to 1200
+ * pixels a side, the animations as GIFs that aren't dithered. Only
+ * Overworld's is generated, with every dithered picture, by
+ * scripts/generate-previews.mjs. A slug is the work's title in kebab case
+ * and a public URL, /gallery/<slug>: never change one.
  */
 
+import type { EffectId } from "@/lib/effects";
 import { exportFileName } from "@/lib/editor/file-name";
 import {
   PRESETS,
@@ -22,27 +24,17 @@ import {
   processedSize,
   resolveScale,
   type EditorSettings,
-  type Filters,
-  type ScreenSettings,
 } from "@/lib/editor/settings";
 import {
-  defaultMatch,
-  type PaletteId,
-  type PaletteMatch,
-} from "@/lib/palettes";
-
-export const WORK_CATEGORIES = [
-  { id: "album-covers", name: "Album covers", singular: "Album cover" },
-  { id: "posters", name: "Posters", singular: "Poster" },
-  { id: "pixel-art", name: "Pixel art", singular: "Pixel art" },
-  { id: "game-assets", name: "Game assets", singular: "Game asset" },
-  { id: "prints", name: "Prints", singular: "Print" },
-  { id: "photography", name: "Photography", singular: "Photograph" },
-  { id: "animations", name: "Animated GIFs", singular: "Animated GIF" },
-] as const;
-
-export type WorkCategory = (typeof WORK_CATEGORIES)[number];
-export type WorkCategoryId = WorkCategory["id"];
+  ascii,
+  filters,
+  ink,
+  inks,
+  mode,
+  palette,
+  screen,
+  type Patch,
+} from "@/lib/patches";
 
 type Size = { width: number; height: number };
 
@@ -50,7 +42,8 @@ export type Work = {
   /** Its address, /gallery/<slug>, and the name of its files. */
   slug: string;
   title: string;
-  category: WorkCategoryId;
+  /** The effect it shows, and the gallery files it under. */
+  effect: EffectId;
   /** The recipe in a few words, under the title on cards. */
   short: string;
   /** The picture the recipe starts from, as the editor opens it. */
@@ -64,7 +57,7 @@ export type Work = {
   /** Pixels processed, like a look's: about this many, or the image's own. */
   resolution: Exclude<LookResolution, "auto">;
   /** What the work changes from the defaults, besides the processing scale. */
-  patch: (base: EditorSettings) => Partial<EditorSettings>;
+  patch: (base: EditorSettings) => Patch;
 };
 
 /** One of the editor's curated looks, as the editor applies it. */
@@ -76,29 +69,6 @@ function look(id: string): Pick<Work, "resolution" | "patch"> {
   const { resolution, patch } = preset;
   return { resolution: resolution === "auto" ? "full" : resolution, patch };
 }
-
-const screen = (patch: Partial<ScreenSettings>) => ({
-  screen: { ...DEFAULT_SETTINGS.screen, ...patch },
-});
-
-const palette = (
-  base: EditorSettings,
-  id: PaletteId,
-  match: PaletteMatch = defaultMatch(id),
-) => ({
-  color: { ...base.color, mode: "palette" as const, palette: id, match },
-});
-
-const ink = (base: EditorSettings, color: string) => ({
-  tones: {
-    ...base.tones,
-    highlights: { ...base.tones.highlights, color },
-  },
-});
-
-const filters = (base: EditorSettings, patch: Partial<Filters>) => ({
-  filters: { ...base.filters, ...patch },
-});
 
 const gameBoy = look("game-boy");
 
@@ -118,262 +88,517 @@ const gif = (width: number, height: number, frames: number, delay: number) => ({
 
 export const WORKS: readonly Work[] = [
   {
+    slug: "kickflip",
+    title: "Kickflip",
+    effect: "halftone",
+    short: "Halftone · red ink · 6 px",
+    original: jpg(960, 1200),
+    resolution: 480 * 600,
+    patch: () => ({
+      algorithm: "halftone",
+      ...screen({ size: 6, angle: 45 }),
+      ...ink("#D7261E", "#F7E9D7"),
+      ...filters({ contrast: 0.3 }),
+    }),
+  },
+  {
+    slug: "liquid",
+    title: "Liquid",
+    effect: "halftone",
+    short: "Halftone · black on lime · 7 px",
+    original: jpg(960, 960),
+    resolution: 600 * 600,
+    patch: () => ({
+      algorithm: "halftone",
+      ...screen({ size: 7, angle: 30 }),
+      ...ink("#C8FF2E", "#111111"),
+      ...filters({ blackPoint: 8 }),
+    }),
+  },
+  {
+    slug: "boombox",
+    title: "Boombox",
+    effect: "halftone",
+    short: "Halftone · blue on pink · 8 px",
+    original: jpg(960, 960),
+    resolution: 600 * 600,
+    patch: () => ({
+      algorithm: "halftone",
+      ...screen({ size: 8, angle: 22.5 }),
+      ...ink("#2B1FE0", "#FFB3D1"),
+      ...filters({ contrast: 0.2, whitePoint: 190 }),
+    }),
+  },
+  {
     slug: "free-flight",
     title: "Free flight",
-    category: "album-covers",
+    effect: "halftone",
     short: "Halftone · 2 inks · 9 px",
     original: jpg(595, 600),
     resolution: "full",
-    patch: (base) => ({
+    patch: () => ({
       algorithm: "halftone",
       ...screen({ size: 9, angle: 45 }),
-      background: "#FF5A1F",
-      ...ink(base, "#16123F"),
-      ...filters(base, { contrast: 0.25 }),
+      ...ink("#16123F", "#FF5A1F"),
+      ...filters({ contrast: 0.25 }),
     }),
   },
   {
-    slug: "antinoos",
-    title: "Antinoos",
-    category: "album-covers",
-    short: "Line Screen · pink on black",
-    original: jpg(600, 600),
-    resolution: "full",
-    patch: (base) => ({
-      algorithm: "line-screen",
-      ...screen({ size: 5, angle: 0, displace: 0.5 }),
-      background: "#0B0B0F",
-      ...ink(base, "#FF4F8B"),
-      ...filters(base, { contrast: 0.35 }),
-    }),
-  },
-  {
-    slug: "stately-saturn",
-    title: "Stately Saturn",
-    category: "album-covers",
-    short: "Bayer 8×8 · 1-bit",
-    original: jpg(369, 600),
-    resolution: "full",
-    patch: () => ({ algorithm: "bayer-8-8" }),
-  },
-  {
-    slug: "the-great-wave",
-    title: "The Great Wave",
-    category: "posters",
-    short: "CMYK · Halftone · 8 px",
-    original: jpg(800, 538),
-    resolution: "full",
-    patch: (base) => ({
+    slug: "rearing-horse",
+    title: "Rearing horse",
+    effect: "halftone",
+    short: "Halftone · diamond dots · 8 px",
+    original: jpg(960, 1200),
+    resolution: 480 * 600,
+    patch: () => ({
       algorithm: "halftone",
-      ...screen({ size: 8 }),
-      color: { ...base.color, mode: "cmyk" },
+      ...screen({ size: 8, angle: 45, shape: "diamond" }),
+      ...ink("#141414", "#FFD23F"),
     }),
   },
   {
-    slug: "divan-japonais",
-    title: "Divan Japonais",
-    category: "posters",
-    short: "Yliluoma · Riso pink & blue",
-    original: jpg(454, 600),
-    resolution: "full",
-    patch: (base) => ({
-      algorithm: "yliluoma",
-      ...palette(base, "riso", "color"),
-    }),
+    slug: "street-rat",
+    title: "Street rat",
+    effect: "halftone",
+    short: "Halftone · Newsprint · 6 px",
+    original: jpg(1200, 900),
+    resolution: 800 * 600,
+    patch: (base) => {
+      const newsprint = look("newsprint").patch(base);
+      return {
+        ...newsprint,
+        ...filters({ ...newsprint.filters, whitePoint: 200 }),
+      };
+    },
   },
   {
-    slug: "jane-avril",
-    title: "Jane Avril",
-    category: "posters",
-    short: "CGA · Bayer 4×4 · 214 × 300",
-    original: jpg(428, 600),
-    resolution: 320 * 200,
-    patch: (base) => ({
-      algorithm: "bayer-4-4",
-      ...palette(base, "cga-cyan-magenta"),
-    }),
-  },
-  {
-    slug: "sunflowers",
-    title: "Sunflowers",
-    category: "posters",
-    short: "Floyd–Steinberg · its own 8 colors",
-    original: jpg(800, 565),
-    resolution: "full",
-    patch: (base) => ({
-      algorithm: "floyd-steinberg",
-      ...palette(base, "extracted"),
-    }),
-  },
-  {
-    slug: "wheat-field-with-cypresses",
-    title: "Wheat Field with Cypresses",
-    category: "pixel-art",
-    short: "PICO-8 · Bayer 2×2 · 125 × 99",
-    original: jpg(758, 600),
-    ...look("pixel-art"),
-  },
-  {
-    slug: "cat-at-the-window",
-    title: "Cat at the window",
-    category: "pixel-art",
-    short: "NES · Bayer 4×4 · 91 × 135",
-    original: jpg(404, 600),
-    resolution: 12288,
-    patch: (base) => ({ algorithm: "bayer-4-4", ...palette(base, "nes") }),
-  },
-  {
-    slug: "irises",
-    title: "Irises",
-    category: "pixel-art",
-    short: "PICO-8 · Bayer 4×4 · 144 × 114",
-    original: jpg(757, 600),
-    resolution: 128 * 128,
-    patch: (base) => ({ algorithm: "bayer-4-4", ...palette(base, "pico8") }),
-  },
-  {
-    slug: "overworld",
-    title: "Overworld",
-    category: "game-assets",
-    short: "Game Boy · Bayer 4×4 · 160 × 144",
-    original: { format: "png", width: 640, height: 576 },
-    ...gameBoy,
-  },
-  {
-    slug: "heart-of-the-andes",
-    title: "Heart of the Andes",
-    category: "game-assets",
-    short: "C64 · Bayer 4×4 · 341 × 188",
-    original: jpg(800, 441),
-    resolution: 320 * 200,
-    patch: (base) => ({
-      algorithm: "bayer-4-4",
-      ...palette(base, "c64"),
-      ...filters(base, { contrast: 0.15, saturation: 1.3 }),
-    }),
-  },
-  {
-    slug: "buzz-aldrin-on-the-moon",
-    title: "Buzz Aldrin on the Moon",
-    category: "game-assets",
-    short: "Game Boy · Bayer 4×4 · 160 × 144",
-    original: jpg(667, 600),
-    resolution: gameBoy.resolution,
-    patch: (base) => ({
-      ...gameBoy.patch(base),
-      ...filters(base, { blackPoint: 50, contrast: 0.25 }),
-    }),
-  },
-  {
-    slug: "frankfort-rose",
-    title: "Frankfort Rose",
-    category: "prints",
-    short: "Stucki · 1 ink · transparent",
-    original: jpg(460, 600),
-    resolution: "full",
-    patch: (base) => ({
-      algorithm: "stucki",
-      background: null,
-      ...ink(base, "#D7263D"),
-      ...filters(base, { whitePoint: 236, contrast: 0.2 }),
-    }),
-  },
-  {
-    slug: "willow-bough",
-    title: "Willow Bough",
-    category: "prints",
-    short: "Void-and-Cluster · Cyanotype",
-    original: jpg(464, 600),
-    resolution: "full",
-    patch: (base) => ({
-      algorithm: "void-and-cluster",
-      ...palette(base, "cyanotype"),
-    }),
-  },
-  {
-    slug: "oriental-poppies",
-    title: "Oriental Poppies",
-    category: "prints",
+    slug: "night-swim",
+    title: "Night swim",
+    effect: "risograph",
     short: "Floyd–Steinberg · Riso pink & blue",
-    original: jpg(423, 600),
-    resolution: "full",
+    original: jpg(1200, 800),
+    resolution: 600 * 400,
     patch: (base) => ({
       algorithm: "floyd-steinberg",
       ...palette(base, "riso"),
     }),
   },
   {
-    slug: "gathering-water-lilies",
-    title: "Gathering Water-Lilies",
-    category: "prints",
-    short: "Void-and-Cluster · Cyanotype",
-    original: jpg(800, 543),
+    slug: "front-row",
+    title: "Front row",
+    effect: "risograph",
+    short: "Bayer 4×4 · 4 inks",
+    original: jpg(960, 640),
+    resolution: 480 * 320,
+    patch: (base) => ({
+      algorithm: "bayer-4-4",
+      ...inks(base, ["#12062B", "#5B1FD1", "#FF5E8A", "#FFE9C9"]),
+    }),
+  },
+  {
+    slug: "gazanias",
+    title: "Gazanias",
+    effect: "risograph",
+    short: "Atkinson · 4 inks",
+    original: jpg(960, 1200),
+    resolution: 480 * 600,
+    patch: (base) => ({
+      algorithm: "atkinson",
+      ...inks(base, ["#0B1F1A", "#1F6B4A", "#FF7A3D", "#FFE3C2"], "color"),
+    }),
+  },
+  {
+    slug: "stairway",
+    title: "Stairway",
+    effect: "risograph",
+    short: "Bayer 8×8 · 4 inks",
+    original: jpg(960, 1200),
+    resolution: 320 * 400,
+    patch: (base) => ({
+      algorithm: "bayer-8-8",
+      ...inks(base, ["#1B1464", "#E4572E", "#FFC857", "#FFF6E0"]),
+    }),
+  },
+  {
+    slug: "long-distance",
+    title: "Long distance",
+    effect: "risograph",
+    short: "Bayer 4×4 · 4 inks",
+    original: jpg(960, 1200),
+    resolution: 320 * 400,
+    patch: (base) => ({
+      algorithm: "bayer-4-4",
+      ...inks(base, ["#2A0E3F", "#8E2A6B", "#FF6B6B", "#FFE3C2"]),
+    }),
+  },
+  {
+    slug: "the-great-wave",
+    title: "The Great Wave",
+    effect: "cmyk-halftone",
+    short: "CMYK · Halftone · 8 px",
+    original: jpg(800, 538),
     resolution: "full",
     patch: (base) => ({
-      algorithm: "void-and-cluster",
-      ...palette(base, "cyanotype"),
+      algorithm: "halftone",
+      ...screen({ size: 8 }),
+      ...mode(base, "cmyk"),
+    }),
+  },
+  {
+    slug: "louder",
+    title: "Louder",
+    effect: "cmyk-halftone",
+    short: "CMYK · Halftone · 7 px",
+    original: jpg(960, 960),
+    resolution: 600 * 600,
+    patch: (base) => ({
+      algorithm: "halftone",
+      ...screen({ size: 7 }),
+      ...mode(base, "cmyk"),
+    }),
+  },
+  {
+    slug: "lemons-and-a-pomegranate",
+    title: "Lemons and a pomegranate",
+    effect: "cmyk-halftone",
+    short: "CMYK · Halftone · 6 px",
+    original: jpg(960, 1200),
+    resolution: 480 * 600,
+    patch: (base) => ({
+      algorithm: "halftone",
+      ...screen({ size: 6 }),
+      ...mode(base, "cmyk"),
+    }),
+  },
+  {
+    slug: "safe-harbor",
+    title: "Safe harbor",
+    effect: "cmyk-halftone",
+    short: "CMYK · Halftone · 3 px out of register",
+    original: jpg(1200, 900),
+    resolution: 800 * 600,
+    patch: (base) => ({
+      algorithm: "halftone",
+      ...screen({ size: 7 }),
+      ...mode(base, "cmyk"),
+      misregister: 3,
+    }),
+  },
+  {
+    slug: "descent",
+    title: "Descent",
+    effect: "cmyk-halftone",
+    short: "RGB · Halftone · 6 px",
+    original: jpg(1024, 768),
+    resolution: 800 * 600,
+    patch: (base) => ({
+      algorithm: "halftone",
+      ...screen({ size: 6 }),
+      ...mode(base, "rgb"),
+    }),
+  },
+  {
+    slug: "good-seats",
+    title: "Good seats",
+    effect: "1-bit",
+    short: "Atkinson · 1-bit",
+    original: jpg(960, 1200),
+    resolution: 480 * 600,
+    patch: () => ({ algorithm: "atkinson" }),
+  },
+  {
+    slug: "parked",
+    title: "Parked",
+    effect: "1-bit",
+    short: "Ostromoukhov · 1-bit",
+    original: jpg(1200, 800),
+    resolution: 720 * 480,
+    patch: () => ({ algorithm: "ostromoukhov" }),
+  },
+  {
+    slug: "ridges",
+    title: "Ridges",
+    effect: "1-bit",
+    short: "Blue Noise · black on paper",
+    original: jpg(960, 640),
+    resolution: 720 * 480,
+    patch: () => ({
+      algorithm: "blue-noise",
+      ...ink("#111111", "#F2EEE3"),
+    }),
+  },
+  {
+    slug: "endgame",
+    title: "Endgame",
+    effect: "1-bit",
+    short: "Two-Row Sierra · red on black",
+    original: jpg(960, 640),
+    resolution: 600 * 400,
+    patch: () => ({
+      algorithm: "two-row-sierra",
+      ...ink("#FF3B2F", "#0D0D0D"),
     }),
   },
   {
     slug: "earthrise",
     title: "Earthrise",
-    category: "photography",
+    effect: "1-bit",
     short: "Atkinson · 1-bit · 483 × 362",
     original: jpg(800, 600),
     ...look("classic-mac"),
   },
   {
-    slug: "rue-estienne",
-    title: "Rue Estienne",
-    category: "photography",
-    short: "Halftone · Newsprint",
-    original: jpg(475, 600),
-    ...look("newsprint"),
+    slug: "small-wave",
+    title: "Small wave",
+    effect: "1-bit",
+    short: "Atkinson · black on white",
+    original: jpg(960, 480),
+    resolution: 800 * 400,
+    patch: () => ({
+      algorithm: "atkinson",
+      ...ink("#000000", "#FFFFFF"),
+      ...filters({ contrast: 0.2 }),
+    }),
   },
   {
     slug: "nikola-tesla",
     title: "Nikola Tesla",
-    category: "photography",
+    effect: "1-bit",
     short: "Floyd–Steinberg · 1-bit",
     original: jpg(448, 600),
     resolution: "full",
     patch: () => ({ algorithm: "floyd-steinberg" }),
   },
   {
-    slug: "the-tetons-and-the-snake-river",
-    title: "The Tetons and the Snake River",
-    category: "photography",
-    short: "Void-and-Cluster · 1-bit",
-    original: jpg(749, 600),
+    slug: "ameyoko",
+    title: "Ameyoko",
+    effect: "pixel-art",
+    short: "PICO-8 · Yliluoma · 320 × 400",
+    original: jpg(768, 960),
+    resolution: 320 * 400,
+    patch: (base) => ({ algorithm: "yliluoma", ...palette(base, "pico8") }),
+  },
+  {
+    slug: "croissant-moon",
+    title: "Croissant moon",
+    effect: "pixel-art",
+    short: "NES · Yliluoma · 240 × 300",
+    original: jpg(960, 1200),
+    resolution: 240 * 300,
+    patch: (base) => ({ algorithm: "yliluoma", ...palette(base, "nes") }),
+  },
+  {
+    slug: "house-cat",
+    title: "House cat",
+    effect: "pixel-art",
+    short: "PICO-8 · Bayer 4×4 · 240 × 135",
+    original: jpg(1200, 675),
+    resolution: 240 * 135,
+    patch: (base) => ({ algorithm: "bayer-4-4", ...palette(base, "pico8") }),
+  },
+  {
+    slug: "back-street",
+    title: "Back street",
+    effect: "pixel-art",
+    short: "CGA · Bayer 4×4 · 320 × 400",
+    original: jpg(768, 960),
+    resolution: 320 * 400,
+    patch: (base) => ({
+      algorithm: "bayer-4-4",
+      ...palette(base, "cga-cyan-magenta"),
+    }),
+  },
+  {
+    slug: "dunes",
+    title: "Dunes",
+    effect: "pixel-art",
+    short: "6 colors · Bayer 4×4 · 320 × 180",
+    original: jpg(960, 540),
+    resolution: 320 * 180,
+    patch: (base) => ({
+      algorithm: "bayer-4-4",
+      ...inks(
+        base,
+        ["#2B0F54", "#AB1F65", "#FF4F69", "#FF8142", "#FFDA45", "#FFF7F8"],
+        "color",
+      ),
+    }),
+  },
+  {
+    slug: "overworld",
+    title: "Overworld",
+    effect: "pixel-art",
+    short: "Game Boy · Bayer 4×4 · 160 × 144",
+    original: { format: "png", width: 640, height: 576 },
+    ...gameBoy,
+  },
+  {
+    slug: "galleon",
+    title: "Galleon",
+    effect: "pixel-art",
+    short: "C64 · Bayer 4×4 · 320 × 240",
+    original: jpg(1200, 900),
+    resolution: 320 * 240,
+    patch: (base) => ({ algorithm: "bayer-4-4", ...palette(base, "c64") }),
+  },
+  {
+    slug: "meow",
+    title: "Meow",
+    effect: "ascii-art",
+    short: "ASCII · its own words",
+    original: jpg(960, 1200),
+    resolution: 480 * 600,
+    patch: () => ({
+      algorithm: "ascii",
+      ...ascii({ size: 1, set: "text", text: "MEOW MEOW PURR " }),
+      ...ink("#FFB3D1", "#120A14"),
+      ...filters({ contrast: 0.15, gamma: 1.3 }),
+    }),
+  },
+  {
+    slug: "stately-saturn",
+    title: "Stately Saturn",
+    effect: "ascii-art",
+    short: "ASCII · digits · amber on black",
+    original: jpg(369, 600),
     resolution: "full",
-    patch: () => ({ algorithm: "void-and-cluster" }),
+    patch: () => ({
+      algorithm: "ascii",
+      ...ascii({ set: "digits" }),
+      ...ink("#FFC857", "#0D0A05"),
+    }),
+  },
+  {
+    slug: "carousel",
+    title: "Carousel",
+    effect: "ascii-art",
+    short: "Edge ASCII · white on black · 40 frames",
+    original: gif(480, 480, 40, 70),
+    resolution: "full",
+    patch: () => ({
+      algorithm: "edge-ascii",
+      ...ascii({ size: 1, edges: 45 }),
+      ...filters({ contrast: 0.2 }),
+    }),
+  },
+  {
+    slug: "lion",
+    title: "Lion",
+    effect: "engraving",
+    short: "Line Screen · orange on black",
+    original: jpg(960, 1200),
+    resolution: 480 * 600,
+    patch: () => ({
+      algorithm: "line-screen",
+      ...screen({ size: 4, angle: 0, displace: 2.4 }),
+      ...ink("#FF5A1F", "#120A06"),
+      ...filters({ blackPoint: 10 }),
+    }),
+  },
+  {
+    slug: "marble",
+    title: "Marble",
+    effect: "engraving",
+    short: "Cross-Hatch · banknote green · 7 px",
+    original: jpg(960, 1200),
+    resolution: 480 * 600,
+    patch: () => ({
+      algorithm: "cross-hatch",
+      ...screen({ size: 7, angle: 45 }),
+      ...ink("#0B3B2E", "#BFE3C0"),
+      ...filters({ contrast: 0.2 }),
+    }),
+  },
+  {
+    slug: "antinoos",
+    title: "Antinoos",
+    effect: "engraving",
+    short: "Line Screen · pink on black",
+    original: jpg(600, 600),
+    resolution: "full",
+    patch: () => ({
+      algorithm: "line-screen",
+      ...screen({ size: 5, angle: 0, displace: 0.5 }),
+      ...ink("#FF4F8B", "#0B0B0F"),
+      ...filters({ contrast: 0.35 }),
+    }),
+  },
+  {
+    slug: "seashell",
+    title: "Seashell",
+    effect: "engraving",
+    short: "Cross-Hatch · navy on paper · 5 px",
+    original: jpg(1200, 900),
+    resolution: 800 * 600,
+    patch: () => ({
+      algorithm: "cross-hatch",
+      ...screen({ size: 5, angle: 30 }),
+      ...ink("#16213E", "#F2EEE3"),
+      ...filters({ contrast: 0.3, whitePoint: 222 }),
+    }),
+  },
+  {
+    slug: "cafe-racer",
+    title: "Cafe racer",
+    effect: "engraving",
+    short: "Line Screen · green on cream · 5 px",
+    original: jpg(1024, 683),
+    resolution: 750 * 500,
+    patch: () => ({
+      algorithm: "line-screen",
+      ...screen({ size: 5, angle: 30 }),
+      ...ink("#0E3B2E", "#FFF1D6"),
+      ...filters({ contrast: 0.3 }),
+    }),
+  },
+  {
+    slug: "open-late",
+    title: "Open late",
+    effect: "engraving",
+    short: "Line Screen · RGB · 5 px",
+    original: jpg(1024, 768),
+    resolution: 720 * 540,
+    patch: (base) => ({
+      algorithm: "line-screen",
+      ...screen({ size: 5, angle: 0 }),
+      ...mode(base, "rgb"),
+      ...filters({ blackPoint: 10, saturation: 1.3 }),
+    }),
+  },
+  {
+    slug: "mercury",
+    title: "Mercury",
+    effect: "dithered-gif",
+    short: "Bayer 4×4 · 4 blues · 48 frames",
+    original: gif(320, 320, 48, 60),
+    resolution: "full",
+    patch: (base) => ({
+      algorithm: "bayer-4-4",
+      ...inks(base, ["#0A0A0A", "#3D3BFF", "#A9B4FF", "#FFFFFF"]),
+    }),
+  },
+  {
+    slug: "turntable",
+    title: "Turntable",
+    effect: "dithered-gif",
+    short: "Line Screen · yellow on black · 40 frames",
+    original: gif(400, 400, 40, 70),
+    resolution: "full",
+    patch: () => ({
+      algorithm: "line-screen",
+      ...screen({ size: 4, angle: 0, displace: 1.4 }),
+      ...ink("#FFD23F", "#111111"),
+      ...filters({ blackPoint: 10 }),
+    }),
   },
   {
     slug: "horse-in-motion",
     title: "Horse in motion",
-    category: "animations",
+    effect: "dithered-gif",
     short: "Game Boy · Bayer 4×4 · 15 frames",
     original: gif(300, 200, 15, 100),
     ...gameBoy,
     resolution: "full",
-  },
-  {
-    slug: "the-earth-in-a-day",
-    title: "The Earth in a day",
-    category: "animations",
-    short: "NES · Bayer 4×4 · 11 frames",
-    original: gif(200, 200, 11, 160),
-    resolution: "full",
-    patch: (base) => ({ algorithm: "bayer-4-4", ...palette(base, "nes") }),
-  },
-  {
-    slug: "a-couple-waltzing",
-    title: "A Couple Waltzing",
-    category: "animations",
-    short: "Riso pink & blue · Bayer 4×4 · 13 frames",
-    original: gif(220, 220, 13, 90),
-    resolution: "full",
-    patch: (base) => ({ algorithm: "bayer-4-4", ...palette(base, "riso") }),
   },
 ];
 
@@ -383,14 +608,8 @@ export function getWork(slug: string): Work | undefined {
   return bySlug.get(slug);
 }
 
-export function getWorkCategory(id: WorkCategoryId): WorkCategory {
-  const category = WORK_CATEGORIES.find((c) => c.id === id);
-  if (!category) throw new Error(`Unknown category: ${id}`);
-  return category;
-}
-
-export function worksIn(category: WorkCategoryId) {
-  return WORKS.filter((work) => work.category === category);
+export function worksWith(effect: EffectId) {
+  return WORKS.filter((work) => work.effect === effect);
 }
 
 export const isAnimated = (work: Work) => work.original.format === "gif";

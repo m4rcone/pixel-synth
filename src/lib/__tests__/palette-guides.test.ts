@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isAlgorithmId } from "@/lib/algorithms";
-import { faqAnswerText, faqStructuredData, type FaqPart } from "@/lib/faq";
-import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
+import { faqAnswerText, faqStructuredData } from "@/lib/faq";
 import {
   getPaletteGuide,
   gplFile,
@@ -14,11 +13,9 @@ import {
   paletteHref,
 } from "@/lib/palette-guides";
 import { parsePalette } from "@/lib/palette-import";
-import { getPalettePreset, isPaletteId } from "@/lib/palettes";
+import { getPalettePreset } from "@/lib/palettes";
 import { siteConfig } from "@/lib/site";
-
-const links = (parts: FaqPart[]) =>
-  parts.flatMap((part) => (typeof part === "string" ? [] : [part.href]));
+import { faqLinks, isKnownHref, linksIn } from "./known-href";
 
 describe.each(PALETTE_GUIDES)("$slug palette guide", (guide) => {
   // Search engines truncate longer snippets.
@@ -44,19 +41,11 @@ describe.each(PALETTE_GUIDES)("$slug palette guide", (guide) => {
       expect(getPaletteGuide(slug)).toBeDefined();
     }
     const hrefs = [
-      ...guide.sections.flatMap((s) => s.paragraphs.flatMap(links)),
-      ...guide.steps.flatMap(links),
-      ...guide.faq.flatMap((entry) => links(entry.answer)),
+      ...guide.sections.flatMap((s) => s.paragraphs.flatMap(linksIn)),
+      ...guide.steps.flatMap(linksIn),
+      ...faqLinks(guide.faq),
     ];
-    for (const href of hrefs) {
-      const algorithm = href.match(/^\/algorithms\/(.+)$/);
-      const page = href.match(/^\/palettes\/(.+)$/);
-      const card = href.match(/^\/palettes#palette-(.+)$/);
-      if (algorithm) expect(isAlgorithmId(algorithm[1])).toBe(true);
-      else if (page) expect(getPaletteGuide(page[1])).toBeDefined();
-      else if (card) expect(isPaletteId(card[1])).toBe(true);
-      else expect(href).toBe(PIXEL_ART_LINK);
-    }
+    for (const href of hrefs) expect(isKnownHref(href), href).toBe(true);
   });
 
   it("offers files and copies the editor's importer reads back exactly", () => {
@@ -71,16 +60,6 @@ describe.each(PALETTE_GUIDES)("$slug palette guide", (guide) => {
         expect(parsed.ok && parsed.colors).toEqual([...new Set(preset.colors)]);
       }
     }
-  });
-
-  // Four cells under the preview, each value in large pixel type.
-  it("sums itself up in four short figures and a headline", () => {
-    expect(guide.stats).toHaveLength(4);
-    for (const { value, label } of guide.stats) {
-      expect(value.length).toBeLessThanOrEqual(8);
-      expect(label.length).toBeLessThanOrEqual(60);
-    }
-    expect(guide.headline).toMatch(/^[A-Z].*\.$/);
   });
 
   it("mirrors the visible FAQ in its structured data", () => {

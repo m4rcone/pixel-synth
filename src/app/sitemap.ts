@@ -1,84 +1,64 @@
 import type { MetadataRoute } from "next";
 import { ALGORITHMS } from "@/lib/algorithms";
+import { getEffectGuide } from "@/lib/effect-guides";
+import { effectHref, EFFECTS } from "@/lib/effects";
+import { EFFECT_FIGURES, PALETTE_FIGURES, type PresetId } from "@/lib/figures";
 import { guidePresets, PALETTE_GUIDES } from "@/lib/palette-guides";
 import { PALETTE_PRESETS } from "@/lib/palettes";
-import { GIF_WORKS } from "@/lib/home-works";
-import {
-  HERO_PHOTO,
-  INSTRUMENT_ORIGINAL,
-  instrumentVariant,
-  palettePreview,
-  PIXEL_ART_PREVIEW,
-} from "@/lib/samples";
-import { ALGORITHM_GUIDES } from "@/lib/algorithm-guides";
-import { absoluteUrl, pageUpdated, siteConfig } from "@/lib/site";
-import { workResult, WORKS } from "@/lib/works";
+import { absoluteUrl, pageUpdated } from "@/lib/site";
+import { specimen } from "@/lib/specimens";
+import { STAGE_LOOKS, stageLook } from "@/lib/stage";
+import { getWork, workResult, WORKS } from "@/lib/works";
 
+const cover = (slug: string) => workResult(getWork(slug)!).src;
+
+/** Every page a search engine should know, with the pictures it is about. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = (path: string, own?: string) =>
-    new Date(pageUpdated(path, own));
+  const page = (path: string, images: readonly string[] = []) => ({
+    url: absoluteUrl(path),
+    lastModified: new Date(pageUpdated(path)),
+    ...(images.length > 0 && {
+      images: images.map((image) => absoluteUrl(image)),
+    }),
+  });
+  const palettePictures = (presets: readonly { id: string }[]) =>
+    presets.map(({ id }) => PALETTE_FIGURES[id as PresetId].src);
 
   return [
-    {
-      url: absoluteUrl("/"),
-      lastModified: lastModified("/"),
-      images: [
-        absoluteUrl(HERO_PHOTO.src),
-        absoluteUrl(instrumentVariant("floyd-steinberg", "1-bit")),
-        absoluteUrl(INSTRUMENT_ORIGINAL.src),
-        ...WORKS.filter((work) =>
-          GIF_WORKS.some((slug) => slug === work.slug),
-        ).map((work) => absoluteUrl(workResult(work).src)),
-        absoluteUrl(siteConfig.previewImage),
-      ],
-    },
-    {
-      url: absoluteUrl("/editor"),
-      lastModified: lastModified("/editor"),
-    },
-    {
-      url: absoluteUrl("/algorithms"),
-      lastModified: lastModified("/algorithms"),
-      images: ALGORITHMS.map((algorithm) => absoluteUrl(algorithm.preview)),
-    },
-    {
-      url: absoluteUrl("/palettes"),
-      lastModified: lastModified("/palettes"),
-      images: [
-        absoluteUrl(PIXEL_ART_PREVIEW.src),
-        ...PALETTE_PRESETS.map((palette) =>
-          absoluteUrl(palettePreview(palette.id)),
-        ),
-      ],
-    },
-    {
-      url: absoluteUrl("/gallery"),
-      lastModified: lastModified("/gallery"),
-      images: WORKS.map((work) => absoluteUrl(workResult(work).still)),
-    },
-    ...WORKS.map((work) => ({
-      url: absoluteUrl(`/gallery/${work.slug}`),
-      lastModified: lastModified("/gallery"),
-      images: [absoluteUrl(workResult(work).src)],
-    })),
-    ...ALGORITHMS.map((algorithm) => ({
-      url: absoluteUrl(`/algorithms/${algorithm.slug}`),
-      lastModified: lastModified(
-        `/algorithms/${algorithm.slug}`,
-        ALGORITHM_GUIDES[algorithm.slug].updated,
-      ),
-      images: [absoluteUrl(algorithm.preview)],
-    })),
-    ...PALETTE_GUIDES.map((guide) => ({
-      url: absoluteUrl(`/palettes/${guide.slug}`),
-      lastModified: lastModified(`/palettes/${guide.slug}`, guide.updated),
-      images: guidePresets(guide).map(({ id }) =>
-        absoluteUrl(palettePreview(id)),
-      ),
-    })),
-    {
-      url: absoluteUrl("/privacy"),
-      lastModified: lastModified("/privacy"),
-    },
+    page(
+      "/",
+      STAGE_LOOKS.map(({ id }) => stageLook(id).src),
+    ),
+    page("/editor"),
+    page(
+      "/effects",
+      EFFECTS.map(({ id }) => cover(getEffectGuide(id).cover.work)),
+    ),
+    ...EFFECTS.map(({ id }) => {
+      const guide = getEffectGuide(id);
+      return page(effectHref(id), [
+        cover(guide.cover.work),
+        ...guide.recipes.map(({ figure }) => EFFECT_FIGURES[figure].src),
+      ]);
+    }),
+    page(
+      "/algorithms",
+      ALGORITHMS.map(({ slug }) => specimen(slug)),
+    ),
+    ...ALGORITHMS.map(({ slug }) =>
+      page(`/algorithms/${slug}`, [specimen(slug)]),
+    ),
+    page("/palettes", palettePictures(PALETTE_PRESETS)),
+    ...PALETTE_GUIDES.map((guide) =>
+      page(`/palettes/${guide.slug}`, palettePictures(guidePresets(guide))),
+    ),
+    page(
+      "/gallery",
+      WORKS.map((work) => workResult(work).still),
+    ),
+    ...WORKS.map((work) =>
+      page(`/gallery/${work.slug}`, [workResult(work).src]),
+    ),
+    page("/privacy"),
   ];
 }

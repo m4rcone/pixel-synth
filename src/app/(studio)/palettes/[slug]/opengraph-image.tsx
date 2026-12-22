@@ -1,18 +1,13 @@
-import { getAlgorithm } from "@/lib/algorithms";
-import { OG_SIZE, renderOgImage } from "@/lib/og-image";
+import { PALETTE_FIGURES, type PresetId } from "@/lib/figures";
+import { CARD_SIZE, renderCard } from "@/lib/og-card";
 import {
   getPaletteGuide,
   guidePresets,
   PALETTE_GUIDES,
 } from "@/lib/palette-guides";
-import {
-  PALETTE_PREVIEW_ALGORITHM,
-  PALETTE_PREVIEW_SIZE,
-  palettePreview,
-} from "@/lib/samples";
 
-export const alt = "A synthwave sunset dithered with this color palette";
-export const size = OG_SIZE;
+export const alt = "A picture dithered in this palette, over its colors";
+export const size = CARD_SIZE;
 export const contentType = "image/png";
 
 export function generateStaticParams() {
@@ -26,14 +21,10 @@ export default async function OpengraphImage({
 }) {
   const guide = getPaletteGuide((await params).slug)!;
   const [{ preset }] = guidePresets(guide);
-  return renderOgImage({
-    // The page's eyebrow: group and year.
-    eyebrow: `${preset.group} · ${guide.facts.year}`,
+  return renderCard({
     title: `${guide.name} palette`,
-    subtitle: `${preset.colors.length} colors with every hex code, and a free tool to dither any image to them.`,
-    image: palettePreview(preset.id),
-    imageSize: PALETTE_PREVIEW_SIZE,
+    text: `Its ${preset.colors.length} colors, with every hex code, and a free editor that dithers images to them.`,
+    pictures: [PALETTE_FIGURES[preset.id as PresetId]],
     colors: preset.colors,
-    caption: `${getAlgorithm(PALETTE_PREVIEW_ALGORITHM)?.shortName} · ${preset.name}`,
   });
 }

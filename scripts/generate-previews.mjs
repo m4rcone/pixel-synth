@@ -1,36 +1,29 @@
 // Regenerates every derived image with the real pipeline, so the site always
 // shows what the editor produces:
-//   public/specimens/      the algorithm specimen (a CRT terminal on a table,
-//                          scripts/specimen-scene.mjs), every algorithm's
-//                          preview of it and the picker's swatches (a gray
-//                          ramp per algorithm, in one sprite)
-//   public/samples/        sample image (a synthwave sunset, scripts/sample-scene.mjs)
-//                          and its animated version (GIF)
-//   public/palettes/       palette previews of the sample, pixel art preset
-//   public/landing/        the sample and the landing instrument's work
-//                          through every algorithm × palette pair, the
-//                          instrument's work in CMYK and RGB, the hero
-//                          photo (public/hero/, an input) in five looks and
-//                          the print chapter's figures
-//                          (src/lib/home-figures.ts): parts of gallery
-//                          works as plates, vector dots, a knockout, a
-//                          misregistered print and a tile, and the dot
-//                          shapes over a ramp
-//   src/data/sample-extracted-palette.json  colors of the "From image" preview
-//   src/app/icon.svg, favicon.ico, apple-icon.png and public/icons/
-//                          the app icons, from the mark in src/lib/brand.ts
-//   public/no-signal.png   the 404 page's static
+//   public/samples/        the editor's sample image (a synthwave sunset,
+//                          scripts/sample-scene.mjs) and its animation
+//   public/specimens/      a CRT terminal on a table (specimen-scene.mjs)
+//                          through every algorithm, and the picker's swatches
+//                          (a gray ramp per algorithm, in one sprite)
+//   public/bust/           the portrait the algorithms are compared on
+//                          (src/lib/specimens.ts)
+//   public/stage/          the home's stage: its photo and the five looks it
+//                          opens with (src/lib/stage.ts)
+//   public/figures/, public/palettes/
+//                          the pages' figures (src/lib/figures.ts): the
+//                          effects' recipes, a picture per palette, a print
+//                          and its plates, a GIF dithered two ways
 //   public/gallery/        the gallery's works (src/lib/works.ts) dithered
 //                          with their recipes, the cards' pictures, and the
 //                          animations' GIFs and first frames; and the drawn
 //                          work's original (scripts/overworld-scene.mjs)
-//   src/data/work-palettes.json  the colors works take from themselves
+//   public/not-found-*.png the 404 page's picture (src/lib/not-found.ts)
+//   src/data/*-palettes.json  the colors pictures take from themselves
+//   src/app/icon.svg, favicon.ico, apple-icon.png and public/icons/
+//                          the app icons, from the mark in src/lib/brand.ts
 //
-//   node scripts/generate-previews.mjs           everything
-//   node scripts/generate-previews.mjs --icons   the app icons only
-//   node scripts/generate-previews.mjs --no-signal    the 404 page's static only
-//   node scripts/generate-previews.mjs --gallery      the gallery only
-//   node scripts/generate-previews.mjs --figures      the print chapter's figures only
+//   node scripts/generate-previews.mjs    everything, or one of these alone:
+//     --icons  --not-found  --gallery  --figures  --stage  --specimens
 import {
   mkdirSync,
   readdirSync,
@@ -151,54 +144,24 @@ async function loadDefaults() {
   return { ...DEFAULT_SETTINGS, scale: 1, ascii: { ...ascii, size: 1 } };
 }
 
-/**
- * The 404 page's static: a dim gray field crossed by a brighter rolling bar,
- * each row a little off, through the Random dither. Seeded, so it comes out
- * the same every time.
- */
-async function renderNoSignal() {
-  const { NO_SIGNAL } = await server.ssrLoadModule("/src/lib/samples.ts");
+/** The 404 page's picture, in the words it stands for. */
+async function renderNotFound() {
+  const sharp = await loadSharp();
+  const { NOT_FOUND, notFoundSettings } = await server.ssrLoadModule(
+    "/src/lib/not-found.ts",
+  );
   const { renderPixels } = await server.ssrLoadModule(
     "/src/lib/editor/pipeline.ts",
   );
-  const defaults = await loadDefaults();
-  const { width, height } = NO_SIGNAL;
-  const field = {
-    width,
-    height,
-    data: new Uint8ClampedArray(width * height * 4),
-  };
-  // mulberry32: each row's offset.
-  let state = 404;
-  const random = () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const smooth = (from, to, t) => {
-    const x = Math.min(1, Math.max(0, (t - from) / (to - from)));
-    return x * x * (3 - 2 * x);
-  };
-  for (let y = 0; y < height; y++) {
-    const t = (y + 0.5) / height;
-    const bar = smooth(0.5, 0.56, t) * (1 - smooth(0.63, 0.69, t));
-    const level = 0.46 + 0.4 * bar + (random() - 0.5) * 0.1;
-    const value = Math.round(255 * Math.min(1, Math.max(0, level)));
-    for (let x = 0; x < width; x++) {
-      field.data.set([value, value, value, 255], (y * width + x) * 4);
-    }
+  for (const cut of NOT_FOUND) {
+    const scene = join(root, "src/assets/not-found", `${cut.id}.jpg`);
+    const { pixels } = renderPixels(
+      await decodeImage(sharp(scene)),
+      notFoundSettings(),
+      { dither: true },
+    );
+    await writePng(cut.src, pixels, cut);
   }
-  const { pixels } = renderPixels(
-    field,
-    { ...defaults, algorithm: "random-dither" },
-    { dither: true },
-  );
-  writeFileSync(
-    join(root, "public", NO_SIGNAL.src.slice(1)),
-    encodePng(pixels),
-  );
-  console.log(`→ ${NO_SIGNAL.src}`);
 }
 
 /**
@@ -242,6 +205,9 @@ async function renderGallery() {
     workResult,
     workSettings,
   } = await server.ssrLoadModule("/src/lib/works.ts");
+  const { hungPicture } = await server.ssrLoadModule(
+    "/src/lib/gallery-wall.ts",
+  );
   const { renderAnimation, renderPixels } = await server.ssrLoadModule(
     "/src/lib/editor/pipeline.ts",
   );
@@ -285,12 +251,13 @@ async function renderGallery() {
     overworld.original,
   );
 
-  // The colors a work takes from itself, for pages that show them.
-  const palettes = {};
   for (const work of WORKS) {
     const original = workOriginal(work);
     const settings = workSettings(work);
     const result = workResult(work);
+    // Enlarged for the gallery's wall, where its page enlarges it.
+    const hung = hungPicture(work);
+    const scale = hung.width / result.width;
     // The source and the work, each its first frame for an animation.
     let source;
     let dithered;
@@ -303,27 +270,28 @@ async function renderGallery() {
       }
       source = animation.frames[0];
       sameSize(original.src, source, original);
-      const { frames, palette } = renderAnimation(animation.frames, settings, {
+      const { frames } = renderAnimation(animation.frames, settings, {
         dither: true,
       });
-      if (settings.color.palette === "extracted") palettes[work.slug] = palette;
-      writeFileSync(
-        file(result.src),
-        encodeAnimation(frames, animation.delays, 0),
-      );
-      console.log(`→ ${result.src}`);
+      for (const [path, factor] of [
+        [result.src, 1],
+        ...(hung.src === result.src ? [] : [[hung.src, scale]]),
+      ]) {
+        const { delays } = animation;
+        writeFileSync(file(path), encodeAnimation(frames, delays, 0, factor));
+        console.log(`→ ${path}`);
+      }
       dithered = frames[0];
       await write(result.still, dithered, result);
       await write(original.still, source, original);
     } else {
       source = await decode(file(original.src));
       sameSize(original.src, source, original);
-      const rendered = renderPixels(source, settings, { dither: true });
-      if (settings.color.palette === "extracted") {
-        palettes[work.slug] = rendered.palette;
-      }
-      dithered = rendered.pixels;
+      dithered = renderPixels(source, settings, { dither: true }).pixels;
       await write(result.src, dithered, result);
+    }
+    if (hung.still !== result.still) {
+      await write(hung.still, dithered, hung, scale);
     }
     // The card: the work enlarged, or rendered again at the card's size.
     const card = workCard(work);
@@ -339,33 +307,117 @@ async function renderGallery() {
       await write(card.src, pixels, card, card.enlarge);
     }
   }
-  writeFileSync(
-    join(root, "src/data/work-palettes.json"),
-    JSON.stringify(palettes, null, 2) + "\n",
+}
+
+/** Where a page's path is on disk. */
+const publicFile = (path) => join(root, "public", path.slice(1));
+
+/**
+ * Writes `pixels`, which must come out at `size`, with the editor's own
+ * encoder: a palette PNG where the colors allow.
+ */
+async function writePng(path, pixels, size) {
+  if (pixels.width !== size.width || pixels.height !== size.height) {
+    throw new Error(
+      `${path} is ${pixels.width} × ${pixels.height}, not ${size.width} × ${size.height}`,
+    );
+  }
+  const png = await server.ssrLoadModule("/src/lib/editor/png.ts");
+  const blob = await png.encodePng(pixels);
+  mkdirSync(dirname(publicFile(path)), { recursive: true });
+  writeFileSync(publicFile(path), Buffer.from(await blob.arrayBuffer()));
+  console.log(`→ ${path}`);
+}
+
+/** The home's stage: its picture through each look, as the look starts. */
+async function renderStage() {
+  const sharp = await loadSharp();
+  const { STAGE_LOOKS, STAGE_PHOTO, stageLook, stageStart } =
+    await server.ssrLoadModule("/src/lib/stage.ts");
+  const { stageSettings } = await server.ssrLoadModule(
+    "/src/lib/stage-engine.ts",
   );
-  console.log("→ src/data/work-palettes.json");
+  const { renderPixels } = await server.ssrLoadModule(
+    "/src/lib/editor/pipeline.ts",
+  );
+  const photo = await decodeImage(sharp(publicFile(STAGE_PHOTO.src)));
+  for (const look of STAGE_LOOKS) {
+    const settings = stageSettings(look, stageStart(look));
+    const { pixels } = renderPixels(photo, settings, { dither: true });
+    const size = stageLook(look.id);
+    await writePng(size.src, pixels, size);
+  }
+}
+
+/** The bust the algorithms are compared on, through each of them. */
+async function renderSpecimens() {
+  const sharp = await loadSharp();
+  const {
+    SPECIMEN_ORIGINAL,
+    SPECIMEN_SIZE,
+    SPECIMEN_WORK,
+    largeSpecimen,
+    specimen,
+    specimenSettings,
+  } = await server.ssrLoadModule("/src/lib/specimens.ts");
+  const { ALGORITHMS } = await server.ssrLoadModule("/src/lib/algorithms.ts");
+  const { getWork, workOriginal } =
+    await server.ssrLoadModule("/src/lib/works.ts");
+  const { renderPixels } = await server.ssrLoadModule(
+    "/src/lib/editor/pipeline.ts",
+  );
+  const folder = dirname(publicFile(SPECIMEN_ORIGINAL));
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  const bust = sharp(publicFile(workOriginal(getWork(SPECIMEN_WORK)).src));
+  // Twice the size: it is shown smooth, on dense screens too.
+  await bust
+    .clone()
+    .resize(SPECIMEN_SIZE.width * 2, SPECIMEN_SIZE.height * 2)
+    .jpeg({ quality: 82, mozjpeg: true })
+    .toFile(publicFile(SPECIMEN_ORIGINAL));
+  console.log(`→ ${SPECIMEN_ORIGINAL}`);
+  const source = await decodeImage(bust);
+  for (const { slug } of ALGORITHMS) {
+    const own = { src: specimen(slug), ...SPECIMEN_SIZE };
+    const large = largeSpecimen(slug);
+    for (const size of large.src === own.src ? [own] : [own, large]) {
+      const settings = specimenSettings(slug, size.width);
+      const { pixels } = renderPixels(source, settings, { dither: true });
+      await writePng(size.src, pixels, size);
+    }
+  }
 }
 
 /**
- * The landing's print figures (src/lib/home-figures.ts): each a part of a
- * gallery work's original, through the figure's own settings. The plates
- * are the separation's own masks, the vector dots the SVG export's own
- * file.
+ * The pages' figures (src/lib/figures.ts): each a part of a gallery work's
+ * original, through the figure's own settings. The plates are the
+ * separation's own masks, the vector dots the SVG export's own file.
  */
 async function renderFigures() {
   const sharp = await loadSharp();
   const {
-    HOME_FIGURES,
-    DOTS_FIGURE,
-    PLATES_FIGURE,
-    PLATES_SHEET,
-    SHAPES_FIGURE,
+    EFFECT_FIGURES,
+    OWN_FIGURES,
+    GIF_FIGURE,
+    PALETTE_FIGURES,
+    PRINT,
+    PRINT_DOTS,
     figureSettings,
-  } = await server.ssrLoadModule("/src/lib/home-figures.ts");
-  const { WORKS, workOriginal } =
+    figureWork,
+    paletteExample,
+    printPlate,
+  } = await server.ssrLoadModule("/src/lib/figures.ts");
+  const { PALETTE_GUIDES } = await server.ssrLoadModule(
+    "/src/lib/palette-guides.ts",
+  );
+  const { getWork, workOriginal } =
     await server.ssrLoadModule("/src/lib/works.ts");
-  const { renderPixels } = await server.ssrLoadModule(
+  const { renderAnimation, renderPixels } = await server.ssrLoadModule(
     "/src/lib/editor/pipeline.ts",
+  );
+  const { decodeAnimation, encodeAnimation } = await server.ssrLoadModule(
+    "/src/lib/editor/animation.ts",
   );
   const { renderSeparation } = await server.ssrLoadModule(
     "/src/lib/editor/separation.ts",
@@ -373,127 +425,89 @@ async function renderFigures() {
   const { inkShapes, separationSvg } = await server.ssrLoadModule(
     "/src/lib/editor/export-svg.ts",
   );
-  const defaults = await loadDefaults();
-  const png = await server.ssrLoadModule("/src/lib/editor/png.ts");
+  for (const folder of ["figures", "palettes"]) {
+    rmSync(join(root, "public", folder), { recursive: true, force: true });
+  }
 
-  const file = (path) => join(root, "public", path.slice(1));
-  /** Writes `pixels`, which must come out at `size`, with the editor's encoder. */
-  const write = async (path, pixels, size) => {
-    if (pixels.width !== size.width || pixels.height !== size.height) {
-      throw new Error(
-        `${path} is ${pixels.width} × ${pixels.height}, not ${size.width} × ${size.height}`,
-      );
-    }
-    const blob = await png.encodePng(pixels);
-    mkdirSync(dirname(file(path)), { recursive: true });
-    writeFileSync(file(path), Buffer.from(await blob.arrayBuffer()));
-    console.log(`→ ${path}`);
-  };
-  /** The part of its work's original a figure shows. */
-  const part = (figure) => {
-    const work = WORKS.find(({ slug }) => slug === figure.work);
-    return decodeImage(
-      sharp(file(workOriginal(work).src)).extract(figure.region),
+  const open = (figure) =>
+    decodeImage(
+      sharp(publicFile(workOriginal(figureWork(figure)).src)).extract(
+        figure.region,
+      ),
     );
-  };
-
-  for (const figure of HOME_FIGURES) {
-    const source = await part(figure);
+  const render = async (figure) => {
     const settings = figureSettings(figure);
-    if (figure === PLATES_FIGURE) {
-      // Each plate in its ink on white, side by side.
-      const { separation } = renderSeparation(source, settings);
-      const { width, height, inks } = separation;
-      const { columns, rows } = PLATES_SHEET;
-      if (inks.length !== columns * rows) {
-        throw new Error(`${figure.src} has ${inks.length} plates`);
-      }
-      const sheet = {
-        width: width * columns,
-        height: height * rows,
-        data: new Uint8ClampedArray(width * columns * height * rows * 4).fill(
-          255,
-        ),
-      };
-      inks.forEach((ink, n) => {
-        const rgba = [...hexRgb(ink.color), 255];
-        const left = (n % columns) * width;
-        const top = Math.floor(n / columns) * height;
-        for (let y = 0; y < height; y++) {
-          for (let x = 0; x < width; x++) {
-            if (!ink.mask[y * width + x]) continue;
-            sheet.data.set(rgba, ((top + y) * sheet.width + left + x) * 4);
-          }
-        }
-      });
-      await write(figure.src, sheet, {
-        width: figure.width * columns,
-        height: figure.height * rows,
-      });
-      continue;
-    }
-    await write(
-      figure.src,
-      renderPixels(source, settings, { dither: true }).pixels,
-      figure,
-    );
-    if (figure === DOTS_FIGURE) {
-      // The same detail as the SVG export writes it.
-      const { separation, pixels } = renderSeparation(source, settings);
-      const shapes = inkShapes(pixels, settings, separation);
-      writeFileSync(
-        file(figure.svg),
-        separationSvg(separation, shapes).join(""),
-      );
-      console.log(`→ ${figure.svg}`);
-    }
-  }
+    const { pixels, palette } = renderPixels(await open(figure), settings, {
+      dither: true,
+    });
+    await writePng(figure.src, pixels, figure);
+    return palette;
+  };
 
-  // The dot shapes: one ramp, light at the top, through each of them.
-  const { shapes, ramp, screen, ink, paper } = SHAPES_FIGURE;
-  const column = SHAPES_FIGURE.width / shapes.length;
-  const tones = {
-    width: column,
-    height: SHAPES_FIGURE.height,
-    data: new Uint8ClampedArray(column * SHAPES_FIGURE.height * 4),
-  };
-  for (let y = 0; y < tones.height; y++) {
-    const value = Math.round(
-      ramp.from + ((ramp.to - ramp.from) * y) / (tones.height - 1),
-    );
-    for (let x = 0; x < column; x++) {
-      tones.data.set([value, value, value, 255], (y * column + x) * 4);
+  // The colors a figure takes from its picture, for the page that shows them.
+  const palettes = {};
+  const figures = { ...EFFECT_FIGURES, ...OWN_FIGURES };
+  for (const [id, figure] of Object.entries(figures)) {
+    const palette = await render(figure);
+    if (figureSettings(figure).color.palette === "extracted") {
+      palettes[id] = palette;
     }
   }
-  const sheet = {
-    width: SHAPES_FIGURE.width,
-    height: SHAPES_FIGURE.height,
-    data: new Uint8ClampedArray(SHAPES_FIGURE.width * SHAPES_FIGURE.height * 4),
-  };
-  shapes.forEach(({ id }, n) => {
-    const { pixels } = renderPixels(
-      tones,
-      {
-        ...defaults,
-        algorithm: "halftone",
-        screen: { ...defaults.screen, ...screen, shape: id },
-        // Ink on paper: the dots mark the dark tones.
-        background: paper,
-        tones: {
-          ...defaults.tones,
-          highlights: { ...defaults.tones.highlights, color: ink },
-        },
-      },
+  for (const figure of Object.values(PALETTE_FIGURES)) await render(figure);
+  for (const { palettes: shown, examples } of PALETTE_GUIDES) {
+    for (const algorithm of examples) {
+      await render(paletteExample(shown[0].id, algorithm));
+    }
+  }
+  writeFileSync(
+    join(root, "src/data/figure-palettes.json"),
+    JSON.stringify(palettes, null, 2) + "\n",
+  );
+  console.log("→ src/data/figure-palettes.json");
+
+  // The print, then an ink at a time, in register.
+  await render(PRINT);
+  const { separation } = renderSeparation(
+    await open(PRINT),
+    figureSettings(PRINT),
+  );
+  for (const { name, color, mask } of separation.inks) {
+    const plate = { width: separation.width, height: separation.height };
+    const data = new Uint8ClampedArray(mask.length * 4).fill(255);
+    mask.forEach((inked, p) => inked && data.set(hexRgb(color), p * 4));
+    await writePng(printPlate(name), { ...plate, data }, PRINT);
+  }
+  // A detail of it, as pixels and as the SVG export writes it.
+  await render(PRINT_DOTS);
+  const dots = figureSettings(PRINT_DOTS);
+  const detail = renderSeparation(await open(PRINT_DOTS), dots);
+  writeFileSync(
+    publicFile(PRINT_DOTS.svg),
+    separationSvg(
+      detail.separation,
+      inkShapes(detail.pixels, dots, detail.separation),
+    ).join(""),
+  );
+  console.log(`→ ${PRINT_DOTS.svg}`);
+
+  // One animation, ordered and diffused.
+  const animation = decodeAnimation(
+    readFileSync(publicFile(workOriginal(getWork(GIF_FIGURE.work)).src)),
+  );
+  const defaults = await loadDefaults();
+  for (const [algorithm, path] of Object.entries(GIF_FIGURE.versions)) {
+    const { frames } = renderAnimation(
+      animation.frames,
+      { ...defaults, algorithm },
       { dither: true },
     );
-    for (let y = 0; y < pixels.height; y++) {
-      sheet.data.set(
-        pixels.data.subarray(y * column * 4, (y + 1) * column * 4),
-        (y * sheet.width + n * column) * 4,
-      );
-    }
-  });
-  await write(SHAPES_FIGURE.src, sheet, SHAPES_FIGURE);
+    writeFileSync(
+      publicFile(`${path}.gif`),
+      encodeAnimation(frames, animation.delays, 0),
+    );
+    console.log(`→ ${path}.gif`);
+    await writePng(`${path}.png`, frames[0], GIF_FIGURE);
+  }
 }
 
 try {
@@ -505,8 +519,16 @@ try {
     await renderFigures();
     process.exit(0);
   }
-  if (process.argv.includes("--no-signal")) {
-    await renderNoSignal();
+  if (process.argv.includes("--stage")) {
+    await renderStage();
+    process.exit(0);
+  }
+  if (process.argv.includes("--specimens")) {
+    await renderSpecimens();
+    process.exit(0);
+  }
+  if (process.argv.includes("--not-found")) {
+    await renderNotFound();
     process.exit(0);
   }
 
@@ -537,7 +559,7 @@ try {
   );
   if (process.argv.includes("--icons")) process.exit(0);
 
-  await renderNoSignal();
+  await renderNotFound();
 
   const { ALGORITHMS, ALGORITHM_SWATCHES, PREVIEW_SOURCE, PREVIEW_SIZE } =
     await server.ssrLoadModule("/src/lib/algorithms.ts");
@@ -609,32 +631,20 @@ try {
   );
   console.log(`swatches → ${ALGORITHM_SWATCHES.src}`);
 
-  // Sample image and palette previews.
-  const {
-    SAMPLE_IMAGE,
-    PALETTE_PREVIEW_SIZE,
-    PIXEL_ART_PREVIEW,
-    PALETTE_PREVIEW_ALGORITHM,
-    EXTRACTED_PREVIEW_COLORS,
-    palettePreview,
-  } = await server.ssrLoadModule("/src/lib/samples.ts");
-  const { PALETTE_PRESETS } = await server.ssrLoadModule(
-    "/src/lib/palettes.ts",
+  // The editor's sample images.
+  const { SAMPLE_IMAGE, ANIMATED_SAMPLE } = await server.ssrLoadModule(
+    "/src/lib/samples.ts",
   );
-
-  const sample = makeSampleScene(SAMPLE_IMAGE.width, SAMPLE_IMAGE.height);
-  const write = (path, pixels) => {
-    const file = join(root, "public", path.slice(1));
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, encodePng(pixels));
-    console.log(`→ ${path}`);
-  };
-  write(SAMPLE_IMAGE.src, sample);
+  mkdirSync(join(root, "public", "samples"), { recursive: true });
+  writeFileSync(
+    publicFile(SAMPLE_IMAGE.src),
+    encodePng(makeSampleScene(SAMPLE_IMAGE.width, SAMPLE_IMAGE.height)),
+  );
+  console.log(`→ ${SAMPLE_IMAGE.src}`);
 
   // Animated sample: the grid rolls and the sun's stripes move once per
   // loop. One 256-color palette for every frame, nearest color only
   // (dithering is the editor's job).
-  const { ANIMATED_SAMPLE } = await server.ssrLoadModule("/src/lib/samples.ts");
   const { renderAnimation } = await server.ssrLoadModule(
     "/src/lib/editor/pipeline.ts",
   );
@@ -672,181 +682,8 @@ try {
   );
   console.log(`→ ${ANIMATED_SAMPLE.src}`);
 
-  const previewScale = PALETTE_PREVIEW_SIZE.width / SAMPLE_IMAGE.width;
-  const renderPalette = (
-    color,
-    algorithm = PALETTE_PREVIEW_ALGORITHM,
-    scale = previewScale,
-  ) =>
-    renderPixels(
-      sample,
-      {
-        ...defaults,
-        algorithm,
-        scale,
-        color: { ...defaults.color, mode: "palette", ...color },
-      },
-      { dither: true },
-    );
-
-  for (const preset of PALETTE_PRESETS) {
-    write(
-      palettePreview(preset.id),
-      renderPalette({ palette: preset.id, match: preset.match }).pixels,
-    );
-  }
-
-  const extracted = renderPalette({
-    palette: "extracted",
-    match: "color",
-    extractCount: EXTRACTED_PREVIEW_COLORS,
-  });
-  write(palettePreview("extracted"), extracted.pixels);
-  writeFileSync(
-    join(root, "src/data/sample-extracted-palette.json"),
-    JSON.stringify(extracted.palette, null, 2) + "\n",
-  );
-
-  const { PIXEL_ART_PRESET } = await server.ssrLoadModule(
-    "/src/lib/editor/pixel-art.ts",
-  );
-  write(
-    PIXEL_ART_PREVIEW.src,
-    renderPalette(
-      { palette: PIXEL_ART_PRESET.palette, match: PIXEL_ART_PRESET.match },
-      PIXEL_ART_PRESET.algorithm,
-      PIXEL_ART_PREVIEW.scale,
-    ).pixels,
-  );
-  // Every algorithm × palette pair of a picture at VARIANT_SIZE: the
-  // sample's, for the palette pages, with its undithered original; and the
-  // landing instrument's, from a gallery work cropped to 3:2, with the crop.
-  const {
-    VARIANT_ALGORITHMS,
-    VARIANT_PALETTES,
-    VARIANT_SIZE,
-    SAMPLE_ORIGINAL,
-    sampleVariant,
-    INSTRUMENT_WORK,
-    INSTRUMENT_ORIGINAL,
-    instrumentVariant,
-    PROCESS_MODES,
-    instrumentProcess,
-    HERO_PHOTO,
-    HERO_SIZE,
-    HERO_LOOKS,
-    heroLook,
-  } = await server.ssrLoadModule("/src/lib/samples.ts");
-  // The look of a variant, shared with the instrument's live tuning.
-  const { variantSettings } = await server.ssrLoadModule(
-    "/src/lib/instrument-engine.ts",
-  );
-  const pairs = VARIANT_ALGORITHMS.flatMap((algorithm) =>
-    VARIANT_PALETTES.map((palette) => [algorithm, palette]),
-  );
-  rmSync(join(root, "public", "landing"), { recursive: true, force: true });
-  write(
-    SAMPLE_ORIGINAL.src,
-    makeSampleScene(SAMPLE_ORIGINAL.width, SAMPLE_ORIGINAL.height, {
-      samples: 3,
-    }),
-  );
-  for (const [algorithm, palette] of pairs) {
-    const scale = VARIANT_SIZE.width / SAMPLE_IMAGE.width;
-    write(
-      sampleVariant(algorithm, palette),
-      renderPixels(sample, variantSettings(algorithm, palette, scale), {
-        dither: true,
-      }).pixels,
-    );
-  }
-
-  // The landing's pictures through the editor's own encoder: a palette PNG
-  // where the colors allow, a fraction of the size.
-  const png = await server.ssrLoadModule("/src/lib/editor/png.ts");
-  const publicFile = (path) => join(root, "public", path.slice(1));
-  const writeIndexed = async (path, pixels, size) => {
-    if (pixels.width !== size.width || pixels.height !== size.height) {
-      throw new Error(
-        `${path} is ${pixels.width} × ${pixels.height}, not ${size.width} × ${size.height}`,
-      );
-    }
-    const blob = await png.encodePng(pixels);
-    mkdirSync(dirname(publicFile(path)), { recursive: true });
-    writeFileSync(publicFile(path), Buffer.from(await blob.arrayBuffer()));
-    console.log(`→ ${path}`);
-  };
-  const sharp = await loadSharp();
-  const { WORKS, workOriginal } =
-    await server.ssrLoadModule("/src/lib/works.ts");
-  const instrumentWork = WORKS.find((work) => work.slug === INSTRUMENT_WORK);
-  const crop = sharp(publicFile(workOriginal(instrumentWork).src)).resize(
-    INSTRUMENT_ORIGINAL.width,
-    INSTRUMENT_ORIGINAL.height,
-    { fit: "cover" },
-  );
-  writeFileSync(
-    publicFile(INSTRUMENT_ORIGINAL.src),
-    await crop.clone().jpeg({ quality: 90, mozjpeg: true }).toBuffer(),
-  );
-  console.log(`→ ${INSTRUMENT_ORIGINAL.src}`);
-  const instrument = await decodeImage(crop);
-  for (const [algorithm, palette] of pairs) {
-    const scale = VARIANT_SIZE.width / INSTRUMENT_ORIGINAL.width;
-    await writeIndexed(
-      instrumentVariant(algorithm, palette),
-      renderPixels(instrument, variantSettings(algorithm, palette, scale), {
-        dither: true,
-      }).pixels,
-      VARIANT_SIZE,
-    );
-  }
-  // The same picture in the color modes that take no palette.
-  for (const mode of PROCESS_MODES) {
-    const settings = variantSettings(
-      VARIANT_ALGORITHMS[0],
-      null,
-      VARIANT_SIZE.width / INSTRUMENT_ORIGINAL.width,
-    );
-    await writeIndexed(
-      instrumentProcess(mode),
-      renderPixels(
-        instrument,
-        { ...settings, color: { ...settings.color, mode } },
-        { dither: true },
-      ).pixels,
-      VARIANT_SIZE,
-    );
-  }
-
-  // The hero photo in its looks, each from the defaults as the editor
-  // applies it, processed from the photo at HERO_SIZE times its scale.
-  const { PRESETS, presetSettings } = await server.ssrLoadModule(
-    "/src/lib/editor/presets.ts",
-  );
-  const hero = await decodeImage(
-    sharp(publicFile(HERO_PHOTO.src)).resize(
-      HERO_SIZE.width,
-      HERO_SIZE.height,
-      { fit: "cover" },
-    ),
-  );
-  for (const { id, scale } of HERO_LOOKS) {
-    const look = PRESETS.find((preset) => preset.id === id);
-    await writeIndexed(
-      heroLook(id),
-      renderPixels(
-        hero,
-        { ...presetSettings(look, defaults, null), scale },
-        { dither: true },
-      ).pixels,
-      {
-        width: Math.round(HERO_SIZE.width * scale),
-        height: Math.round(HERO_SIZE.height * scale),
-      },
-    );
-  }
-
+  await renderStage();
+  await renderSpecimens();
   await renderFigures();
   await renderGallery();
 } finally {

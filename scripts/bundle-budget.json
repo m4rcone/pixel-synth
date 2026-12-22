@@ -1,14 +1,16 @@
 {
   "gzipKB": {
-    "/": 72,
-    "/algorithms": 92,
-    "/algorithms/[slug]": 93,
+    "/": 64,
+    "/algorithms": 76,
+    "/algorithms/[slug]": 80,
     "/editor": 137,
-    "/gallery": 80,
-    "/gallery/[slug]": 80,
-    "/palettes": 92,
-    "/palettes/[slug]": 94,
-    "/privacy": 58,
+    "/effects": 74,
+    "/effects/[slug]": 80,
+    "/gallery": 75,
+    "/gallery/[slug]": 82,
+    "/palettes": 74,
+    "/palettes/[slug]": 76,
+    "/privacy": 53,
     "worker": 32
   }
 }

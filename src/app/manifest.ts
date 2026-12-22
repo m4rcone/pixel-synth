@@ -4,7 +4,7 @@ import { siteConfig } from "@/lib/site";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${siteConfig.name} — dithering and pixel art`,
+    name: `${siteConfig.name}: dithering, halftone and pixel art`,
     short_name: siteConfig.name,
     description: siteConfig.description,
     start_url: "/editor",

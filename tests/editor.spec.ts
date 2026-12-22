@@ -58,10 +58,8 @@ test("?algorithm= preselects the algorithm from the catalog", async ({
   );
 });
 
-test("catalog links open the editor with that algorithm", async ({ page }) => {
-  await page.goto("/algorithms/atkinson");
-  await page.getByRole("link", { name: "Try it on your image" }).click();
-  await expect(page).toHaveURL(/\/editor\?algorithm=atkinson$/);
+test("a link opens the editor with its algorithm", async ({ page }) => {
+  await page.goto("/editor?algorithm=atkinson");
   await upload(page);
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Atkinson",
@@ -183,7 +181,7 @@ test("catalog cards open the algorithm page from anywhere on the card", async ({
   await page.goto("/algorithms");
   await page.waitForLoadState("networkidle");
   // Click the card's preview, not its title.
-  const preview = page.getByAltText(/dithered with Stucki in 1-bit$/);
+  const preview = page.getByAltText(/through Stucki in white on black$/);
   await preview.scrollIntoViewIfNeeded();
   const box = await preview.boundingBox();
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
@@ -496,22 +494,8 @@ for (const gone of ["darkroom", "pixelsynth"]) {
   });
 }
 
-test("palette cards open the editor with that palette", async ({ page }) => {
-  // A palette without a page of its own goes straight to the editor.
-  await page.goto("/palettes");
-  await expect(
-    page.getByRole("link", { name: "Grayscale 4 (opens the editor)" }),
-  ).toHaveAttribute("href", "/editor?palette=grayscale-4");
-
-  // One with a page goes there first.
-  await page
-    .getByRole("article", { name: "Cyanotype" })
-    .getByRole("link")
-    .click();
-  await expect(page).toHaveURL(/\/palettes\/cyanotype$/);
-  await page.waitForLoadState("networkidle");
-  await page.getByRole("link", { name: "Use Cyanotype in the editor" }).click();
-  await expect(page).toHaveURL(/\/editor\?palette=cyanotype$/);
+test("a link opens the editor with its palette", async ({ page }) => {
+  await page.goto("/editor?palette=cyanotype");
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: /^Overworld/ }).click();
   await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
@@ -519,13 +503,9 @@ test("palette cards open the editor with that palette", async ({ page }) => {
   );
 });
 
-test("the palettes page link applies the full pixel art preset", async ({
-  page,
-}) => {
-  await page.goto("/palettes");
+test("the pixel art link applies the full preset", async ({ page }) => {
+  await page.goto("/editor?preset=pixel-art");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("link", { name: "Try the pixel art preset" }).click();
-  await expect(page).toHaveURL(/\/editor\?preset=pixel-art$/);
   // The visitor picks the image, here a work: the waiting preset wins over
   // its recipe.
   await page.getByRole("button", { name: /^Earthrise/ }).click();
@@ -1882,29 +1862,32 @@ test("your own image counts as unsaved work", async ({ page }) => {
 });
 
 test("one top bar on every page marks where you are", async ({ page }) => {
-  const primary = page.getByRole("navigation", { name: "Primary" });
+  const bar = page.getByRole("banner");
+  const place = (name: string) =>
+    bar
+      .getByRole("navigation", { name: "Primary" })
+      .getByRole("link", { name });
+  const editor = bar.getByRole("link", { name: "Open editor" });
 
+  // The editor's bar has its tools; every other page's, the way to it.
   await page.goto("/editor");
-  await expect(primary.getByRole("link", { name: "Editor" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  await primary.getByRole("link", { name: "Algorithms" }).click();
-  await expect(page).toHaveURL(/\/algorithms$/);
-  await expect(
-    primary.getByRole("link", { name: "Algorithms" }),
-  ).toHaveAttribute("aria-current", "page");
-  await expect(
-    primary.getByRole("link", { name: "Editor" }),
-  ).not.toHaveAttribute("aria-current");
-  await primary.getByRole("link", { name: "Palettes" }).click();
-  await expect(page).toHaveURL(/\/palettes$/);
-  await expect(primary.getByRole("link", { name: "Palettes" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(editor).toHaveCount(0);
+  for (const [name, path] of [
+    ["Effects", "/effects"],
+    ["Algorithms", "/algorithms"],
+    ["Palettes", "/palettes"],
+    ["Gallery", "/gallery"],
+  ]) {
+    await expect(place(name)).not.toHaveAttribute("aria-current");
+    await place(name).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(place(name)).toHaveAttribute("aria-current", "page");
+    await expect(editor).toBeVisible();
+  }
   await page.getByRole("link", { name: "PixelSynth home" }).click();
   await expect(page).toHaveURL(/\/$/);
+  await editor.click();
+  await expect(page).toHaveURL(/\/editor$/);
 });
 
 test("presets apply a look in one step that undo takes back", async ({
@@ -2095,7 +2078,7 @@ test("the control panel waits for an image, then slides in", async ({
   // Back from another page, the image is still open: so is the panel.
   await page.getByRole("link", { name: "Algorithms", exact: true }).click();
   await expect(page).toHaveURL(/\/algorithms$/);
-  await page.getByRole("link", { name: "Editor", exact: true }).click();
+  await page.getByRole("link", { name: "Open editor" }).click();
   await expect(panel).toBeVisible();
   expect(await width()).toBe(920);
 

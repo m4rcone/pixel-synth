@@ -121,6 +121,9 @@
   /* Most phones held upright are at least this wide (390px). Under it, the
      editor's bar drops Export's label. */
   --breakpoint-xs: 24.375rem;
+
+  /* The gallery's wall, as wide as its rows are composed for (1360 px). */
+  --container-wall: 85rem;
 }
 
 @theme inline {
@@ -165,6 +168,12 @@
   --text-hero--line-height: 0.94;
   --text-hero--letter-spacing: -0.05em;
   --text-hero--font-weight: 700;
+  /* The home's headline: five words that fill its column, in one row from
+     md and in two on a phone. */
+  --text-stage: clamp(2.5rem, 0.2rem + 6.4vw, 5.6rem);
+  --text-stage--line-height: 1.12;
+  --text-stage--letter-spacing: -0.05em;
+  --text-stage--font-weight: 700;
   --text-display: clamp(2.75rem, 1.5rem + 5vw, 6rem);
   --text-display--line-height: 0.96;
   --text-display--letter-spacing: -0.05em;
@@ -290,24 +299,6 @@
   }
 }
 
-/* Pixel rulers around an image: one tick per step of the processing
-   resolution, `--ticks` intervals across. Only around images, always
-   aria-hidden. */
-@utility ruler-x {
-  background-image: repeating-linear-gradient(
-    90deg,
-    var(--line-strong) 0 1px,
-    transparent 1px calc(100% / var(--ticks, 12))
-  );
-}
-@utility ruler-y {
-  background-image: repeating-linear-gradient(
-    180deg,
-    var(--line-strong) 0 1px,
-    transparent 1px calc(100% / var(--ticks, 8))
-  );
-}
-
 /* The editor's 56 px bar, at every width. */
 @utility compact-header {
   --header-height: 3.5rem;
@@ -367,27 +358,8 @@
   image-rendering: auto;
 }
 
-/* Pixel art drawn at the smallest whole scale (1×, 2×, …) that covers its
-   container's width, at most --crisp-max: every pixel stays the same size,
-   centered and cropped. Set --crisp-width (and --crisp-max) to px values;
-   the container needs `@container` and the image's aspect ratio. Without
-   round() it simply fits. */
-@utility crisp-cover {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 100%;
-  max-width: none;
-  height: auto;
-  translate: -50% -50%;
-  image-rendering: pixelated;
-  @supports (width: round(up, 1px, 1px)) {
-    width: min(var(--crisp-max), round(up, 100cqw, var(--crisp-width)));
-  }
-}
-
-/* The 404 screen's label: the missing address, which an inline script writes
-   into data-path (an attribute, which hydration leaves alone, where text
+/* The missing address on the 404 page, which an inline script writes into
+   data-path (an attribute, which hydration leaves alone, where text
    would not match). Hidden until then. */
 @utility requested-path {
   &:not([data-path]) {
@@ -398,9 +370,12 @@
   }
 }
 
-/* crisp-cover for a background image (set background-image inline), on an
-   element inside the `@container`: for pictures that must not be preloaded,
-   such as the 404's, which travels in every page's payload. */
+/* A background at the smallest whole scale (1×, 2×, …) that covers its
+   container's width, at most --crisp-max: every pixel stays the same size,
+   centered and cropped. Set background-image, --crisp-width and --crisp-max
+   (in px) inline, on an element inside the `@container`: for pictures that
+   must not be preloaded, such as the 404's, which travels in every page's
+   payload. */
 @utility crisp-cover-bg {
   background-position: center;
   background-repeat: no-repeat;
@@ -415,22 +390,217 @@
   }
 }
 
-/* The same, whole: the largest whole scale that fits the container's width,
-   from 1× (cropped below that) to --crisp-max. */
-@utility crisp-contain {
-  display: block;
-  width: 100%;
-  max-width: var(--crisp-max);
-  height: auto;
-  image-rendering: pixelated;
-  @supports (width: round(down, 1px, 1px)) {
-    width: clamp(
-      var(--crisp-width),
-      round(down, 100cqw, var(--crisp-width)),
-      var(--crisp-max)
-    );
-    max-width: none;
+/* A dithered picture that fills its box: the smallest whole scale that
+   covers it both ways, cropped around --crisp-x and --crisp-y (from 0 to 1,
+   the middle unless set). Set --crisp-width and --crisp-height to the
+   picture's size in px and --crisp-ratio to one over the other; the box
+   needs `@container-size`. Without round() it covers the box as it can.
+   `crisp-fine` lets a small dense screen draw it at half steps too: a pixel
+   of the picture is one of the screen's at 2×, and a pair of them is three
+   at 3×. For pictures with large dots, which it leaves room to recognize.
+   `crisp-double` never draws it below twice its size from lg, for a look at
+   the dots. */
+@utility crisp-fine {
+  @media (width < 64rem) and (min-resolution: 2dppx) {
+    --crisp-step: 0.5;
   }
+}
+@utility crisp-double {
+  @media (width >= 64rem) {
+    --crisp-step: 2;
+  }
+}
+@utility crisp-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  image-rendering: pixelated;
+  @supports (width: round(up, 1px, 1px)) {
+    /* A box a fraction of a pixel too large doesn't call for a scale up. */
+    --crisp-shown: max(
+      round(up, 100cqw - 1px, var(--crisp-width) * var(--crisp-step, 1)),
+      round(up, 100cqh - 1px, var(--crisp-height) * var(--crisp-step, 1)) *
+        var(--crisp-ratio)
+    );
+    top: round(
+      (100cqh - var(--crisp-shown) / var(--crisp-ratio)) * var(--crisp-y, 0.5),
+      1px
+    );
+    left: round((100cqw - var(--crisp-shown)) * var(--crisp-x, 0.5), 1px);
+    width: var(--crisp-shown);
+    height: auto;
+  }
+}
+
+/* A picture shown whole: enlarged only in whole steps, up to --crisp-max; in
+   less room than its own width, as wide as the room (see image-smooth).
+   Needs a container (`@container`) as wide as that room. */
+@utility crisp-whole {
+  width: min(100%, var(--crisp-max));
+  max-width: none;
+  height: auto;
+  @supports (width: round(down, 1px, 1px)) {
+    width: min(
+      var(--crisp-max),
+      max(
+        round(down, 100cqw + 0.5px, var(--crisp-width)),
+        min(100cqw, var(--crisp-width))
+      )
+    );
+  }
+}
+
+/* The picture an effect's page opens with: under the bar, to the foot of the
+   window; on a phone, the upper half of it. */
+@utility h-cover {
+  height: 46svh;
+  @media (width >= 64rem) {
+    height: clamp(30rem, 100svh - var(--header-height), 52rem);
+  }
+}
+
+/* Works side by side in one row that scrolls sideways: pictures of any size,
+   their feet level, their captions under them. Its items take both rows
+   (`row-span-2 grid-rows-subgrid`). */
+@utility strip {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  justify-content: start;
+  align-items: end;
+  column-gap: 1.5rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: max(var(--gutter), calc((100% - 80rem) / 2));
+  scrollbar-width: none;
+}
+
+/* An item of a strip: a work at its own size (--hung-width, in pixels), or
+   on a phone, most of the window's width at most. */
+@utility w-strip {
+  width: min(calc(1px * var(--hung-width)), 78vw);
+  @media (width >= 64rem) {
+    width: calc(1px * var(--hung-width));
+  }
+}
+
+/* The gallery's wall: rows composed for a wall 1360 px wide, where every
+   picture is at a whole scale. On a narrower one they all shrink together,
+   so the rows stay as they were hung. */
+@utility hung-wall {
+  max-width: var(--container-wall);
+  margin-inline: auto;
+  align-items: center;
+  @media (width < 48rem) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+    gap: 2.5rem 1rem;
+  }
+  @media (width >= 48rem) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: clamp(3rem, 5vw, 5rem) calc(100% * 40 / 1360);
+    /* With some of them filtered out, the rows no longer come out full. */
+    &:has(> [hidden]) {
+      justify-content: flex-start;
+    }
+  }
+}
+@utility hung-work {
+  @media (width >= 48rem) {
+    width: calc(100% * var(--hung-width) / 1360);
+  }
+}
+/* The work's page: a mat as tall as the window beside its panel, or above
+   it on a narrow one, as in the editor. */
+@utility h-viewer {
+  height: 62svh;
+  @media (width >= 64rem) {
+    height: max(28rem, 100svh - var(--header-height));
+  }
+}
+
+/* The portrait the algorithms are compared on, 4:5. It stays in view while
+   their list scrolls beside it, or under it on a phone. */
+@utility h-specimen {
+  height: 40svh;
+  @media (width >= 64rem) {
+    height: clamp(24rem, 100svh - var(--header-height) - 8.5rem, 46rem);
+  }
+}
+@utility sticky-specimen {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 10;
+  @media (width >= 64rem) {
+    top: calc(var(--header-height) + 1.5rem);
+  }
+}
+
+/* The home's stage: as tall as the headline under it leaves room for, never
+   taller than its picture. On a phone, the picture whole. */
+@utility h-stage {
+  height: 18rem;
+  @media (width >= 48rem) {
+    height: clamp(20rem, 100svh - 29rem, 36rem);
+  }
+}
+
+/* On a phone the picture holds still under the header while its controls
+   scroll by, so what they do to it stays in sight; the words and controls
+   stop below it when the focus brings them back. */
+@utility stage-pin {
+  position: relative;
+  @media (width < 48rem) and (height >= 36rem) {
+    position: sticky;
+    top: var(--header-height);
+    z-index: 10;
+  }
+}
+@utility stage-under {
+  @media (width < 48rem) and (height >= 36rem) {
+    & :is(a, input, button, label) {
+      scroll-margin-top: calc(var(--header-height) + 19rem);
+    }
+  }
+}
+
+/* The stage's pictures: 1280 × 288 px on a phone and twice that from md, so
+   that every pixel is whole, with the whale (47.7% across) in the middle;
+   on a screen wider than the picture, the picture in the middle. */
+@utility stage-picture {
+  --stage-width: 1280px;
+  --stage-focus: 610px;
+  position: absolute;
+  top: 0;
+  left: clamp(
+    min(0px, 100% - var(--stage-width)),
+    50% - var(--stage-focus),
+    max(0px, (100% - var(--stage-width)) / 2)
+  );
+  width: var(--stage-width);
+  max-width: none;
+  height: auto;
+  @media (width >= 48rem) {
+    --stage-width: 2560px;
+    --stage-focus: 1221px;
+  }
+}
+
+/* The words of its headline, each a pill when picked; the text of the first
+   stays on the column's edge. */
+@utility stage-words {
+  margin-inline: -0.28em;
+}
+@utility stage-word {
+  padding-inline: 0.28em;
+  padding-block-end: 0.06em;
 }
 
 /* A work on its page: the largest whole scale (1×, 2×, …, up to
@@ -457,18 +627,6 @@
       )
     );
   }
-}
-
-/* The box a work's page shows it in. */
-@utility h-work {
-  height: clamp(20rem, 46.2vw, 41.5rem);
-}
-
-/* The gallery's grid: as many columns at least 340 px wide as fit. */
-@utility grid-works {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21.25rem), 1fr));
-  gap: clamp(2.5rem, 3.9vw, 3.5rem) 1.5rem;
 }
 
 /* Behind transparent pixels: the editor's checkerboard, 8 px cells. */
@@ -503,28 +661,17 @@
   mask-repeat: repeat;
 }
 
-/* Landing scroll reveals (<ScrollReveal>): the same dissolve, per block, once.
-   Only blocks the script armed below the fold are ever hidden. */
-.reveal-armed:not(.reveal-in) {
-  opacity: 0;
-}
-.reveal-in:not(.reveal-done) {
-  animation: dither-in 320ms linear var(--reveal-delay, 0ms) both;
+/* The home's stage: a look comes in the same way, and the first one slowly,
+   over the photograph it is made from. */
+.stage-in,
+.stage-intro {
+  animation: dither-in 320ms linear both;
   mask-size: 16px 16px;
   mask-repeat: repeat;
 }
-/* Palette strips load into the color table one entry at a time, 360 ms per
-   strip (`--swatch-step` is set per strip). */
-.reveal-in [data-strip] > * {
-  animation: swatch-on 1ms steps(1) both;
-  animation-delay: calc(
-    var(--reveal-delay, 0ms) + var(--i, 0) * var(--swatch-step, 0ms)
-  );
-}
-@keyframes swatch-on {
-  from {
-    opacity: 0;
-  }
+.stage-intro {
+  animation-duration: 1100ms;
+  animation-delay: 700ms;
 }
 
 /* Frame k shows every cell whose Bayer threshold is below k
@@ -604,25 +751,12 @@
   }
 }
 
-/* Landing strip: each slice shows its share of one picture as wide as the
-   strip, 3 slices on phones, 6 from md (--slice-sm and --slice-md: the
-   slice's place in each). */
-@utility strip-slice {
-  --slices: 3;
-  --slice: var(--slice-sm, 0);
-  width: calc(var(--slices) * 100%);
-  max-width: none;
-  margin-left: calc(var(--slice) * -100%);
-
-  @media (width >= 48rem) {
-    --slices: 6;
-    --slice: var(--slice-md, 0);
-  }
-}
-
-/* A native range input drawn like the Slider (hairline track, square ink
-   thumb), for pages that shouldn't load the slider's script. */
+/* A native range input drawn like the Slider (hairline track in ink up to
+   the square thumb), for pages that shouldn't load the slider's script. Set
+   --filled to how far along it is, from 0 to 1. */
 @utility range-hairline {
+  --track: linear-gradient(var(--color-fg) 0 0) 0 0 /
+    calc(var(--filled, 0) * 100%) 100% no-repeat var(--color-line-strong);
   appearance: none;
   height: 1.25rem;
   background: transparent;
@@ -630,11 +764,11 @@
 
   &::-webkit-slider-runnable-track {
     height: 2px;
-    background: var(--color-line-strong);
+    background: var(--track);
   }
   &::-moz-range-track {
     height: 2px;
-    background: var(--color-line-strong);
+    background: var(--track);
   }
   &::-webkit-slider-thumb {
     appearance: none;

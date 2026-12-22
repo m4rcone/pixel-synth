@@ -37,6 +37,11 @@ test.describe("accessibility", () => {
   for (const route of [
     "/",
     "/editor",
+    "/effects",
+    "/effects/halftone",
+    "/effects/ascii-art",
+    // Two animations in place of the settings.
+    "/effects/dithered-gif",
     "/algorithms",
     "/algorithms/floyd-steinberg",
     "/algorithms/blue-noise",
@@ -53,9 +58,8 @@ test.describe("accessibility", () => {
     "/palettes/riso",
     "/palettes",
     "/gallery",
-    // A still, a transparent one and an animation with its pause button.
+    // A still, and an animation with its pause button.
     "/gallery/the-great-wave",
-    "/gallery/frankfort-rose",
     "/gallery/horse-in-motion",
     "/privacy",
   ]) {
@@ -68,9 +72,13 @@ test.describe("accessibility", () => {
   }
 
   // The site footer is the page's contentinfo landmark only outside <main>.
-  test("pages keep one main and the footer outside it", async ({ page }) => {
+  test("pages keep one header, one main and the footer outside it", async ({
+    page,
+  }) => {
     for (const route of [
       "/",
+      "/effects",
+      "/effects/risograph",
       "/algorithms",
       "/algorithms/floyd-steinberg",
       "/palettes",
@@ -81,12 +89,13 @@ test.describe("accessibility", () => {
       "/no-such-page",
     ]) {
       await page.goto(route);
+      await expect(page.getByRole("banner"), route).toHaveCount(1);
       await expect(page.getByRole("main"), route).toHaveCount(1);
       await expect(page.getByRole("contentinfo"), route).toHaveCount(1);
     }
   });
 
-  test("the 404 page keeps the console look and passes axe", async ({
+  test("the 404 page names the address, leads on and passes axe", async ({
     page,
   }) => {
     const response = await page.goto("/no-such-page");
@@ -94,21 +103,25 @@ test.describe("accessibility", () => {
     await page.waitForLoadState("networkidle");
 
     await expect(
-      page.getByRole("heading", { level: 1, name: /No signal/ }),
+      page.getByRole("heading", { level: 1, name: "This page doesn’t exist" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("main").getByRole("link", { name: "Open the editor" }),
-    ).toHaveAttribute("href", "/editor");
-    // The dead channel's label names the address that wasn't found.
+    // Written by CSS, from what an inline script leaves there.
     await expect(page.locator("#requested-path")).toHaveAttribute(
       "data-path",
       "/no-such-page",
     );
-    // Next's built-in 404 paints a white page; this one stays on the screen.
+    const main = page.getByRole("main");
+    await expect(
+      main.getByRole("link", { name: "Go to the home page" }),
+    ).toHaveAttribute("href", "/");
+    await expect(
+      main.getByRole("link", { name: "Open the editor" }),
+    ).toHaveAttribute("href", "/editor");
+    // Next's built-in 404 paints a white page; this one keeps the paper.
     const background = await page.evaluate(
       () => getComputedStyle(document.body).backgroundColor,
     );
-    expect(background).not.toBe("rgb(255, 255, 255)");
+    expect(background).toBe("rgb(21, 21, 21)");
     await expectNoAccessibilityViolations(page);
   });
 
@@ -423,28 +436,35 @@ test.describe("accessibility", () => {
     await expect(contrast).toBeFocused();
   });
 
-  test("landing instrument and GIFs are operable without a pointer", async ({
+  test("the home's stage and its GIF work without a pointer", async ({
     page,
   }) => {
-    // The GIFs only play (and offer Pause) when motion is welcome.
+    // The GIF only plays (and offers Pause) when motion is welcome.
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    const stage = page.getByRole("region", { name: /^Turn any image into/ });
 
-    const divider = page.getByRole("slider", {
-      name: "Before and after divider",
-    });
-    await divider.focus();
-    await page.keyboard.press("Home");
-    await expect(divider).toHaveAttribute("aria-valuenow", "0");
+    await stage.getByRole("radio", { name: "Ink" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(stage.getByRole("radio", { name: "Dots" })).toBeChecked();
+    // From the word, straight to its controls.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    const size = stage.getByRole("slider", { name: "Screen size" });
+    await expect(size).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(size).toHaveAttribute("aria-valuetext", "9 px");
+    await expect(stage.locator("canvas")).toBeVisible();
+    await expectNoAccessibilityViolations(page);
 
-    await page.getByRole("button", { name: "Next algorithm" }).focus();
-    await page.keyboard.press("Enter");
+    await page
+      .getByRole("button", { name: "Pause the animation" })
+      .first()
+      .press("Enter");
     await expect(
-      page.getByRole("group", { name: "Algorithm" }).getByRole("status"),
-    ).toContainText("Jarvis–Judice–Ninke");
-
-    await page.getByRole("button", { name: "Pause GIFs" }).click();
-    await expect(page.getByRole("button", { name: "Play GIFs" })).toBeVisible();
+      page.getByRole("button", { name: "Play the animation" }).first(),
+    ).toBeVisible();
   });
 });
 
@@ -454,6 +474,8 @@ test.describe("accessibility on a phone", () => {
   for (const route of [
     "/",
     "/editor",
+    "/effects",
+    "/effects/cmyk-halftone",
     "/algorithms",
     "/algorithms/bayer-4-4",
     "/algorithms/edge-ascii",

@@ -4,25 +4,19 @@ import { ALGORITHMS } from "@/lib/algorithms";
 export const siteConfig = {
   name: "PixelSynth",
   /** Home title, used as is (the root layout applies no template to it). */
-  title: "Free Online Dithering & Pixel Art Tool | PixelSynth",
+  title: "Online Dithering, Halftone & Pixel Art Tool | PixelSynth",
   url: "https://pixelsynth.art",
-  description: `Turn photos and animated GIFs into dithered, 1-bit or pixel art in your browser. ${ALGORITHMS.length} algorithms, Game Boy, NES, PICO-8 and CGA palettes. Free, no uploads.`,
+  description: `Turn a photo or a GIF into halftone dots, riso inks, pixel art or ASCII. A free dithering editor with ${ALGORITHMS.length} algorithms that runs in your browser.`,
   creator: "m4rcone",
   previewImage: "/specimens/floyd-steinberg.png",
   /**
-   * Last meaningful content update (YYYY-MM-DD) of the pages without their
-   * own date in `pageUpdates` or in their guide; used by the sitemap and the
-   * guides' structured data.
+   * Last meaningful content update (YYYY-MM-DD) of the pages without a date
+   * of their own in `pageUpdates`; used by the sitemap, the structured data
+   * and the privacy page.
    */
-  updated: "2026-09-26",
-  /** Pages updated since `updated`, by path. */
-  pageUpdates: {
-    "/": "2026-12-21",
-    "/editor": "2026-12-21",
-    "/gallery": "2026-12-20",
-    "/palettes": "2026-12-21",
-    "/privacy": "2026-12-20",
-  } as Record<string, string>,
+  updated: "2026-12-22",
+  /** Pages updated since, by path. */
+  pageUpdates: {} as Record<string, string>,
   links: {
     /** Author profile (structured data). */
     github: "https://github.com/m4rcone",
@@ -32,8 +26,8 @@ export const siteConfig = {
 };
 
 /** Last meaningful content update of a page: its own date or the site's. */
-export function pageUpdated(path: string, own?: string) {
-  return own ?? siteConfig.pageUpdates[path] ?? siteConfig.updated;
+export function pageUpdated(path: string) {
+  return siteConfig.pageUpdates[path] ?? siteConfig.updated;
 }
 
 export function absoluteUrl(path = "/") {

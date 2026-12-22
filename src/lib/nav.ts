@@ -1,20 +1,33 @@
-/** The site's four places, in the order every page lists them. */
-export const NAV_ITEMS = [
-  { id: "editor", label: "Editor", href: "/editor" },
-  { id: "algorithms", label: "Algorithms", href: "/algorithms" },
-  { id: "palettes", label: "Palettes", href: "/palettes" },
-  { id: "gallery", label: "Gallery", href: "/gallery" },
-] as const;
-
-export type NavId = (typeof NAV_ITEMS)[number]["id"];
+/** A place of the site: a page of its own, or a library of them. */
+export type NavId =
+  | "editor"
+  | "effects"
+  | "algorithms"
+  | "palettes"
+  | "gallery";
 
 /**
- * Whether a path is one of the four places, or a page of one. They share the
- * editor's state (the `(studio)` route group), so an open image stays open
- * between them; any other page drops it.
+ * What the menu lists, in the order every page shows it. The editor isn't in
+ * it: a button beside the menu opens it from everywhere else.
+ */
+export const NAV_ITEMS: readonly { id: NavId; label: string; href: string }[] =
+  [
+    { id: "effects", label: "Effects", href: "/effects" },
+    { id: "algorithms", label: "Algorithms", href: "/algorithms" },
+    { id: "palettes", label: "Palettes", href: "/palettes" },
+    { id: "gallery", label: "Gallery", href: "/gallery" },
+  ];
+
+/** The editor and the menu's places: the `(studio)` route group. */
+const STUDIO = ["/editor", ...NAV_ITEMS.map(({ href }) => href)];
+
+/**
+ * Whether a path is one of the studio's places, or a page of one. They share
+ * the editor's state, so an open image stays open between them; any other
+ * page drops it.
  */
 export function inStudio(pathname: string) {
-  return NAV_ITEMS.some(
-    ({ href }) => pathname === href || pathname.startsWith(`${href}/`),
+  return STUDIO.some(
+    (href) => pathname === href || pathname.startsWith(`${href}/`),
   );
 }

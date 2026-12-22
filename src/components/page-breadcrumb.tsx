@@ -13,7 +13,7 @@ export function PageBreadcrumb({
 }) {
   return (
     <nav aria-label="Breadcrumb">
-      <ol className="text-readout text-fg-muted flex flex-wrap items-center gap-x-2 gap-y-1">
+      <ol className="text-ui text-fg-muted flex flex-wrap items-center gap-x-2 gap-y-1">
         {trail.map(({ label, href }) => (
           <Fragment key={href}>
             <li>

@@ -106,9 +106,6 @@ export function SiteHeader({
         <div className="xs:gap-1 flex min-w-0 flex-1 items-center justify-end gap-0.5 sm:gap-2">
           {children ?? (
             <>
-              <p className="text-fg-muted text-readout mr-4 max-xl:hidden">
-                Runs in your browser · nothing is uploaded
-              </p>
               <Button
                 asChild
                 size="sm"

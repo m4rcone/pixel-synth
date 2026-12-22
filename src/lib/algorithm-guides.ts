@@ -9,7 +9,6 @@ import {
   ditheringName,
   getAlgorithm,
   type Algorithm,
-  type AlgorithmCategory,
   type AlgorithmId,
 } from "@/lib/algorithms";
 import type { FaqEntry, FaqPart } from "@/lib/faq";
@@ -33,35 +32,6 @@ export type AlgorithmGuide = {
   /** Comparison rows: this algorithm first, then three others. */
   compare: { slug: AlgorithmId; look: string }[];
   faq: FaqEntry[];
-  /** Last meaningful update (YYYY-MM-DD), when newer than the site's. */
-  updated?: string;
-};
-
-/** Titles of the "How it works" and "When to use it" sections, by family. */
-export const FAMILY_HEADLINES: Record<
-  AlgorithmCategory,
-  { method: string; use: string }
-> = {
-  "error-diffusion": {
-    method: "Round the pixel, pass the error on.",
-    use: "Detail first, steadiness second.",
-  },
-  ordered: {
-    method: "A threshold for every position.",
-    use: "Steadiness first, pattern on purpose.",
-  },
-  noise: {
-    method: "Thresholds drawn from noise.",
-    use: "Grain instead of a grid.",
-  },
-  screen: {
-    method: "Ink that grows with the tone.",
-    use: "The look of a printed page.",
-  },
-  ascii: {
-    method: "A character for every cell.",
-    use: "Pictures you can type.",
-  },
 };
 
 const algo = (slug: AlgorithmId, text?: string): FaqPart => ({
@@ -109,7 +79,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
     description:
       "Learn how Floyd–Steinberg dithering spreads error to 4 neighbors, see it before and after, compare it to Atkinson and Bayer, and try it free in your browser.",
     intro:
-      "Floyd–Steinberg is the most widely used error-diffusion dithering algorithm. Published by Robert W. Floyd and Louis Steinberg in 1976, it reduces a grayscale or color image to a few colors, even pure black and white, while keeping smooth gradients and fine detail. Drag the slider to compare, then try it on your own image; nothing is uploaded.",
+      "Floyd–Steinberg is the most widely used error-diffusion dithering algorithm. Published by Robert W. Floyd and Louis Steinberg in 1976, it reduces a grayscale or color image to a few colors, even pure black and white, while keeping smooth gradients and fine detail.",
     method: [
       "The image is scanned pixel by pixel. Each pixel is rounded to the nearest available color, and the rounding error is passed on to four neighbors that haven’t been processed yet: 7/16 to the right, 3/16 below-left, 5/16 below and 1/16 below-right. Because all of the error is carried forward, the average brightness of every area is preserved: a 25% gray comes out as roughly one lit pixel in four.",
       "The weights were chosen so that a flat 50% gray becomes a clean checkerboard. On the right-to-left rows of the serpentine scan, PixelSynth mirrors them.",
@@ -159,7 +129,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "How do I get rid of worm patterns?",
         answer: [
-          "Lower the Error diffusion slider in the editor so less error travels from pixel to pixel, add a touch of noise in the filters, or switch to an algorithm with a wider spread such as ",
+          "Lower Error diffusion, so less error travels from pixel to pixel, add a touch of Noise, under Adjust, or switch to an algorithm with a wider spread such as ",
           algo("stucki"),
           ".",
         ],
@@ -255,7 +225,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Is Stucki good for laser engraving?",
         answer: [
-          "Yes. It keeps fine detail and gives clean, well-separated dots. Stay in 1-bit, set the output width to what your engraver needs and save the PNG at ×1, then turn off the laser software’s own dithering.",
+          "Yes. It keeps fine detail and gives clean, well-separated dots. Stay in 1-bit, set Output size to one pixel per laser dot, turn on Print size with the width of the piece and save the PNG at ×1: laser software opens it at that width. Then turn its own dithering off.",
         ],
       },
       {
@@ -464,7 +434,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       ],
       worksWith: ["1-bit output, laser engraving and small palettes."],
       watchOut: [
-        "lost detail in shadows and highlights; dark photos can turn solid black, so brighten them or raise the gamma first.",
+        "lost detail in shadows and highlights; dark photos can turn solid black, so raise Brightness or Gamma first.",
       ],
       animation: DIFFUSION_FLICKER,
     },
@@ -484,7 +454,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Is Atkinson good for laser engraving?",
         answer: [
-          "Yes. Its clean, separated dots and solid blacks and whites engrave well. Stay in 1-bit, set the output width your engraver needs and save the PNG at ×1.",
+          "Yes. Its clean, separated dots and solid blacks and whites engrave well. Stay in 1-bit, set Output size to one pixel per laser dot, turn on Print size with the width of the piece and save the PNG at ×1.",
         ],
       },
     ],
@@ -711,7 +681,9 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       ],
       animation: [
         ORDERED_STABLE,
-        " The animated sample on the home page uses Bayer 4×4 with PICO-8.",
+        " ",
+        { text: "Mercury", href: "/gallery/mercury" },
+        ", in the gallery, is a GIF made with it.",
       ],
     },
     compare: [
@@ -878,7 +850,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       "Knoll pattern dithering, devised by Thomas Knoll at Adobe in 1999, is ordered dithering made for color palettes. Instead of nudging each pixel by a threshold and taking the nearest color, which skews hues with uneven palettes, it finds a mix of palette colors whose average matches the pixel and lets a 4×4 Bayer matrix lay that mix out. Colors stay true, and the pattern stays perfectly still in animation.",
     method: [
       "For each color in the image, the algorithm builds a mix of 16 palette colors, one at a time: it picks the palette color nearest to the target plus the error so far, then adds the difference between the target and that pick to the error. The 16 picks average out to the target as closely as the palette allows. Sorted from dark to light, they fill the 16 cells of the Bayer 4×4 matrix, and each pixel shows the pick its cell’s rank points to.",
-      "PixelSynth works each mix out once per color and measures color differences in OKLab. In black and white, or with a palette matched by brightness, the mixes are the gray levels Bayer already draws, so Knoll is exactly Bayer 4×4; the preview above uses the PICO-8 palette, matched by color, where the difference shows.",
+      "PixelSynth works each mix out once per color and measures color differences in OKLab. In black and white, or with a palette matched by brightness, the mixes are the gray levels Bayer already draws, so Knoll is exactly Bayer 4×4. The picture above uses the PICO-8 palette, matched by color, where the difference shows.",
     ],
     use: {
       bestFor: [
@@ -931,7 +903,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
     method: [
       "For each color in the image, the algorithm tries pairs of palette colors at shares from 0 to 64 sixty-fourths. Each mix is scored by how different it looks from the target, plus a penalty that grows with how different its two colors are, and more so for uneven mixes, where a few stray pixels of a distant color would read as noise. The pair and share with the lowest score win.",
       "Each pixel then shows the second color when its rank in the 8×8 Bayer matrix is below the share, and the first otherwise, so a share of 16 lights 16 of every 64 pixels. PixelSynth works each mix out once per color, among the six palette colors nearest to it, and measures differences in OKLab, a color space where distances follow how different colors look.",
-      "In black and white, or with a palette matched by brightness, the best pair is always the two levels around the gray, so Yliluoma is exactly Bayer 8×8; the preview above uses the PICO-8 palette, matched by color.",
+      "In black and white, or with a palette matched by brightness, the best pair is always the two levels around the gray, so Yliluoma is exactly Bayer 8×8. The picture above uses the PICO-8 palette, matched by color.",
     ],
     use: {
       bestFor: [
@@ -1041,7 +1013,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       bestFor: [
         "a smooth, organic texture that is still ordered, and animation.",
       ],
-      worksWith: ["any palette, and 1-bit with tone mapping."],
+      worksWith: ["any palette, and 1-bit with two or three dot colors."],
       watchOut: [
         "the 16-pixel period can show faintly in large flat areas; ",
         algo("blue-noise"),
@@ -1094,7 +1066,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         " palettes, CMYK mode, and a transparent background to lay the dots over other artwork.",
       ],
       watchOut: [
-        "small images leave few cells: a 400 px image with an 8 px screen is only about 50 dots across. Use a larger image or a smaller screen for more detail.",
+        "small images leave few cells: a 400 px image with an 8 px screen is only about 50 dots across. For more detail use a larger image or a smaller Screen size.",
       ],
       animation: [
         "Stable. The screen is fixed, so only the dots under moving areas change.",
@@ -1113,7 +1085,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "How do I make a halftone effect from a photo?",
         answer: [
-          "Open the editor with Halftone selected, drop in your photo, then set the screen size (larger means bigger dots), the angle and the dot shape. Raise the contrast a little for punchier dots and export a PNG.",
+          "Open your photo in the editor and set Algorithm to Halftone. Screen size is the distance between dots, so a larger one gives bigger dots; then set the Screen angle and the Dot shape. A little Contrast makes the dots punchier. Save a PNG, or an SVG to scale it without limit.",
         ],
       },
       {
@@ -1131,24 +1103,23 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Can I make CMYK halftones?",
         answer: [
-          "Yes. Switch the color mode to CMYK: cyan, magenta, yellow and black are each screened at their classic angle and overprinted on white, like a four-color print. Export as Plates to get each ink’s screen as a file of its own, in black, for films or riso masters.",
+          "Yes. Set Color mode to CMYK: cyan, magenta, yellow and black are each screened at their classic angle and overprinted on white, like a four-color print. Export as Plates to get each ink’s screen as a file of its own, in black, for films or riso masters.",
         ],
       },
       {
         question: "Can I export halftone dots as vectors?",
         answer: [
-          "Yes. Choose SVG in the export dialog. With one dot color or in CMYK the dots are drawn as their own outlines, round ones as true circles, a layer per ink, so they stay sharp at any size. With several dot colors or a palette, each pixel is drawn as a square instead.",
+          "Yes. Choose SVG under Export. With one dot color, in CMYK or in RGB, the dots are drawn as their own outlines, round ones as true circles, a layer per ink, so they stay sharp at any size. With several dot colors or a palette, each pixel is drawn as a square instead.",
         ],
       },
     ],
-    updated: "2026-12-20",
   },
 
   "line-screen": {
     description:
       "Line screen dithering draws parallel lines whose thickness follows the tone, like an engraving or a banknote. Set spacing, angle and wave, free in your browser.",
     intro:
-      "Line screen renders an image as parallel lines that thicken in the shadows and thin out in the highlights, like a copperplate engraving, a banknote portrait or an old scientific illustration. Set the line spacing and angle, let the bright areas lift the lines like an oscilloscope trace, or make them wave.",
+      "Line screen renders an image as parallel lines that thicken in the shadows and thin out in the highlights, like a copperplate engraving, a banknote portrait or an old scientific illustration. Set the spacing and the angle, let the bright areas lift the lines like an oscilloscope trace, or make them wave.",
     method: [
       "The image is crossed by parallel lines, a set spacing apart and turned to the screen angle. Every pixel is ranked by its distance to the middle of its line, and it is inked when the image there is darker than its threshold, so each line widens from its middle, one row of pixels at a time, as the tone darkens.",
       "Two options bend the lines. Displacement pushes them sideways where the image is bright, up to four line spacings, which draws the picture as a relief of ridges. Wave ripples them along their length, with an adjustable amplitude and wavelength.",
@@ -1165,7 +1136,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         ".",
       ],
       watchOut: [
-        "the line spacing in pixels limits how many thicknesses a line can take, so very tight spacings flatten the tones; keep it wider on small images.",
+        "the pixels between two lines limit how many thicknesses a line can take, so a small Screen size flattens the tones; keep it larger on small images.",
       ],
       animation: [
         "Stable without displacement: the lines stay put and only thicken where the image changes.",
@@ -1181,23 +1152,22 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "How do I make an engraving effect from a photo?",
         answer: [
-          "Open the editor with Line Screen selected, drop in your photo and set the line spacing and angle. A little extra contrast and sharpening make the lines read like a burin cut.",
+          "Open your photo in the editor and set Algorithm to Line Screen. Screen size is the distance between lines and Screen angle their direction. A little Contrast and Sharpen make the lines read like a burin’s cut.",
         ],
       },
       {
         question: "What does displacement do?",
         answer: [
-          "It pushes each line sideways where the image is bright, so the lines trace the picture like a row of ridges or an oscilloscope. Combine it with a black background and light lines for the classic look.",
+          "It pushes each line sideways where the image is bright, so the lines trace the picture like a row of ridges or an oscilloscope. Light lines on a black background give the classic look.",
         ],
       },
       {
         question: "Can I export line screens as vectors?",
         answer: [
-          "Yes. Choose SVG in the export dialog: with one line color or in CMYK, every line is drawn as a smooth outline, a layer per ink, sharp at any size. They are filled shapes, so a cutter follows their edges; a pen plotter, which wants a single stroke down the middle of each line, still needs them traced to centerlines.",
+          "Yes. Choose SVG under Export: with one line color, in CMYK or in RGB, every line is drawn as a smooth outline, a layer per ink, sharp at any size. They are filled shapes, so a cutter follows their edges; a pen plotter, which wants a single stroke down the middle of each line, still needs them traced to centerlines.",
         ],
       },
     ],
-    updated: "2026-12-20",
   },
 
   "cross-hatch": {
@@ -1221,7 +1191,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         ", and CMYK mode, where the four inks hatch at their own angles.",
       ],
       watchOut: [
-        "a tight spacing leaves only a few pixels per line, so the second set comes in abruptly; keep the spacing at 8 px or more, or work on a larger image.",
+        "a small Screen size leaves only a few pixels per line, so the second set comes in abruptly; keep it at 8 px or more, or work on a larger image.",
       ],
       animation: [
         "Stable. The lines are fixed, so only their thickness changes where the image moves.",
@@ -1237,7 +1207,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "How do I make a cross-hatch effect from a photo?",
         answer: [
-          "Open the editor with Cross-Hatch selected, drop in your photo and set the line spacing and angle. A little extra contrast helps: the second set of lines then only shows in the real shadows.",
+          "Open your photo in the editor and set Algorithm to Cross-Hatch, then the Screen size, which is the distance between lines, and the Screen angle. A little Contrast helps: the second set of lines then only shows in the real shadows.",
         ],
       },
       {
@@ -1250,11 +1220,10 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Can I export the hatching as vectors?",
         answer: [
-          "Yes. Choose SVG in the export dialog: with one line color or in CMYK, the lines are drawn as smooth outlines, a layer per ink, sharp at any size.",
+          "Yes. Choose SVG under Export: with one line color, in CMYK or in RGB, the lines are drawn as smooth outlines, a layer per ink, sharp at any size.",
         ],
       },
     ],
-    updated: "2026-12-20",
   },
 
   ascii: {
@@ -1276,10 +1245,10 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         palette("gameboy", "Game Boy"),
         " and ",
         palette("c64", "Commodore 64"),
-        ", and a lower resolution: fewer, larger characters read better.",
+        ", and a larger Character size: fewer, larger characters read better.",
       ],
       watchOut: [
-        "detail finer than a cell is lost: an image 1,200 px wide is 200 characters across. Portraits need the face to fill the frame.",
+        "detail finer than a cell is lost: at the smallest Character size, an image 1,200 px wide is 200 characters across. Portraits need the face to fill the frame.",
       ],
       animation: [
         "Stable. A cell’s character depends only on its own pixels, so still areas keep their characters from frame to frame.",
@@ -1295,13 +1264,13 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "How do I convert an image to ASCII art?",
         answer: [
-          "Open the editor with ASCII selected and drop in your image. Lower the resolution until the characters are the size you want, pick a character set, then adjust brightness and contrast: ASCII keeps only a handful of tones, so a punchy image reads best.",
+          "Open it in the editor and set Algorithm to ASCII. Pick a Character set and a Character size, then adjust Brightness and Contrast: ASCII keeps only a handful of tones, so a punchy image reads best.",
         ],
       },
       {
         question: "Can I save the result as text?",
         answer: [
-          "Yes. In the export dialog choose Text: you get a .txt file with one character per cell, to paste anywhere that uses a monospaced font. The image exports (PNG, SVG, GIF) keep the colors and the pixel font.",
+          "Yes. Choose Text under Export to copy it or save a .txt file, with one character per cell, for anywhere that uses a monospaced font. The image formats (PNG, SVG, GIF) keep the colors and the pixel font.",
         ],
       },
       {
@@ -1317,7 +1286,6 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         ],
       },
     ],
-    updated: "2026-12-20",
   },
 
   "edge-ascii": {
@@ -1334,14 +1302,14 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         "line-art and comic looks, logos, architecture and portraits with clear contours.",
       ],
       worksWith: [
-        "a little blur before it, to quiet texture; ",
+        "a little Blur, under Adjust, to quiet texture; ",
         algo("ascii"),
         "’s character sets, sizes and colors, which it shares; 1-bit or ",
         palette("gameboy", "Game Boy"),
         ".",
       ],
       watchOut: [
-        "busy textures (grass, hair, film grain) pass as edges and fill with lines: lower Edges, or blur slightly.",
+        "busy textures (grass, hair, film grain) pass as edges and fill with lines: lower Edges, or add a little Blur.",
       ],
       animation: [
         "Mostly stable. An edge that sits right at the bar can come and go between frames.",
@@ -1369,11 +1337,10 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Can I save it as text?",
         answer: [
-          "Yes. Choose Text in the export dialog for a .txt file with one character per cell, lines included.",
+          "Yes. Choose Text under Export to copy it or save a .txt file with one character per cell, lines included.",
         ],
       },
     ],
-    updated: "2026-12-20",
   },
 };
 

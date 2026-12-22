@@ -1,22 +1,22 @@
-import { OG_SIZE, renderOgImage } from "@/lib/og-image";
-import { getWork, workCard, WORKS } from "@/lib/works";
+import { CARD_SIZE, renderCard } from "@/lib/og-card";
+import { getWorkGuide } from "@/lib/work-guides";
+import { getWork, workResult, WORKS } from "@/lib/works";
 
-/** The work the gallery's card shows. */
-const FEATURED = getWork("the-great-wave")!;
+/** Four that differ in subject, effect and color. */
+const SHOWN = ["gazanias", "meow", "liquid", "croissant-moon"];
 
-export const alt = `${FEATURED.title}, dithered in CMYK halftone, from the gallery`;
-export const size = OG_SIZE;
+export const alt = "Four pictures from the PixelSynth gallery";
+export const size = CARD_SIZE;
 export const contentType = "image/png";
 
 export default function OpengraphImage() {
-  const card = workCard(FEATURED);
-  return renderOgImage({
-    eyebrow: `Collection · ${WORKS.length} works`,
-    title: "Gallery.",
-    subtitle:
-      "Public domain art, photographs and GIFs, dithered. Open any of them in the editor with its settings.",
-    image: card.src,
-    imageSize: { width: card.width, height: card.height },
-    caption: `${FEATURED.title} · ${FEATURED.short}`,
+  return renderCard({
+    title: "Gallery",
+    text: `${WORKS.length} pictures made in the editor. Open any of them with its settings.`,
+    pictures: SHOWN.map((slug) => {
+      const work = getWork(slug)!;
+      const { still, width, height } = workResult(work);
+      return { src: still, width, height, focus: getWorkGuide(slug).focus };
+    }),
   });
 }

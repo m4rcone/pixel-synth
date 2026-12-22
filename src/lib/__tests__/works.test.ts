@@ -3,20 +3,21 @@ import { getAlgorithm } from "@/lib/algorithms";
 import { decodeSettings, encodeSettings } from "@/lib/editor/share";
 import { DEFAULT_SETTINGS } from "@/lib/editor/settings";
 import { isPaletteId } from "@/lib/palettes";
-import { sourceCounts, spellNumber, WORK_GUIDES } from "@/lib/work-guides";
+import { getEffect } from "@/lib/effects";
+import { WORK_GUIDES } from "@/lib/work-guides";
 import {
   CARD_BOX,
   getWork,
   isAnimated,
   isTransparent,
   WORK_BOX,
-  WORK_CATEGORIES,
   workCard,
   workDownload,
   workResult,
   workScale,
   workSettings,
   WORKS,
+  type Work,
 } from "@/lib/works";
 
 const kebab = (title: string) =>
@@ -35,12 +36,10 @@ describe("gallery works", () => {
     }
   });
 
-  it("fills every category, in the categories' order", () => {
-    const order = WORK_CATEGORIES.map((category) => category.id);
-    const seen = WORKS.map((work) => order.indexOf(work.category));
-    expect(seen.every((index) => index >= 0)).toBe(true);
-    expect(seen).toEqual([...seen].sort((a, b) => a - b));
-    expect(new Set(seen).size).toBe(order.length);
+  it("files every work under an effect", () => {
+    for (const { slug, effect } of WORKS) {
+      expect(getEffect(effect), slug).toBeDefined();
+    }
   });
 
   it("makes each work with settings the editor knows and a link keeps", () => {
@@ -71,8 +70,6 @@ describe("gallery works", () => {
       scale: 1,
       color: { ...DEFAULT_SETTINGS.color, custom },
     });
-    // From a look that takes the size images open at, too.
-    expect(workSettings(getWork("rue-estienne")!).scale).toBe(1);
   });
 
   it("gives an animation's frames and each work a size that fits its page", () => {
@@ -114,77 +111,77 @@ describe("gallery works", () => {
     });
   });
 
-  it("knows which work leaves the paper out", () => {
-    expect(WORKS.filter(isTransparent).map(({ slug }) => slug)).toEqual([
-      "frankfort-rose",
-    ]);
+  it("knows a work that leaves the paper out", () => {
+    const work = getWork("kickflip")!;
+    expect(isTransparent(work)).toBe(false);
+    const cut: Work = {
+      ...work,
+      patch: (base) => ({ ...work.patch(base), background: null }),
+    };
+    expect(isTransparent(cut)).toBe(true);
   });
 });
 
 describe("gallery copy", () => {
-  it("counts every work under one of its sources", () => {
-    const counts = sourceCounts();
-    expect(Object.values(counts).reduce((a, b) => a + b)).toBe(WORKS.length);
-    expect(counts.drawn).toBe(1);
-  });
-
-  it("spells counts in words", () => {
-    expect([0, 1, 13, 20, 23, 99].map(spellNumber)).toEqual([
-      "zero",
-      "one",
-      "thirteen",
-      "twenty",
-      "twenty-three",
-      "ninety-nine",
-    ]);
-  });
-
   it("has a guide for every work and no other", () => {
     expect(Object.keys(WORK_GUIDES).sort()).toEqual(
       WORKS.map((work) => work.slug).sort(),
     );
   });
 
-  it("credits a source with a link and a license", () => {
+  it("credits each picture, with a license for what others made", () => {
     for (const [slug, guide] of Object.entries(WORK_GUIDES)) {
       expect(guide.by, slug).not.toBe("");
-      expect(guide.source.href, slug).toMatch(/^https:\/\//);
-      expect(guide.blurb.length, slug).toBeGreaterThan(40);
+      for (const { name, href } of guide.sources) {
+        expect(name, slug).not.toBe("");
+        expect(href, slug).toMatch(/^https:\/\//);
+      }
+      expect(guide.license !== undefined, slug).toBe(guide.sources.length > 0);
     }
   });
 
-  it("states each recipe as the work's settings make it", () => {
+  it("comes from the collections the gallery names", () => {
+    const hosts = new Set(
+      Object.values(WORK_GUIDES).flatMap(({ sources }) =>
+        sources.map(({ href }) => new URL(href).hostname),
+      ),
+    );
+    expect([...hosts].sort()).toEqual([
+      "commons.wikimedia.org",
+      // The one drawn in code links to the code.
+      "github.com",
+      "images.nasa.gov",
+      "polyhaven.com",
+      "science.nasa.gov",
+      "stocksnap.io",
+      "www.metmuseum.org",
+      "www.rawpixel.com",
+    ]);
+  });
+
+  it("says what each shows, and how it was made", () => {
+    for (const [slug, { shows, blurb }] of Object.entries(WORK_GUIDES)) {
+      expect(shows, slug).toMatch(/^[A-Z0-9].*[^.]$/);
+      expect(blurb.length, slug).toBeGreaterThan(40);
+      expect(blurb.length, slug).toBeLessThanOrEqual(260);
+    }
+  });
+
+  // The editor lists its three starters with it.
+  it("states each recipe in short as the settings make it", () => {
     for (const work of WORKS) {
       const settings = workSettings(work);
       const { width, height } = workResult(work);
-      const size = `${width} × ${height}`;
-      const spec = Object.fromEntries(
-        WORK_GUIDES[work.slug].spec.map(({ label, value }) => [label, value]),
-      );
-      expect(Object.keys(spec), work.slug).toEqual([
-        "Algorithm",
-        "Color",
-        "Resolution",
-        ...(isAnimated(work) ? ["Frames"] : []),
-        "Adjust",
-      ]);
-      const algorithm = getAlgorithm(settings.algorithm)!;
-      expect(spec.Algorithm.startsWith(algorithm.shortName), work.slug).toBe(
-        true,
-      );
-      expect(work.short, work.slug).toContain(algorithm.shortName);
-      expect(spec.Resolution.startsWith(size), work.slug).toBe(true);
+      const name = getAlgorithm(settings.algorithm)?.shortName ?? "";
+      expect(work.short, work.slug).toContain(name);
       if (/\d+ × \d+/.test(work.short)) {
-        expect(work.short.endsWith(size), work.slug).toBe(true);
+        expect(work.short.endsWith(`${width} × ${height}`), work.slug).toBe(
+          true,
+        );
       }
       if (isAnimated(work)) {
-        expect(spec.Frames.startsWith(`${work.original.frames},`)).toBe(true);
         expect(work.short).toContain(`${work.original.frames} frames`);
       }
-      const adjusted =
-        JSON.stringify(settings.filters) !==
-        JSON.stringify(DEFAULT_SETTINGS.filters);
-      expect(spec.Adjust !== "None", work.slug).toBe(adjusted);
     }
   });
 });

@@ -1,445 +1,457 @@
 /**
- * The gallery's copy: each work's credit, source, license, a few lines on
- * what its recipe does, and the recipe as the editor's controls read it.
- * The recipes themselves live in works.ts; a unit test checks that each
- * spec names the work's algorithm and its size.
+ * The gallery's copy: what each picture shows, who made it, where it comes
+ * from, and what its recipe does. The recipes live in works.ts and read
+ * themselves out in the editor's words (recipe.ts); unit tests check that
+ * every work has its entry here and that credits link to their source.
  */
 
+import type { Focus } from "@/components/crisp-picture";
+import { recipeCaption } from "@/lib/recipe";
 import { siteConfig } from "@/lib/site";
-import type { Work } from "@/lib/works";
+import { workSettings, type Work } from "@/lib/works";
+
+export type Credit = { name: string; href: string };
 
 export type WorkGuide = {
   /** Who made the picture, and when. */
   by: string;
   /** The collection's own title, where the work goes by a shorter one. */
   fullTitle?: string;
-  /** Where the original comes from, with its record there. */
-  source: { name: string; href: string };
-  license: "CC0" | "Public domain";
+  /** Where the original, or what it was built from, comes from. */
+  sources: Credit[];
+  /** The sources' license; none for scenes built without any. */
+  license?: "CC0" | "Public domain";
+  /** What the picture shows, for people who can't see it. */
+  shows: string;
+  /** What the recipe does to it, and which control does it. */
   blurb: string;
-  /** Algorithm, Color, Resolution, Frames (animations) and Adjust. */
-  spec: { label: string; value: string }[];
+  /** The part a tight crop of it keeps, for the social cards. */
+  focus?: Focus;
 };
 
-const met = (id: number) => ({
+/** A scene built and rendered in 3D for this site. */
+const MADE_HERE = `Made for ${siteConfig.name}`;
+
+const model = (name: string, id: string): Credit => ({
+  name: `${name}, a 3D model from Poly Haven`,
+  href: `https://polyhaven.com/a/${id}`,
+});
+
+const met = (id: number): Credit => ({
   name: `The Met, ${id}`,
   href: `https://www.metmuseum.org/art/collection/search/${id}`,
 });
 
-const nasa = (id: string) => ({
+const nasa = (id: string): Credit => ({
   name: `NASA Image Library, ${id}`,
   href: `https://images.nasa.gov/details/${id}`,
 });
 
-const commons = (file: string, via?: string) => ({
-  name: via ? `${via}, via Wikimedia Commons` : "Wikimedia Commons",
+const commons = (file: string): Credit => ({
+  name: "Wikimedia Commons",
   href: `https://commons.wikimedia.org/wiki/File:${file}`,
 });
 
-const spec = (
-  algorithm: string,
-  color: string,
-  resolution: string,
-  adjust = "None",
-  frames?: string,
-) => [
-  { label: "Algorithm", value: algorithm },
-  { label: "Color", value: color },
-  { label: "Resolution", value: resolution },
-  ...(frames ? [{ label: "Frames", value: frames }] : []),
-  { label: "Adjust", value: adjust },
-];
+const stocksnap = (page: string): Credit => ({
+  name: "StockSnap",
+  href: `https://stocksnap.io/photo/${page}`,
+});
+
+const rawpixel = (page: string): Credit => ({
+  name: "rawpixel",
+  href: `https://www.rawpixel.com/image/${page}`,
+});
 
 export const WORK_GUIDES: Record<string, WorkGuide> = {
+  kickflip: {
+    by: "Photograph by Skitter Photo",
+    sources: [stocksnap("skateboard-skater-FJN5J49TZ0")],
+    license: "CC0",
+    shows: "A skateboarder in the air above a spinning board",
+    blurb:
+      "One red ink on cream, the cheapest way to print a gig poster. Contrast goes up first, so the jeans and the wall close into solid red and only the concrete keeps its dots.",
+  },
+  liquid: {
+    by: MADE_HERE,
+    sources: [],
+    shows: "A ring of liquid chrome floating on black",
+    blurb:
+      "Chrome is all hard reflections, which is what a halftone likes: big dots in the soft parts, clean edges where the light turns. The background color prints the metal and the dot color the dark.",
+    focus: { x: 0.07, y: 0.03 },
+  },
+  boombox: {
+    by: MADE_HERE,
+    sources: [model("Boombox", "boombox")],
+    license: "CC0",
+    shows: "A boombox against a wall",
+    blurb:
+      "Blue on pink at 22.5°. White point is pulled down to 190, so the wall behind drops to small dots and the machine stays heavy.",
+  },
   "free-flight": {
     by: "NASA, 1984",
-    source: nasa("s84-27017"),
+    sources: [nasa("s84-27017")],
     license: "Public domain",
+    shows: "An astronaut floating free above the Earth",
     blurb:
       "Two inks, like a record sleeve: navy prints the dark of space and the suit stays bare orange paper. Bruce McCandless II on the first untethered spacewalk, 1984.",
-    spec: spec(
-      "Halftone, round dots, 9 px at 45°",
-      "1-bit, navy ink on orange paper",
-      "595 × 600, the image’s own",
-      "Contrast +25",
-    ),
+    focus: { x: 0.66, y: 0.08 },
   },
-  antinoos: {
-    by: "Roman marble, ca. 130–138",
-    fullTitle: "Marble portrait head of Antinoos",
-    source: met(256530),
+  "rearing-horse": {
+    by: MADE_HERE,
+    sources: [model("Horse Statue 01", "horse_statue_01")],
     license: "CC0",
+    shows: "The silhouette of a rearing horse in front of a huge sun",
     blurb:
-      "Line Screen draws the face with lines alone, lifted where the marble takes the light. Pink on black, cropped to the head.",
-    spec: spec(
-      "Line Screen, 5 px, lifted by the light",
-      "1-bit, pink lines on black",
-      "600 × 600, the image’s own",
-      "Contrast +35",
-    ),
+      "Diamond dots lock into a checkerboard at mid gray, so the sky turns into pattern while the horse and the sun stay flat.",
   },
-  "stately-saturn": {
-    by: "NASA/JPL/Space Science Institute, 2009",
-    source: nasa("PIA12513"),
-    license: "Public domain",
+  "street-rat": {
+    by: MADE_HERE,
+    sources: [model("Street Rat", "street_rat")],
+    license: "CC0",
+    shows: "A rat walking across an empty page",
     blurb:
-      "Cassini’s Saturn in one bit through the 8×8 Bayer matrix: the light falls off across the planet in the matrix’s crosshatch, and the rings are a thin line across it.",
-    spec: spec(
-      "Bayer 8×8",
-      "1-bit, white on black",
-      "369 × 600, the image’s own",
-    ),
+      "The editor’s Newsprint look, with White point lowered until the paper is really empty. That leaves one gray animal and a lot of room for a headline.",
+  },
+  "night-swim": {
+    by: MADE_HERE,
+    sources: [model("Bronze Whale Statue", "bronze_whale_statue")],
+    license: "CC0",
+    shows: "A whale swimming through the night sky in front of a full moon",
+    blurb:
+      "The original is black and white. Match by Brightness hands its tones to riso blue, pink and black, and Floyd–Steinberg blends them the way a drum printer would.",
+  },
+  "front-row": {
+    by: "Photograph by Jesse Darland",
+    sources: [stocksnap("people-man-191P2Z8N6I")],
+    license: "CC0",
+    shows: "A singer bending over the front row of a concert, hands raised",
+    blurb:
+      "Four inks picked by hand, dark to light. A custom palette matched by brightness works like a gradient map: whatever the photo’s colors were, the show is now violet and pink.",
+  },
+  gazanias: {
+    by: MADE_HERE,
+    sources: [model("Flower Gazania", "flower_gazania")],
+    license: "CC0",
+    shows: "Orange gazania flowers scattered over dark leaves",
+    blurb:
+      "Four inks matched by color this time, so the petals take the orange and the leaves the green. Atkinson drops part of the error, which keeps the dark clean.",
+    focus: { x: 0.02, y: 0 },
+  },
+  stairway: {
+    by: MADE_HERE,
+    sources: [],
+    shows: "Stairs and arches in low sun",
+    blurb:
+      "Flat walls and long shadows, in four colors. Bayer 8×8 has enough levels to shade a wall smoothly and still show its weave up close.",
+    focus: { y: 0.1 },
+  },
+  "long-distance": {
+    by: MADE_HERE,
+    sources: [model("Korean Public Payphone 01", "korean_public_payphone_01")],
+    license: "CC0",
+    shows: "A payphone standing alone in the desert at sunset",
+    blurb:
+      "The bands in the sky are Bayer 4×4 stepping from one ink to the next. At 320 × 400 you can count the dots between two colors.",
+    focus: { y: 0.2 },
   },
   "the-great-wave": {
     by: "Katsushika Hokusai, ca. 1830–32",
     fullTitle:
       "Under the Wave off Kanagawa, also known as The Great Wave, from Thirty-six Views of Mount Fuji",
-    source: met(45434),
+    sources: [met(45434)],
     license: "CC0",
+    shows: "Hokusai’s great wave about to break over three boats",
     blurb:
       "Cyan, magenta, yellow and black, each screened at its own angle and overprinted on white. Up close you see the rosettes; from a step back, the print.",
-    spec: spec(
-      "Halftone, 8 px rosettes",
-      "CMYK, four inks on white",
-      "800 × 538, the image’s own",
-    ),
   },
-  "divan-japonais": {
-    by: "Henri de Toulouse-Lautrec, 1892–93",
-    source: met(334197),
+  louder: {
+    by: MADE_HERE,
+    sources: [model("Megaphone 01", "Megaphone_01")],
     license: "CC0",
+    shows: "A red and white megaphone on red",
     blurb:
-      "Yliluoma mixes Riso pink, blue and black pixel by pixel, matching each color of the lithograph with the inks it has.",
-    spec: spec(
-      "Yliluoma",
-      "Riso pink & blue, by color",
-      "454 × 600, the image’s own",
-    ),
+      "Four process inks at 7 px. The red is magenta printed over yellow, and the white horn is mostly bare paper.",
   },
-  "jane-avril": {
-    by: "Henri de Toulouse-Lautrec, 1893",
-    source: met(333993),
+  "lemons-and-a-pomegranate": {
+    by: MADE_HERE,
+    sources: [
+      model("Antique Ceramic Vase 01", "antique_ceramic_vase_01"),
+      model("Lemon", "lemon"),
+      model("Food Pomegranate 01", "food_pomegranate_01"),
+    ],
     license: "CC0",
+    shows: "A ceramic vase, three lemons and a pomegranate on blue",
     blurb:
-      "Lautrec’s poster in CGA’s black, cyan, magenta and white, at about the 320 × 200 pixels of an IBM PC’s screen in 1981, through a 4×4 Bayer matrix.",
-    spec: spec(
-      "Bayer 4×4",
-      "CGA cyan/magenta, by color",
-      "214 × 300, about 320 × 200",
-    ),
+      "A still life with every process ink at work: yellow alone in the lemons, cyan and magenta in the wall, black only where the shadows need it.",
   },
-  sunflowers: {
-    by: "Vincent van Gogh, 1887",
-    source: met(436524),
+  "safe-harbor": {
+    by: MADE_HERE,
+    sources: [
+      model("Rubber Duck Toy", "rubber_duck_toy"),
+      model("Dutch Ship Large 01", "dutch_ship_large_01"),
+    ],
     license: "CC0",
+    shows: "A giant rubber duck next to a sailing ship in calm water",
     blurb:
-      "No preset palette: the editor takes eight colors from the painting itself, from the blue ground to the dry petals, and Floyd–Steinberg mixes them.",
-    spec: spec(
-      "Floyd–Steinberg",
-      "From image, 8 colors",
-      "800 × 565, the image’s own",
-    ),
+      "Misregistration at 3 px: the plates slip, and thin edges of cyan and red show around the duck, as in a cheap comic.",
+    focus: { x: 0.88 },
   },
-  "wheat-field-with-cypresses": {
-    by: "Vincent van Gogh, 1889",
-    source: met(436535),
+  descent: {
+    by: "Photograph from the rawpixel collection",
+    sources: [rawpixel("3283943/free-photo-image-ocean-underwater-scuba")],
     license: "CC0",
+    shows: "A diver sinking through blue water",
     blurb:
-      "The Pixel art look as it ships: PICO-8’s sixteen colors through a 2×2 Bayer matrix at about 128 × 96 pixels, every brushstroke a block.",
-    spec: spec("Bayer 2×2", "PICO-8, by color", "125 × 99, about 128 × 96"),
+      "RGB is the opposite of ink: red, green and blue dots of light added up on black, like the face of a screen. Blue water barely uses the red.",
   },
-  "cat-at-the-window": {
-    by: "Utagawa Hiroshige, 1857",
-    fullTitle:
-      "Pilgrimage to the Torinomachi Festival across the Ricefields of Asakusa, from One Hundred Famous Views of Edo",
-    source: met(36539),
+  "good-seats": {
+    by: MADE_HERE,
+    sources: [
+      model("Plastic Monobloc Chair 01", "plastic_monobloc_chair_01"),
+      {
+        name: "Blue Marble, NASA",
+        href: "https://science.nasa.gov/earth/earth-observatory/collections/blue-marble/",
+      },
+    ],
     license: "CC0",
+    shows: "A plastic garden chair on the Moon, facing the Earth",
     blurb:
-      "Hiroshige’s cat at the window at 91 × 135 pixels in the NES’s colors: small enough for a game, and the cat still reads.",
-    spec: spec("Bayer 4×4", "NES, by color", "91 × 135, about 128 × 96"),
+      "Atkinson passes on only three quarters of the error, so space stays black and the ground keeps its grain. It is the dither the first Macintosh was known for.",
+    focus: { x: 0.35, y: 0.75 },
   },
-  irises: {
-    by: "Vincent van Gogh, 1890",
-    source: met(436528),
+  parked: {
+    by: MADE_HERE,
+    sources: [
+      model("Covered Car", "covered_car"),
+      model("Street Lamp 01", "street_lamp_01"),
+    ],
     license: "CC0",
+    shows: "A car under a cover, in the light of a street lamp",
     blurb:
-      "Van Gogh’s irises at about the 128 × 128 pixels of PICO-8’s screen, in its sixteen colors through a 4×4 Bayer matrix.",
-    spec: spec("Bayer 4×4", "PICO-8, by color", "144 × 114, about 128 × 128"),
+      "Fog is hard in one bit, because every worm and band shows. Ostromoukhov changes its weights with the gray level, and the light falls off evenly.",
+    focus: { x: 0.68, y: 0.82 },
   },
-  overworld: {
-    by: "Drawn in code for PixelSynth",
-    source: {
-      name: "PixelSynth on GitHub",
-      href: `${siteConfig.links.repository}/blob/main/scripts/overworld-scene.mjs`,
-    },
+  ridges: {
+    by: MADE_HERE,
+    sources: [],
+    shows: "Mountain ridges fading into mist under a pale sun",
+    blurb:
+      "Blue noise spreads its dots with no grid and no direction, so each layer of mist reads as plain gray. Near-black on warm paper, as a print would be.",
+  },
+  endgame: {
+    by: MADE_HERE,
+    sources: [model("Chess Set", "chess_set")],
     license: "CC0",
+    shows: "Chess pieces close up, out of focus towards the back",
     blurb:
-      "Drawn in code on a grid of four, so each block lands on one Game Boy pixel: four greens, Bayer 4×4, 160 × 144.",
-    spec: spec(
-      "Bayer 4×4",
-      "Game Boy, by brightness",
-      "160 × 144, the Game Boy’s screen",
-    ),
-  },
-  "heart-of-the-andes": {
-    by: "Frederic Edwin Church, 1859",
-    source: met(10481),
-    license: "CC0",
-    blurb:
-      "Church’s panorama at the Commodore 64’s 320 × 200, in its sixteen colors and ordered dither, like a game’s title screen.",
-    spec: spec(
-      "Bayer 4×4",
-      "Commodore 64, by color",
-      "341 × 188, about 320 × 200",
-      "Contrast +15 · Saturation 130%",
-    ),
-  },
-  "buzz-aldrin-on-the-moon": {
-    by: "NASA · Neil Armstrong, Apollo 11, 1969",
-    fullTitle:
-      "Astronaut Edwin Aldrin walks on lunar surface near leg of Lunar Module",
-    source: nasa("as11-40-5903"),
-    license: "Public domain",
-    blurb:
-      "Apollo 11 at the Game Boy’s 160 × 144, in its four greens. A raised black point darkens the lit ground, so the suit stands out.",
-    spec: spec(
-      "Bayer 4×4",
-      "Game Boy, by brightness",
-      "160 × 144, the Game Boy’s screen",
-      "Black point 50 · Contrast +25",
-    ),
-  },
-  "frankfort-rose": {
-    by: "Pierre-Joseph Redouté, 1817–24",
-    fullTitle:
-      "‘Empress Josephine’ or Frankfort Rose (Rosa turbinata), from Les Roses",
-    source: met(762055),
-    license: "CC0",
-    blurb:
-      "One red ink and no paper: the background stays transparent, ready to print on a tote or lay over other artwork.",
-    spec: spec(
-      "Stucki",
-      "1-bit, red ink on a transparent background",
-      "460 × 600, the image’s own",
-      "White point 236 · Contrast +20",
-    ),
-  },
-  "willow-bough": {
-    by: "William Morris, 1887",
-    source: met(384022),
-    license: "CC0",
-    blurb:
-      "Morris’s wallpaper in cyanotype blues, with the even, patternless grain of Void-and-Cluster.",
-    spec: spec(
-      "Void-and-Cluster",
-      "Cyanotype, by brightness",
-      "464 × 600, the image’s own",
-    ),
-  },
-  "oriental-poppies": {
-    by: "Alphonse Mucha, 1901–02",
-    fullTitle: "Documents Décoratifs: Oriental Poppies",
-    source: {
-      name: "Cleveland Museum of Art, 1969.236",
-      href: "https://clevelandart.org/art/1969.236",
-    },
-    license: "CC0",
-    blurb:
-      "Mucha’s plate in Riso pink, blue and black, matched by brightness: Floyd–Steinberg spreads the inks across it, and the cream ground turns pink.",
-    spec: spec(
-      "Floyd–Steinberg",
-      "Riso pink & blue, by brightness",
-      "423 × 600, the image’s own",
-    ),
-  },
-  "gathering-water-lilies": {
-    by: "Peter Henry Emerson, 1886",
-    source: met(286671),
-    license: "CC0",
-    blurb:
-      "Emerson’s platinum print in cyanotype blues: Void-and-Cluster’s even grain keeps the water and the reeds soft.",
-    spec: spec(
-      "Void-and-Cluster",
-      "Cyanotype, by brightness",
-      "800 × 543, the image’s own",
-    ),
+      "One red on near-black. The blur of the lens becomes a gradient of dots, and Two-Row Sierra keeps the edges of the front pieces sharp.",
   },
   earthrise: {
-    by: "NASA · William Anders, Apollo 8, 1968",
-    source: nasa("as08-14-2383"),
+    by: "NASA, William Anders, Apollo 8, 1968",
+    sources: [nasa("as08-14-2383")],
     license: "Public domain",
+    shows: "The Earth rising over the edge of the Moon",
     blurb:
-      "The Classic Mac look: Atkinson in 1-bit, black on white, at about the 512 × 342 pixels of the first Macintosh.",
-    spec: spec(
-      "Atkinson",
-      "1-bit, black on white",
-      "483 × 362, about 512 × 342",
-    ),
+      "Atkinson in 1-bit, black on white, at about the 512 × 342 pixels of the first Macintosh screen.",
   },
-  "rue-estienne": {
-    by: "Charles Marville, 1862–65",
-    fullTitle: "Rue Estienne, de la rue Boucher",
-    source: met(285698),
+  "small-wave": {
+    by: "Photograph by Wyncliffe",
+    sources: [stocksnap("surfer-wave-BERTTCAEL3")],
     license: "CC0",
+    shows: "A surfer balancing on a small breaking wave",
     blurb:
-      "The Newsprint look: round dots of black ink on paper, the way newspapers came to print photographs a few decades after Marville took this one.",
-    spec: spec(
-      "Halftone, 6 px at 45°",
-      "1-bit, black ink on newsprint",
-      "475 × 600, the image’s own",
-      "Contrast +20",
-    ),
+      "Black on white with Contrast up a little. The water is busy enough that the dither disappears into it, and the surfer stays a clean shape.",
   },
   "nikola-tesla": {
     by: "Napoleon Sarony, ca. 1890",
-    source: commons("Tesla_circa_1890.jpeg"),
+    sources: [commons("Tesla_circa_1890.jpeg")],
     license: "Public domain",
+    shows: "A portrait of Nikola Tesla",
     blurb:
       "Each pixel goes black or white, and what it gets wrong is passed on to the pixels still to come: Floyd–Steinberg keeps the grays of the portrait as grain.",
-    spec: spec(
-      "Floyd–Steinberg",
-      "1-bit, white on black",
-      "448 × 600, the image’s own",
-    ),
   },
-  "the-tetons-and-the-snake-river": {
-    by: "Ansel Adams, 1942",
-    source: commons(
-      "Adams_The_Tetons_and_the_Snake_River.jpg",
-      "National Archives",
-    ),
-    license: "Public domain",
+  ameyoko: {
+    by: "Photograph from the rawpixel collection",
+    fullTitle: "Ameyokocho entrance, Ueno, Tokyo",
+    sources: [rawpixel("11193367/photo-image-person-lights-road")],
+    license: "CC0",
+    shows: "The neon arch of Ameyoko market in Tokyo, at night",
     blurb:
-      "Adams’s river in one bit: Void-and-Cluster spreads the dots evenly, with no pattern for the eye to catch, so the print’s tones come through.",
-    spec: spec(
-      "Void-and-Cluster",
-      "1-bit, white on black",
-      "749 × 600, the image’s own",
-    ),
+      "Sixteen colors, picked for games, on a street with every color there is. Yliluoma finds the pair of palette colors that mixes closest to each pixel, so the signs keep their hues.",
+    focus: { y: 0.1 },
+  },
+  "croissant-moon": {
+    by: MADE_HERE,
+    sources: [model("Croissant", "croissant")],
+    license: "CC0",
+    shows: "A croissant hanging over the sea like a crescent moon",
+    blurb:
+      "NES colors have a warm brown and a lot of blues, which is all this needs. At 240 × 300 the pixels are part of the drawing.",
+    focus: { x: 0.58, y: 0.2 },
+  },
+  "house-cat": {
+    by: MADE_HERE,
+    sources: [
+      model("Concrete Cat Statue", "concrete_cat_statue"),
+      model("Quiver Tree 02", "quiver_tree_02"),
+    ],
+    license: "CC0",
+    shows: "A cat statue the size of a building, in the desert",
+    blurb:
+      "240 × 135, the shape of a video and the resolution of a game. PICO-8 colors on Bayer 4×4.",
+  },
+  "back-street": {
+    by: "Photograph from the rawpixel collection",
+    fullTitle: "Night backstreet, Tokyo",
+    sources: [rawpixel("11189413/night-backstreet-tokyo-city-japan")],
+    license: "CC0",
+    shows: "An empty back street in Tokyo at night",
+    blurb:
+      "Black, white, cyan and magenta: the four colors most PC games had in the early eighties. They suit a street at night better than they suited most games.",
+  },
+  dunes: {
+    by: MADE_HERE,
+    sources: [model("Quiver Tree 02", "quiver_tree_02")],
+    license: "CC0",
+    shows: "Two palms in the desert, with the sun low between them",
+    blurb:
+      "Six colors chosen for one sunset, matched by color, at 320 × 180. The sky is four of them and a Bayer matrix.",
+  },
+  overworld: {
+    by: "Drawn in code for PixelSynth",
+    sources: [
+      {
+        name: "PixelSynth on GitHub",
+        href: `${siteConfig.links.repository}/blob/main/scripts/overworld-scene.mjs`,
+      },
+    ],
+    license: "CC0",
+    shows: "A path through hills and trees up to a castle",
+    blurb:
+      "Drawn in code on a grid of four, so each block lands on one Game Boy pixel: four greens, Bayer 4×4, 160 × 144.",
+  },
+  galleon: {
+    by: MADE_HERE,
+    sources: [model("Dutch Ship Large 01", "dutch_ship_large_01")],
+    license: "CC0",
+    shows: "A sailing ship crossing in front of the setting sun",
+    blurb:
+      "The Commodore 64 palette is full of browns, grays and dull greens, and this is the picture for them. 320 × 240, close to its real screen.",
+  },
+  meow: {
+    by: MADE_HERE,
+    sources: [model("Concrete Cat Statue", "concrete_cat_statue")],
+    license: "CC0",
+    shows: "A cat statue drawn with the words meow and purr",
+    blurb:
+      "Your text runs across the picture and gets bolder where there is more light. Here the text is what the cat would say.",
+    focus: { x: 0.42, y: 0 },
+  },
+  "stately-saturn": {
+    by: "NASA/JPL/Space Science Institute, 2009",
+    sources: [nasa("PIA12513")],
+    license: "Public domain",
+    shows: "Half of Saturn, its rings seen edge-on, drawn with digits",
+    blurb:
+      "The Digits set sorts 0 to 9 by how much ink each one has, so you can read the light falling off across the planet. Cassini’s photograph, in amber.",
+  },
+  carousel: {
+    by: MADE_HERE,
+    sources: [model("Horse Statue 01", "horse_statue_01")],
+    license: "CC0",
+    shows: "A horse statue turning, drawn with characters",
+    blurb:
+      "Edge ASCII follows the outline with slashes and bars and shades the rest by tone. Every frame is dithered with the same settings and saved as one GIF.",
+  },
+  lion: {
+    by: MADE_HERE,
+    sources: [model("Lion Head", "lion_head")],
+    license: "CC0",
+    shows: "A stone lion’s head",
+    blurb:
+      "Straight lines, pushed up where the stone catches light. Displacement does the carving: at 0 this would be a plain line screen.",
+    focus: { y: 0.2 },
+  },
+  marble: {
+    by: MADE_HERE,
+    sources: [model("Marble Bust 01", "marble_bust_01")],
+    license: "CC0",
+    shows: "A marble bust, turned three quarters, half in shadow",
+    blurb:
+      "Banknote green, with the shading a banknote uses: Cross-Hatch lays one set of lines, then crosses it with a second where the shade gets deep.",
+  },
+  antinoos: {
+    by: "Roman marble, ca. 130–138",
+    fullTitle: "Marble portrait head of Antinoos",
+    sources: [met(256530)],
+    license: "CC0",
+    shows: "The marble head of a young man, close up",
+    blurb:
+      "Line Screen draws the face with lines alone, lifted half a line where the marble takes the light. Pink on black, cropped to the head.",
+  },
+  seashell: {
+    by: MADE_HERE,
+    sources: [model("Lambis Shell", "lambis_shell")],
+    license: "CC0",
+    shows: "A spider conch shell and its shadow",
+    blurb:
+      "Navy ink on warm paper at 30°, like a plate in an old natural history book. White point clears the paper so the shell sits on nothing.",
+  },
+  "cafe-racer": {
+    by: "Photograph from the rawpixel collection",
+    sources: [rawpixel("3296226/free-photo-image-motorcycle-rider-apparel")],
+    license: "CC0",
+    shows: "A vintage motorcycle parked by a wall",
+    blurb:
+      "A plain line screen, 5 px at 30°, in one green. The lines get thick enough to close in the shade, and spokes and tank still read.",
+  },
+  "open-late": {
+    by: "Photograph from the rawpixel collection",
+    sources: [rawpixel("5939817/restaurant-night-tokyo-japan")],
+    license: "CC0",
+    shows: "Two people outside a small restaurant in Tokyo at night",
+    blurb:
+      "Line Screen in RGB: red, green and blue lines at three angles, added up on black. It looks like a photo of a television, taken too close.",
+  },
+  mercury: {
+    by: MADE_HERE,
+    sources: [],
+    shows: "A ring of liquid metal, melting and closing again",
+    blurb:
+      "Forty-eight frames in four blues. Bayer keeps its pattern in the same place from frame to frame, so the metal moves and the texture doesn’t.",
+  },
+  turntable: {
+    by: MADE_HERE,
+    sources: [model("Marble Bust 01", "marble_bust_01")],
+    license: "CC0",
+    shows: "A marble bust turning around, drawn with lines",
+    blurb:
+      "Lines 4 px apart, displaced by the light, on a turning bust. The lines hold still while the face goes past under them.",
   },
   "horse-in-motion": {
     by: "Eadweard Muybridge, 1887",
     fullTitle: "Animal Locomotion, plate 626: the mare Annie G. galloping",
-    source: commons("Muybridge_race_horse_animated.gif"),
+    sources: [commons("Muybridge_race_horse_animated.gif")],
     license: "Public domain",
+    shows: "A horse and rider galloping",
     blurb:
       "Fifteen of Muybridge’s photographs in a loop, in the Game Boy’s four greens. Ordered dither keeps its pattern still from frame to frame, so only the horse moves.",
-    spec: spec(
-      "Bayer 4×4",
-      "Game Boy, by brightness",
-      "300 × 200, the GIF’s own",
-      "None",
-      "15, 0.1 s each",
-    ),
-  },
-  "the-earth-in-a-day": {
-    by: "NASA · EPIC camera on DSCOVR, 2026",
-    fullTitle: "EPIC natural color images, 15 December 2026",
-    source: {
-      name: "NASA EPIC, 15 December 2026",
-      href: "https://epic.gsfc.nasa.gov/?date=2026-12-15",
-    },
-    license: "Public domain",
-    blurb:
-      "Eleven pictures from NASA’s EPIC camera, a million miles out, about two hours apart: a day of the Earth turning, in the NES’s colors.",
-    spec: spec(
-      "Bayer 4×4",
-      "NES, by color",
-      "200 × 200, the GIF’s own",
-      "None",
-      "11, 0.16 s each",
-    ),
-  },
-  "a-couple-waltzing": {
-    by: "Eadweard Muybridge, 1893",
-    fullTitle: "The zoopraxiscope: a couple waltzing (No. 35)",
-    source: commons("Phenakistoscope_3g07690u.jpg", "Library of Congress"),
-    license: "Public domain",
-    blurb:
-      "Muybridge’s zoopraxiscope disc turned one couple at a time: thirteen frames of a waltz, in Riso pink, blue and black.",
-    spec: spec(
-      "Bayer 4×4",
-      "Riso pink & blue, by brightness",
-      "220 × 220, the GIF’s own",
-      "None",
-      "13, 0.09 s each",
-    ),
   },
 };
 
-export function getWorkGuide(slug: string): WorkGuide | undefined {
+/** The copy of a work's page; every work has one (checked by a unit test). */
+export function getWorkGuide(slug: string): WorkGuide {
   return WORK_GUIDES[slug];
 }
 
-/** A work's picture described: title, credit and recipe. */
+/** The recipe of a work in one phrase, for captions. */
+export const workCaption = (work: Work) => recipeCaption(workSettings(work));
+
+/** What a work's picture shows and how it is drawn, for its image. */
 export function workAlt(work: Work) {
-  return `${work.title}, ${WORK_GUIDES[work.slug]?.by}, dithered: ${work.short}`;
+  return `${WORK_GUIDES[work.slug].shows}. ${workCaption(work)}`;
 }
 
-/** The gallery's sources, by the hosts of the works' source links. */
-const COLLECTIONS = {
-  met: ["www.metmuseum.org"],
-  cleveland: ["clevelandart.org"],
-  nasa: ["images.nasa.gov", "epic.gsfc.nasa.gov"],
-  commons: ["commons.wikimedia.org"],
-  drawn: ["github.com"],
-} satisfies Record<string, string[]>;
-
-/** How many works come from each source, for the gallery's copy. */
-export function sourceCounts(): Record<keyof typeof COLLECTIONS, number> {
-  const hosts = Object.values(WORK_GUIDES).map(
-    (guide) => new URL(guide.source.href).hostname,
-  );
-  const count = (names: string[]) =>
-    hosts.filter((host) => names.includes(host)).length;
-  return {
-    met: count(COLLECTIONS.met),
-    cleveland: count(COLLECTIONS.cleveland),
-    nasa: count(COLLECTIONS.nasa),
-    commons: count(COLLECTIONS.commons),
-    drawn: count(COLLECTIONS.drawn),
-  };
-}
-
-const UNITS = [
-  "zero",
-  "one",
-  "two",
-  "three",
-  "four",
-  "five",
-  "six",
-  "seven",
-  "eight",
-  "nine",
-  "ten",
-  "eleven",
-  "twelve",
-  "thirteen",
-  "fourteen",
-  "fifteen",
-  "sixteen",
-  "seventeen",
-  "eighteen",
-  "nineteen",
-];
-const TENS = [
-  "",
-  "",
-  "twenty",
-  "thirty",
-  "forty",
-  "fifty",
-  "sixty",
-  "seventy",
-  "eighty",
-  "ninety",
-];
-
-/** A count in words, as the gallery's copy spells it: "twenty-three". */
-export function spellNumber(n: number): string {
-  if (!Number.isInteger(n) || n < 0 || n > 99) return String(n);
-  if (n < 20) return UNITS[n];
-  const unit = n % 10;
-  return TENS[Math.floor(n / 10)] + (unit ? `-${UNITS[unit]}` : "");
-}
+/** Whether the scene was built for this site, and not photographed or painted. */
+export const isMadeHere = (work: Work) =>
+  WORK_GUIDES[work.slug].by === MADE_HERE;

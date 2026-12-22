@@ -1,10 +1,7 @@
-import type { CSSProperties } from "react";
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
-import { Plus } from "lucide-react";
-import { LibrarySectionHead } from "@/components/library-section-head";
-import { PaletteCard } from "@/components/palette-card";
+import { OpenImage, PageDrop } from "@/components/open-image";
+import { Questions } from "@/components/page-section";
+import { PaletteCell, paletteAlt, pictureOf } from "@/components/palette-wall";
 import {
   FilterSection,
   SectionFilter,
@@ -12,38 +9,27 @@ import {
 } from "@/components/section-filter";
 import { SiteFooter } from "@/components/site-footer";
 import { StructuredData } from "@/components/structured-data";
-import { Button } from "@/components/ui/button";
-import extractedColors from "@/data/sample-extracted-palette.json";
-import { getAlgorithm } from "@/lib/algorithms";
-import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
+import FIGURE_PALETTES from "@/data/figure-palettes.json";
+import { faqStructuredData, type FaqEntry } from "@/lib/faq";
+import { figureSettings, OWN_FIGURES, PALETTE_FIGURES } from "@/lib/figures";
 import { paletteDescription } from "@/lib/palette-descriptions";
-import {
-  guideForPalette,
-  paletteGroupId,
-  paletteHref,
-} from "@/lib/palette-guides";
+import { paletteGroupId, paletteHref } from "@/lib/palette-guides";
 import {
   MAX_PALETTE_COLORS,
   MIN_PALETTE_COLORS,
   PALETTE_PRESETS,
   type PaletteGroup,
-  type PaletteMatch,
-  type PalettePreset,
 } from "@/lib/palettes";
-import {
-  EXTRACTED_PREVIEW_COLORS,
-  PALETTE_PREVIEW_ALGORITHM,
-  palettePreview,
-  PIXEL_ART_PREVIEW,
-} from "@/lib/samples";
 import {
   absoluteUrl,
   breadcrumbStructuredData,
   pageMetadata,
   siteConfig,
 } from "@/lib/site";
+import { cn } from "@/lib/utils";
+import { getWorkGuide } from "@/lib/work-guides";
 
-const description = `Dither images to ${PALETTE_PRESETS.length} retro color palettes, with every hex value: Game Boy, NES, PICO-8, CGA, ZX Spectrum, Commodore 64, Riso, cyanotype or your own colors.`;
+const description = `${PALETTE_PRESETS.length} color palettes with their hex codes, and any image dithered to them: Game Boy, NES, PICO-8, CGA, ZX Spectrum, Commodore 64, riso, cyanotype or your own.`;
 
 export const metadata: Metadata = pageMetadata({
   title: "Retro Color Palettes: Game Boy, NES, PICO-8",
@@ -51,50 +37,85 @@ export const metadata: Metadata = pageMetadata({
   path: "/palettes",
 });
 
-/** The page's sections, as #group-<id>: public (the landing links to #group-dynamic). */
-const SECTIONS: {
-  id: string;
-  name: string;
-  groups: PaletteGroup[];
-  description: string;
-  status: string;
-}[] = [
+/** The page's sections. Their anchors, #group-<id>, are public. */
+const SECTIONS: { group: PaletteGroup; name: string; description: string }[] = [
   {
-    id: paletteGroupId("Consoles & computers"),
-    name: "Consoles & computers",
-    groups: ["Consoles & computers"],
+    group: "Consoles & computers",
+    name: "Consoles and computers",
     description:
-      "The colors of the machines that defined pixel art: handhelds, home computers and game consoles, with hex values from each system’s reference.",
-    status: "Showing the palettes of consoles and computers",
+      "The colors of the machines pixel art comes from, with the hex codes of each system’s reference.",
   },
   {
-    id: paletteGroupId("Print & photo"),
-    name: "Print & photo",
-    groups: ["Print & photo"],
+    group: "Print & photo",
+    name: "Print and photo",
     description:
-      "Inks and darkroom processes, from yellowed newsprint to cyanotype blue and Riso fluorescents. They follow a tone ramp, so they match by brightness.",
-    status: "Showing the print and photo palettes",
+      "Inks, papers and darkroom tones. They run from dark to light, so they follow the light of a picture and leave out its colors.",
   },
   {
-    id: paletteGroupId("Dynamic"),
+    group: "Dynamic",
     name: "Your own colors",
-    groups: ["Dynamic"],
-    description:
-      "A palette pulled from your image, or one you build or bring from Lospec.",
-    status: "Showing your own palettes",
+    description: `From ${MIN_PALETTE_COLORS} to ${MAX_PALETTE_COLORS} colors, taken from your image or picked by you.`,
   },
 ];
 
-const MATCH_LABEL: Record<PaletteMatch, string> = {
-  color: "by color",
-  brightness: "by brightness",
-};
+/** The palettes with no fixed colors: they open in the editor. */
+const OWN = [
+  {
+    id: "extracted",
+    name: "From image",
+    figure: OWN_FIGURES.extracted,
+    colors: FIGURE_PALETTES.extracted,
+    text: "The editor finds the colors that stand for the whole picture. Eight of them here, out of a photo of lemons.",
+  },
+  {
+    id: "custom",
+    name: "Custom",
+    figure: OWN_FIGURES.custom,
+    colors: figureSettings(OWN_FIGURES.custom).color.custom,
+    text: "Pick them one by one, paste hex codes, or open a palette from Lospec or from your own software.",
+  },
+];
+
+const countOf = (group: PaletteGroup) =>
+  group === "Dynamic"
+    ? OWN.length
+    : PALETTE_PRESETS.filter((palette) => palette.group === group).length;
+
+const FAQ: FaqEntry[] = [
+  {
+    question: "How do I apply a palette to an image?",
+    answer: [
+      "Open the image in the editor, set Color mode to Palette, under Color, and pick one from the list. A still image shows each palette as you move down the list, before you choose. Any of the ",
+      { text: "dithering algorithms", href: "/algorithms" },
+      " works with any palette.",
+    ],
+  },
+  {
+    question:
+      "What is the difference between matching by color and by brightness?",
+    answer: [
+      "By color, each part of the image takes the palette color that looks closest. By brightness, the palette is sorted from dark to light and laid over the tones of the image, whatever colors it had: that is how four greens can draw a sunset. Every palette starts on the one that suits it, and Match by changes it.",
+    ],
+  },
+  {
+    question: "Can I use a palette from Lospec?",
+    answer: [
+      "Yes. Pick Custom, then Import, and paste its hex codes or open its file: HEX, GPL, PAL or Paint.NET TXT. The colors are saved in your browser, and a share link carries them too.",
+    ],
+  },
+  {
+    question: "Can I take the colors out of a photo?",
+    answer: [
+      `Yes. Pick From image and choose how many, from ${MIN_PALETTE_COLORS} to ${MAX_PALETTE_COLORS}. Edit colors then turns them into a Custom palette, where you can change each one.`,
+    ],
+  },
+];
 
 const structuredData = [
   {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
-    name: `Retro Color Palettes | ${siteConfig.name}`,
+    name: `Color palettes | ${siteConfig.name}`,
     url: absoluteUrl("/palettes"),
     description,
     inLanguage: "en",
@@ -106,222 +127,141 @@ const structuredData = [
     mainEntity: {
       "@type": "ItemList",
       numberOfItems: PALETTE_PRESETS.length,
-      itemListElement: PALETTE_PRESETS.map((palette, index) => ({
+      itemListElement: PALETTE_PRESETS.map(({ id, name }, index) => ({
         "@type": "ListItem",
         position: index + 1,
-        url: absoluteUrl(paletteHref(palette.id)),
-        name: palette.name,
-        description: paletteDescription(palette.id),
-        image: absoluteUrl(palettePreview(palette.id)),
+        url: absoluteUrl(paletteHref(id)),
+        name,
+        description: paletteDescription(id),
+        image: absoluteUrl(PALETTE_FIGURES[id].src),
       })),
     },
   },
   breadcrumbStructuredData([{ name: "Palettes", path: "/palettes" }]),
+  faqStructuredData(FAQ),
 ];
 
 export default function PalettesPage() {
-  const algorithm = getAlgorithm(PALETTE_PREVIEW_ALGORITHM)!;
-  const presets = (section: (typeof SECTIONS)[number]) =>
-    PALETTE_PRESETS.filter((preset) => section.groups.includes(preset.group));
-  // The two dynamic palettes close the last section.
-  const count = (section: (typeof SECTIONS)[number]) =>
-    presets(section).length + (section.groups.includes("Dynamic") ? 2 : 0);
-
   return (
     <>
       <StructuredData data={structuredData} />
+      <PageDrop />
       <main
         id="main-content"
         tabIndex={-1}
         className="relative focus:outline-hidden"
       >
         <SectionFilter>
-          <header className="px-page flex flex-col gap-6 pt-14 pb-12 md:pt-20 lg:pb-16">
-            <p className="text-eyebrow text-fg-muted">
-              Library · {PALETTE_PRESETS.length} palettes
-            </p>
+          <header className="px-page grid gap-x-6 gap-y-6 pt-12 pb-12 md:pt-16 lg:grid-cols-12 lg:items-end lg:pt-20 lg:pb-16">
             <h1
               tabIndex={-1}
-              className="font-display text-display focus:outline-hidden"
+              className="font-display text-display text-balance focus:outline-hidden lg:col-span-7"
             >
-              Color palettes.
+              {"Color palettes, from Game\u00a0Boy to riso"}
             </h1>
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="flex flex-col items-start gap-6 lg:col-span-5">
               <p className="text-body text-fg-muted max-w-xl">
-                Dither straight to a fixed set of colors. Every preview is the
-                same sample image, rendered by the editor’s own engine with{" "}
-                {algorithm.name}: a synthwave sunset with a long sky gradient, a
-                striped sun and a neon grid.
+                {PALETTE_PRESETS.length} palettes, each with its hex codes and a
+                picture dithered in nothing but them. Use one on an image of
+                yours, or bring your own colors.
               </p>
-              <p className="text-readout text-fg-muted">
-                Same sample · {algorithm.shortName} · shown 1:1
-              </p>
+              <OpenImage>Try them on your image</OpenImage>
             </div>
           </header>
 
           <SectionFilterBar
             label="Show palettes"
-            options={SECTIONS.map((section) => ({
-              id: section.id,
-              name: section.name,
-              count: count(section),
-              status: section.status,
+            options={SECTIONS.map(({ group, name }) => ({
+              id: paletteGroupId(group),
+              name,
+              count: countOf(group),
+              status: `Showing ${name.toLowerCase()}`,
             }))}
-            note="Matched by color or by brightness"
           />
 
-          <div className="px-page flex flex-col gap-20 pt-16 pb-20 lg:gap-28 lg:pt-20 lg:pb-28">
-            {SECTIONS.map((section, index) => (
+          {SECTIONS.map(({ group, name, description }) => {
+            const id = paletteGroupId(group);
+            const own = group === "Dynamic";
+            return (
               <FilterSection
-                key={section.id}
-                id={`group-${section.id}`}
-                value={section.id}
-                className="flex scroll-mt-24 flex-col gap-8 lg:gap-10"
+                key={id}
+                id={`group-${id}`}
+                value={id}
+                className="mx-auto grid max-w-360 scroll-mt-(--header-height) grid-cols-2 lg:grid-cols-3"
               >
-                <LibrarySectionHead
-                  id={`group-${section.id}-heading`}
-                  number={index + 1}
-                  name={section.name}
-                  count={count(section)}
-                  noun="palettes"
-                >
-                  {section.description}
-                </LibrarySectionHead>
-                <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4 lg:gap-y-14">
-                  {presets(section).map((preset, position) => (
-                    <li key={preset.id}>
-                      <PresetCard
-                        preset={preset}
-                        preload={index === 0 && position < 4}
-                      />
-                    </li>
-                  ))}
-                  {section.groups.includes("Dynamic") && (
-                    <>
-                      <li>
-                        <PaletteCard
-                          id="extracted"
-                          name="From image"
-                          href="/editor?palette=extracted"
-                          opensEditor
-                          meta={`${MIN_PALETTE_COLORS}–${MAX_PALETTE_COLORS} · from your image`}
-                          description={`Picks the colors that matter most in your image. The preview uses the ${EXTRACTED_PREVIEW_COLORS} found in the sample.`}
-                          colors={extractedColors}
-                          preview={{
-                            src: palettePreview("extracted"),
-                            alt: `The sample image dithered with the ${EXTRACTED_PREVIEW_COLORS} colors extracted from it`,
-                          }}
-                        />
-                      </li>
-                      <li>
-                        <PaletteCard
-                          id="custom"
-                          name="Custom"
-                          href="/editor?palette=custom"
-                          opensEditor
-                          meta={`${MIN_PALETTE_COLORS}–${MAX_PALETTE_COLORS} · yours`}
-                          description="Build one with the color picker, or bring a palette from Lospec or your own art. It stays in your browser."
-                        >
-                          <div className="border-line-strong flex size-full flex-col items-center justify-center gap-3 border border-dashed p-4 text-center">
-                            <Plus aria-hidden="true" className="size-5" />
-                            <p className="text-readout text-fg-muted max-w-56 max-sm:hidden">
-                              Paste hex codes, or open a .hex, .gpl, .pal or
-                              .txt file
-                            </p>
-                          </div>
-                        </PaletteCard>
-                      </li>
-                    </>
+                <div
+                  className={cn(
+                    "flex flex-col gap-3 px-4 pt-6 pb-10 lg:gap-4 lg:pt-8 lg:pr-8 lg:pl-(--gutter)",
+                    own && "max-lg:col-span-2",
                   )}
+                >
+                  <h2
+                    id={`group-${id}-heading`}
+                    className="font-display text-heading lg:text-title text-balance"
+                  >
+                    {name}
+                  </h2>
+                  <p className="text-fg-muted lg:text-cta max-w-md text-sm leading-relaxed">
+                    {description}
+                  </p>
+                </div>
+                <ul className="contents">
+                  {own
+                    ? OWN.map(({ id, name, figure, colors, text }) => (
+                        <PaletteCell
+                          key={id}
+                          id={`palette-${id}`}
+                          name={name}
+                          note={`${colors.length} colors`}
+                          href={`/editor?palette=${id}`}
+                          picture={{
+                            src: figure.src,
+                            width: figure.width,
+                            height: figure.height,
+                            alt: `${getWorkGuide(figure.work).shows}, in ${colors.length} colors`,
+                          }}
+                          colors={colors}
+                          heading="h3"
+                          large
+                        >
+                          {text}
+                        </PaletteCell>
+                      ))
+                    : PALETTE_PRESETS.filter(
+                        (palette) => palette.group === group,
+                      ).map(({ id, name, colors }) => (
+                        <PaletteCell
+                          key={id}
+                          id={`palette-${id}`}
+                          name={name}
+                          note={`${colors.length} colors`}
+                          href={hrefOf(id)}
+                          picture={{
+                            ...pictureOf(id),
+                            alt: paletteAlt(id, name),
+                          }}
+                          colors={colors}
+                          heading="h3"
+                          large
+                        >
+                          {paletteDescription(id)}
+                        </PaletteCell>
+                      ))}
                 </ul>
               </FilterSection>
-            ))}
-          </div>
-
-          <section
-            aria-labelledby="pixel-art-heading"
-            className="bg-well px-page py-20 lg:py-28"
-          >
-            <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
-              <figure className="flex min-w-0 flex-col gap-3 lg:col-span-7">
-                {/* The largest whole scale that fits, up to 4×. */}
-                <div
-                  className="@container"
-                  style={
-                    {
-                      "--crisp-width": `${PIXEL_ART_PREVIEW.width}px`,
-                      "--crisp-max": `${PIXEL_ART_PREVIEW.width * 4}px`,
-                    } as CSSProperties
-                  }
-                >
-                  <Image
-                    src={PIXEL_ART_PREVIEW.src}
-                    alt={`The sample image at ${PIXEL_ART_PREVIEW.width} by ${PIXEL_ART_PREVIEW.height} pixels, PICO-8 palette, 2×2 Bayer pattern`}
-                    width={PIXEL_ART_PREVIEW.width}
-                    height={PIXEL_ART_PREVIEW.height}
-                    unoptimized
-                    className="crisp-contain"
-                  />
-                </div>
-                <figcaption className="text-readout text-fg-muted">
-                  {PIXEL_ART_PREVIEW.width} × {PIXEL_ART_PREVIEW.height} px ·
-                  PICO-8 · Bayer 2×2 · enlarged in whole pixels
-                </figcaption>
-              </figure>
-              <div className="flex flex-col items-start gap-5 lg:col-span-4 lg:col-start-9">
-                <p className="text-eyebrow text-fg-muted">Preset</p>
-                <h2
-                  id="pixel-art-heading"
-                  className="font-display text-title text-balance"
-                >
-                  Pixel art in one click.
-                </h2>
-                <p className="text-body text-fg-muted">
-                  The editor’s{" "}
-                  <strong className="text-fg font-medium">
-                    Pixel art preset
-                  </strong>{" "}
-                  shrinks any image to about 128 × 96 pixels’ worth of detail,
-                  whatever its shape, and applies PICO-8 with a 2×2 Bayer
-                  pattern. Save it at ×4 or ×8 and every pixel stays a crisp
-                  block.
-                </p>
-                <Button asChild size="lg" className="mt-2">
-                  <Link href={PIXEL_ART_LINK}>Try the pixel art preset</Link>
-                </Button>
-              </div>
-            </div>
-          </section>
+            );
+          })}
         </SectionFilter>
+
+        <Questions faq={FAQ} className="pb-24 lg:pb-36" />
       </main>
-      <SiteFooter from="bg-mat" />
+      <SiteFooter />
     </>
   );
 }
 
-function PresetCard({
-  preset,
-  preload,
-}: {
-  preset: PalettePreset;
-  preload: boolean;
-}) {
-  // Palettes without a page of their own open the editor.
-  const guide = guideForPalette(preset.id);
-  return (
-    <PaletteCard
-      id={preset.id}
-      name={preset.name}
-      href={guide ? `/palettes/${guide.slug}` : `/editor?palette=${preset.id}`}
-      opensEditor={!guide}
-      meta={`${preset.colors.length} · ${MATCH_LABEL[preset.match]}`}
-      description={paletteDescription(preset.id)}
-      colors={preset.colors}
-      preview={{
-        src: palettePreview(preset.id),
-        alt: `The sample image dithered with the ${preset.name} palette`,
-      }}
-      preload={preload}
-    />
-  );
+/** Its page, or the editor for the one that has none (this is its place). */
+function hrefOf(id: string) {
+  const href = paletteHref(id);
+  return href.includes("#") ? `/editor?palette=${id}` : href;
 }

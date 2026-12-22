@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { HungWork, hungWidth } from "@/components/hang";
+import { OpenImage, PageDrop } from "@/components/open-image";
 import {
   FilterItem,
   SectionFilter,
@@ -6,20 +8,22 @@ import {
 } from "@/components/section-filter";
 import { SiteFooter } from "@/components/site-footer";
 import { StructuredData } from "@/components/structured-data";
-import { WorkCard } from "@/components/work-card";
+import { EFFECTS } from "@/lib/effects";
+import { HUNG_WORKS } from "@/lib/gallery-wall";
 import {
   absoluteUrl,
   breadcrumbStructuredData,
   pageMetadata,
   siteConfig,
 } from "@/lib/site";
-import { sourceCounts, spellNumber } from "@/lib/work-guides";
-import { WORK_CATEGORIES, workResult, WORKS, worksIn } from "@/lib/works";
+import { cn } from "@/lib/utils";
+import { isMadeHere } from "@/lib/work-guides";
+import { workResult, WORKS, worksWith, type Work } from "@/lib/works";
 
-const description = `${WORKS.length} public domain paintings, prints, photographs and animations, dithered by PixelSynth: halftone, CMYK, Riso, Game Boy, NES and PICO-8. Open any of them in the editor with its settings.`;
+const description = `${WORKS.length} pictures made in the PixelSynth editor: halftone, risograph, CMYK, pixel art, ASCII and more. See what each was made from and open it with its settings.`;
 
 export const metadata: Metadata = pageMetadata({
-  title: "Gallery: Dithered Art, Photos and GIFs",
+  title: "Dithered Art Gallery: Halftone, Riso & ASCII",
   description,
   path: "/gallery",
 });
@@ -39,8 +43,8 @@ const structuredData = [
     },
     mainEntity: {
       "@type": "ItemList",
-      numberOfItems: WORKS.length,
-      itemListElement: WORKS.map((work, index) => ({
+      numberOfItems: HUNG_WORKS.length,
+      itemListElement: HUNG_WORKS.map((work, index) => ({
         "@type": "ListItem",
         position: index + 1,
         url: absoluteUrl(`/gallery/${work.slug}`),
@@ -52,107 +56,108 @@ const structuredData = [
   breadcrumbStructuredData([{ name: "Gallery", path: "/gallery" }]),
 ];
 
-/** "Thirteen", for the start of a sentence. */
-const Spell = (n: number) => {
-  const word = spellNumber(n);
-  return word[0].toUpperCase() + word.slice(1);
+/** Works wider than this for their height take a phone's whole width. */
+const LANDSCAPE = 1.2;
+const isLandscape = (work: Work) => {
+  const { width, height } = workResult(work);
+  return width / height > LANDSCAPE;
 };
 
-export default function GalleryPage() {
-  const sources = sourceCounts();
-  const open = WORKS.length - sources.drawn;
+const made = WORKS.filter(isMadeHere).length;
 
+export default function GalleryPage() {
   return (
     <>
       <StructuredData data={structuredData} />
+      <PageDrop />
       <main
         id="main-content"
         tabIndex={-1}
         className="relative focus:outline-hidden"
       >
         <SectionFilter>
-          <header className="px-page flex flex-col gap-6 pt-14 pb-12 md:pt-20 lg:pb-16">
-            <p className="text-eyebrow text-fg-muted">
-              Collection · {WORKS.length} works
-            </p>
+          <header className="px-page flex flex-col gap-6 pt-12 pb-10 md:pt-16 lg:pt-20 lg:pb-14">
             <h1
               tabIndex={-1}
               className="font-display text-display focus:outline-hidden"
             >
-              Gallery.
+              Gallery
             </h1>
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-              <p className="text-body text-fg-muted max-w-xl">
-                {Spell(open)} images from open collections and{" "}
-                {spellNumber(sources.drawn)} scene drawn in code, each dithered
-                by the editor’s own engine. Open any of them in the editor with
-                its settings, then make it yours.
-              </p>
-              <p className="text-readout text-fg-muted">
-                Public domain &amp; CC0 · shown at whole scales
-              </p>
-            </div>
+            <p className="text-body text-fg-muted max-w-2xl">
+              {WORKS.length} pictures, all made in the editor.{" "}
+              <span className="pointer-coarse:hidden">
+                Point at one to see what it was made from.
+              </span>{" "}
+              Each has a page with its settings, and opens in the editor ready
+              to change.
+            </p>
           </header>
 
           <SectionFilterBar
-            label="Show works"
+            label="Show works by effect"
             total={WORKS.length}
-            options={WORK_CATEGORIES.map((category) => {
-              const count = worksIn(category.id).length;
+            options={EFFECTS.map(({ id, name }) => {
+              const count = worksWith(id).length;
               return {
-                id: category.id,
-                name: category.name,
+                id,
+                name,
                 count,
-                status: `Showing ${count} ${count === 1 ? "work" : "works"}: ${category.name}`,
+                status: `Showing ${count} works: ${name}`,
               };
             })}
-            note="Each one opens in the editor with its settings"
           />
 
           <section
             aria-label="Works"
-            className="px-page pt-16 pb-20 lg:pt-20 lg:pb-28"
+            className="@container/wall px-4 pt-10 pb-24 md:px-10 lg:pt-16 lg:pb-36"
           >
-            <ul className="grid-works">
-              {WORKS.map((work, index) => (
+            <ul className="hung-wall">
+              {HUNG_WORKS.map((work, index) => (
                 <FilterItem
                   key={work.slug}
-                  value={work.category}
-                  className="min-w-0"
+                  value={work.effect}
+                  className={cn(
+                    "group hung-work relative min-w-0",
+                    isLandscape(work) && "max-md:col-span-2",
+                  )}
+                  style={hungWidth(work)}
                 >
-                  <WorkCard work={work} preload={index < 3} />
+                  <HungWork
+                    work={work}
+                    on="wall"
+                    heading="h2"
+                    eager={index < 4}
+                  />
                 </FilterItem>
               ))}
+              <li className="border-input flex min-w-0 flex-col items-start justify-end gap-5 border border-dashed p-6 max-md:col-span-2 max-md:min-h-60 md:aspect-4/5 md:w-1/4">
+                <p className="font-display text-heading text-balance">
+                  This place is for one of yours
+                </p>
+                <OpenImage size="default" />
+              </li>
             </ul>
           </section>
         </SectionFilter>
 
         <section
-          aria-labelledby="sources-heading"
-          className="px-page pb-20 lg:pb-28"
+          aria-labelledby="sources-title"
+          className="px-page pb-24 lg:pb-36"
         >
-          <div className="border-line grid gap-x-10 gap-y-6 border-t pt-8 md:grid-cols-2 lg:grid-cols-3">
-            <div className="flex flex-col gap-4">
-              <p className="text-eyebrow text-fg-muted">Sources</p>
-              <h2
-                id="sources-heading"
-                className="font-display text-heading text-balance"
-              >
-                Open collections, credited on every work.
-              </h2>
-            </div>
-            <p className="text-body text-fg-muted">
-              {Spell(sources.met)} works come from The Met’s Open Access
-              collection and {spellNumber(sources.cleveland)} from the Cleveland
-              Museum of Art’s, both CC0. {Spell(sources.nasa)} come from NASA
-              and {spellNumber(sources.commons)} from Wikimedia Commons, in the
-              public domain. {Spell(sources.drawn)} was drawn in code for{" "}
-              {siteConfig.name}.
-            </p>
-            <p className="text-body text-fg-muted">
-              Each work’s page names the object, links to it and lists its
-              recipe: the editor’s own settings, so opening it puts every
-              control where the work left it.
+          <div className="border-line grid gap-x-6 gap-y-4 border-t pt-8 lg:grid-cols-12">
+            <h2
+              id="sources-title"
+              className="font-display text-heading lg:col-span-4"
+            >
+              Where the pictures come from
+            </h2>
+            <p className="text-fg-muted max-w-2xl leading-relaxed lg:col-span-8">
+              {made} of them started as 3D scenes built for {siteConfig.name},
+              many with models that Poly Haven gives away, and one was drawn in
+              code. The others are photographs and artworks in the public domain
+              or under CC0, from NASA, The Met, Wikimedia Commons, StockSnap and
+              rawpixel. Every page credits its picture, with a link to the
+              original where there is one.
             </p>
           </div>
         </section>

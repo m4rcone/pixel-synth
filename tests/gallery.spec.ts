@@ -1,26 +1,40 @@
 import { expect, test } from "@playwright/test";
-import { WORK_CATEGORIES, WORKS, worksIn } from "../src/lib/works";
+import { EFFECTS } from "../src/lib/effects";
+import { HUNG_WORKS } from "../src/lib/gallery-wall";
+import { WORKS, worksWith } from "../src/lib/works";
 
-const GREAT_WAVE = WORKS.findIndex((work) => work.slug === "the-great-wave");
+/** The works beside one, in the order they hang. */
+const neighbors = (slug: string) => {
+  const at = HUNG_WORKS.findIndex((work) => work.slug === slug);
+  const beside = (step: number) =>
+    HUNG_WORKS[(at + step + HUNG_WORKS.length) % HUNG_WORKS.length];
+  return { previous: beside(-1), next: beside(1) };
+};
 
-test("the gallery filters its works by kind", async ({ page }) => {
+test("the gallery filters its works by effect", async ({ page }) => {
   await page.goto("/gallery");
   await page.waitForLoadState("networkidle");
+  // The last place on the wall is for one of the visitor's.
   const works = page
     .getByRole("region", { name: "Works" })
-    .getByRole("article");
+    .getByRole("listitem")
+    .filter({ hasNotText: "This place is for one of yours" });
   await expect(works).toHaveCount(WORKS.length);
 
-  const pixelArt = WORK_CATEGORIES.find(({ id }) => id === "pixel-art")!;
-  const filters = page.getByRole("group", { name: "Show works" });
-  await filters.getByRole("button", { name: /^Pixel art/ }).click();
-  await expect(works).toHaveCount(worksIn(pixelArt.id).length);
-  for (const work of worksIn(pixelArt.id)) {
-    await expect(page.getByRole("article", { name: work.title })).toBeVisible();
+  const filters = page.getByRole("group", { name: "Show works by effect" });
+  for (const { id, name } of EFFECTS) {
+    await filters.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    await expect(works, name).toHaveCount(worksWith(id).length);
+  }
+  const { id, name } = EFFECTS.at(-1)!;
+  for (const work of worksWith(id)) {
+    await expect(
+      page.getByRole("heading", { name: work.title, exact: true }),
+    ).toBeVisible();
   }
   await expect(
     page.getByRole("status").filter({ hasText: /^Showing/ }),
-  ).toHaveText(`Showing ${worksIn(pixelArt.id).length} works: Pixel art`);
+  ).toContainText(new RegExp(`${worksWith(id).length}.*${name}`, "i"));
 
   await filters.getByRole("button", { name: /^All/ }).click();
   await expect(works).toHaveCount(WORKS.length);
@@ -34,37 +48,39 @@ test("a work's page shows the result, its original and its neighbors", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "The Great Wave" }),
   ).toBeVisible();
-  const picture = page.getByRole("img", { name: /^The Great Wave, / });
-  await expect(picture).toHaveAttribute("src", "/gallery/the-great-wave.png");
-  await expect(page.getByText(/^800 × 538 · shown /)).toBeVisible();
+  const work = page.getByRole("article", { name: "The Great Wave" });
+  const result = work.getByRole("img", { name: /^Hokusai’s .+ in CMYK$/ });
+  await expect(result).toHaveAttribute("src", "/gallery/the-great-wave.png");
+  await expect(work.getByText("800 × 538 px at 1×")).toBeVisible();
 
-  await page
-    .getByRole("group", { name: "Show" })
-    .getByRole("button", { name: "Original" })
-    .click();
-  await expect(picture).toHaveAttribute(
-    "src",
-    "/gallery/originals/the-great-wave.jpg",
-  );
-  await expect(picture).toHaveAccessibleName(
-    "The Great Wave, the source image before dithering",
-  );
+  // The editor's own three views, and its divider.
+  const views = work.getByRole("group", { name: "Compare" });
+  await views.getByRole("button", { name: "Original" }).click();
+  await expect(
+    work.getByRole("img", { name: /, before the effect$/ }),
+  ).toBeVisible();
+  await expect(result).toHaveCount(0);
+  await views.getByRole("button", { name: "Split" }).click();
+  await expect(result).toBeVisible();
+  const divider = work.getByRole("slider", {
+    name: "Compare with the original",
+  });
+  await divider.press("End");
+  await expect(divider).toHaveAttribute("aria-valuetext", "100% original");
 
   // The download is named like the editor's own export.
   await expect(
-    page.getByRole("link", { name: "Download PNG" }),
+    work.getByRole("link", { name: "Download PNG" }),
   ).toHaveAttribute("download", "the-great-wave-halftone-cmyk.png");
 
-  const pager = page.getByRole("navigation", { name: "Works" });
-  await expect(pager).toContainText(`${GREAT_WAVE + 1} of ${WORKS.length}`);
-  const next = WORKS[GREAT_WAVE + 1];
-  await pager.getByRole("link", { name: `Next work: ${next.title}` }).click();
+  const { next } = neighbors("the-great-wave");
+  await work.getByRole("link", { name: `Next work: ${next.title}` }).click();
   await expect(page).toHaveURL(new RegExp(`/gallery/${next.slug}$`));
 });
 
 test("the first and last works link around", async ({ page }) => {
-  const first = WORKS[0];
-  const last = WORKS[WORKS.length - 1];
+  const first = HUNG_WORKS[0];
+  const last = HUNG_WORKS.at(-1)!;
   await page.goto(`/gallery/${first.slug}`);
   await expect(
     page.getByRole("link", { name: `Previous work: ${last.title}` }),
@@ -77,17 +93,40 @@ test("the first and last works link around", async ({ page }) => {
 
 test("an animated work pauses on its first frame", async ({ page }) => {
   await page.goto("/gallery/horse-in-motion");
-  const picture = page.getByRole("img", { name: /^Horse in motion, / });
+  await page.waitForLoadState("networkidle");
+  const work = page.getByRole("article", { name: "Horse in motion" });
+  const picture = work.getByRole("img", { name: /in the Game Boy palette$/ });
   await expect(picture).toHaveAttribute("src", "/gallery/horse-in-motion.gif");
-  await page.getByRole("button", { name: "Pause GIF" }).click();
+  await work.getByRole("button", { name: "Pause the animation" }).click();
   await expect(picture).toHaveAttribute(
     "src",
     /^\/gallery\/horse-in-motion.*\.png$/,
   );
-  await expect(page.getByRole("button", { name: "Play GIF" })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Download GIF" }),
+    work.getByRole("button", { name: "Play the animation" }),
+  ).toBeVisible();
+  await expect(
+    work.getByRole("link", { name: "Download GIF" }),
   ).toHaveAttribute("download", "horse-in-motion-bayer-4-4-gameboy.gif");
+});
+
+test("a work's settings go to the editor with the visitor's image", async ({
+  page,
+}) => {
+  await page.goto("/gallery/kickflip");
+  await page
+    .getByRole("article", { name: "Kickflip" })
+    .getByLabel("Use on my image")
+    .setInputFiles("tests/fixtures/sphere-250.png");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+  await expect(page.getByRole("button", { name: /^Image menu/ })).toContainText(
+    "sphere-250.png",
+  );
+  await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
+    "Halftone",
+  );
 });
 
 test("Open in editor brings a work's settings, and Undo puts back the image before", async ({
@@ -108,7 +147,7 @@ test("Open in editor brings a work's settings, and Undo puts back the image befo
   await expect(page).toHaveURL(/\/gallery$/);
   await page.getByRole("link", { name: "The Great Wave", exact: true }).click();
   await expect(page).toHaveURL(/\/gallery\/the-great-wave$/);
-  await page.getByRole("link", { name: "Open in editor" }).click();
+  await page.getByRole("link", { name: "Open in the editor" }).click();
 
   // The link's ?work= leaves the address, so Back won't open it again.
   await expect(page).toHaveURL(/\/editor$/);
@@ -145,9 +184,9 @@ test("?work= opens a work in the empty editor", async ({ page }) => {
 test("?work= with settings of its own opens the picture with them", async ({
   page,
 }) => {
-  // The landing's instrument links here. Opened straight (a new tab, a
-  // reload), the work can load before the link's settings reach the editor.
-  await page.goto("/editor?work=irises&algorithm=line-screen&palette=gameboy");
+  // The site's pictures link here. Opened straight (a new tab, a reload), the
+  // work can load before the link's settings reach the editor.
+  await page.goto("/editor?work=marble&algorithm=line-screen&palette=gameboy");
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
@@ -156,7 +195,7 @@ test("?work= with settings of its own opens the picture with them", async ({
   );
   await expect(
     page.getByRole("spinbutton", { name: "Output size" }),
-  ).toHaveValue("757");
+  ).toHaveValue("960");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Line Screen",
   );

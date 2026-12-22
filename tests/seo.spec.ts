@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { ALGORITHMS } from "../src/lib/algorithms";
+import { EFFECTS } from "../src/lib/effects";
 import { PALETTE_GUIDES } from "../src/lib/palette-guides";
 import { siteConfig } from "../src/lib/site";
 import { WORKS } from "../src/lib/works";
@@ -7,10 +8,12 @@ import { WORKS } from "../src/lib/works";
 const PAGES = [
   "/",
   "/editor",
+  "/effects",
   "/algorithms",
   "/palettes",
   "/gallery",
   "/privacy",
+  ...EFFECTS.map((effect) => `/effects/${effect.id}`),
   ...ALGORITHMS.map((algorithm) => `/algorithms/${algorithm.slug}`),
   ...PALETTE_GUIDES.map((guide) => `/palettes/${guide.slug}`),
   ...WORKS.map((work) => `/gallery/${work.slug}`),
@@ -31,18 +34,41 @@ test("robots.txt points at the sitemap", async ({ request }) => {
   expect(text).toContain(`Sitemap: ${siteConfig.url}/sitemap.xml`);
 });
 
-test("pages have a canonical URL and valid structured data", async ({
+test("every page has what a search result shows, and only once", async ({
   request,
 }) => {
+  // About a hundred pages: a development server renders each on request.
+  test.setTimeout(180_000);
+  const titles = new Map<string, string>();
+  const descriptions = new Map<string, string>();
   for (const path of PAGES) {
     const html = await (await request.get(path)).text();
     const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
     expect(canonical, path).toBe(`${siteConfig.url}${path}`.replace(/\/$/, ""));
+
+    const title = html.match(/<title>([^<]+)<\/title>/)![1];
+    const description = html.match(
+      /<meta name="description" content="([^"]+)"/,
+    )![1];
+    expect(titles.get(title), `${path}: ${title}`).toBeUndefined();
+    expect(descriptions.get(description), path).toBeUndefined();
+    titles.set(title, path);
+    descriptions.set(description, path);
+    const text = description.replace(/&#x27;|&amp;|&quot;/g, "'");
+    expect(text.length, `${path}: ${text}`).toBeLessThanOrEqual(160);
+
+    // One title on the page; the editor's shows once it is drawn.
+    if (path !== "/editor") {
+      expect(html.match(/<h1[ >]/g), path).toHaveLength(1);
+    }
+    // Every picture says what it shows, or that it is decoration.
+    for (const [image] of html.matchAll(/<img [^>]*>/g)) {
+      expect(image, path).toMatch(/ alt="/);
+    }
     for (const [, json] of html.matchAll(
       /<script type="application\/ld\+json">([^<]*)<\/script>/g,
     )) {
-      const data = JSON.parse(json);
-      for (const item of [data].flat()) {
+      for (const item of [JSON.parse(json)].flat()) {
         expect(item["@context"], path).toBe("https://schema.org");
         expect(item["@type"], path).toBeTruthy();
       }
@@ -53,12 +79,15 @@ test("pages have a canonical URL and valid structured data", async ({
 test("Open Graph images render", async ({ request }) => {
   for (const path of [
     "/",
+    "/effects",
+    `/effects/${EFFECTS[0].id}`,
     "/algorithms",
     `/algorithms/${ALGORITHMS[0].slug}`,
+    "/palettes",
     `/palettes/${PALETTE_GUIDES[0].slug}`,
     "/gallery",
-    // A transparent work, and an animated one (its card is a still).
-    "/gallery/frankfort-rose",
+    // A still, and an animation (its card is a still too).
+    "/gallery/the-great-wave",
     "/gallery/horse-in-motion",
     "/privacy",
   ]) {
@@ -69,5 +98,9 @@ test("Open Graph images render", async ({ request }) => {
     expect(image, path).toBeTruthy();
     const response = await request.get(new URL(image!).pathname);
     expect(response.headers()["content-type"], path).toBe("image/png");
+    const png = await response.body();
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)], path).toEqual([
+      1200, 630,
+    ]);
   }
 });

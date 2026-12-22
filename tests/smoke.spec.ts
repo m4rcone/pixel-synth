@@ -34,18 +34,28 @@ async function clickControl(control: Locator) {
   await control.click();
 }
 
-test("the landing page opens the editor with the sample", async ({ page }) => {
+test("the home takes an image to the editor, in the look on its stage", async ({
+  page,
+}) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: "Try the sample" })
-    .click();
-  await expect(page).toHaveURL(/\/editor\?sample=1$/);
+  const stage = page.getByRole("region", { name: /^Turn any image into/ });
+  const press = (name: RegExp) =>
+    stage.locator("label").filter({ hasText: name }).click();
+  await press(/^Pixels$/);
+  await press(/^Game Boy$/);
+  // The engine draws the palette on the page.
+  await expect(stage.locator("canvas")).toBeVisible();
+
+  await stage
+    .getByLabel("Choose an image")
+    .setInputFiles(
+      await imageFile("ramp.png", 480, 320, (x) => [x / 2, x / 2, x / 2]),
+    );
+  await expect(page).toHaveURL(/\/editor\?s=[\w-]+$/);
   await expect(live(page)).toContainText("Rendered image is ready");
-  await expect(
-    page.getByRole("application", { name: "Processed image canvas" }),
-  ).toBeVisible();
+  await expect
+    .poll(async () => (await canvasColors(page)).sort())
+    .toEqual(["#0f380f", "#306230", "#8bac0f", "#9bbc0f"]);
 });
 
 test("a still image renders, takes a palette and saves a PNG", async ({

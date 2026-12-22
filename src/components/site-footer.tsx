@@ -1,28 +1,24 @@
 import Link from "next/link";
 import { CookieSettingsButton } from "@/components/analytics-consent";
 import { DitherBand } from "@/components/dither-band";
+import { OpenImage } from "@/components/open-image";
 import { Button } from "@/components/ui/button";
 import { focusRing } from "@/components/ui/link-styles";
 import { ALGORITHMS } from "@/lib/algorithms";
 import { analyticsEnabled } from "@/lib/analytics";
-import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
+import { EFFECTS, effectHref } from "@/lib/effects";
 import { BUG_REPORT_URL, FEATURE_IDEA_URL } from "@/lib/feedback";
 import { paletteHref } from "@/lib/palette-guides";
 import { PALETTE_PRESETS } from "@/lib/palettes";
 import { siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-type FooterLink = {
-  label: string;
-  href: string;
-  external?: boolean;
-  /** An index page: drawn with an arrow. */
-  index?: boolean;
-};
+type FooterLink = { label: string; href: string; external?: boolean };
 
 const COLUMNS: {
   title: string;
   links: FooterLink[];
+  /** Two columns of links. */
   wide?: boolean;
   /** Only the compact map (below xl) or only the full one. */
   only?: "compact" | "full";
@@ -31,11 +27,17 @@ const COLUMNS: {
     title: "Editor",
     links: [
       { label: "Open the editor", href: "/editor" },
+      { label: "Try a sample image", href: "/editor?sample=1" },
+      { label: "Try a sample GIF", href: "/editor?sample=animated" },
       { label: "Gallery", href: "/gallery" },
-      { label: "Try the sample", href: "/editor?sample=1" },
-      { label: "Try an animated GIF", href: "/editor?sample=animated" },
-      { label: "Pixel art preset", href: PIXEL_ART_LINK },
     ],
+  },
+  {
+    title: "Effects",
+    links: EFFECTS.map(({ id, name }) => ({
+      label: name,
+      href: effectHref(id),
+    })),
   },
   // Below xl the library is two links; from xl, every algorithm and palette
   // (in the page either way, so each page links to all of them).
@@ -43,20 +45,12 @@ const COLUMNS: {
     title: "Library",
     only: "compact",
     links: [
-      {
-        label: `${ALGORITHMS.length} algorithms`,
-        href: "/algorithms",
-        index: true,
-      },
-      {
-        label: `${PALETTE_PRESETS.length} palettes`,
-        href: "/palettes",
-        index: true,
-      },
+      { label: `${ALGORITHMS.length} algorithms`, href: "/algorithms" },
+      { label: `${PALETTE_PRESETS.length} palettes`, href: "/palettes" },
     ],
   },
   {
-    title: `${ALGORITHMS.length} algorithms`,
+    title: "Algorithms",
     wide: true,
     only: "full",
     links: ALGORITHMS.map((algorithm) => ({
@@ -65,7 +59,7 @@ const COLUMNS: {
     })),
   },
   {
-    title: `${PALETTE_PRESETS.length} palettes`,
+    title: "Palettes",
     wide: true,
     only: "full",
     links: PALETTE_PRESETS.map((palette) => ({
@@ -98,7 +92,6 @@ function FooterAnchor({ link }: { link: FooterLink }) {
     return (
       <Link href={link.href} className={linkClass}>
         {link.label}
-        {link.index && <span aria-hidden="true"> →</span>}
       </Link>
     );
   }
@@ -110,7 +103,6 @@ function FooterAnchor({ link }: { link: FooterLink }) {
       className={linkClass}
     >
       {link.label}
-      <span aria-hidden="true"> ↗</span>
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
   );
@@ -118,9 +110,9 @@ function FooterAnchor({ link }: { link: FooterLink }) {
 
 /**
  * The end of every page but the editor's. A dithered seam into a light slab
- * with the one call to action, another seam down into the mat, then the site
- * map (from xl every algorithm and palette, below it their two indexes) and
- * the wordmark across the whole column.
+ * with the way to open an image, another seam down into the mat, then the
+ * site map (from xl every algorithm and palette, below it their two indexes)
+ * and the wordmark across the whole column.
  */
 export function SiteFooter({
   from = "bg-paper",
@@ -135,35 +127,29 @@ export function SiteFooter({
       <DitherBand from={from} to="bg-ink" />
       <section
         aria-labelledby="footer-cta"
-        className="inverse px-page flex flex-col gap-8 py-14 lg:flex-row lg:items-end lg:justify-between lg:py-18"
+        className="inverse px-page flex flex-col gap-8 py-14 lg:py-18"
       >
-        <div className="flex flex-col gap-5">
-          <h2 id="footer-cta" className="font-display text-display">
-            Load. Tune.
-            <br />
-            Export.
-          </h2>
-          <p className="text-fg-muted text-base">
-            Free, no account, no watermark. Your image never leaves this tab.
+        <h2 id="footer-cta" className="font-display text-display text-balance">
+          Now try your own image
+        </h2>
+        <div className="flex flex-col gap-x-8 gap-y-6 lg:flex-row lg:items-center">
+          <div className="flex flex-wrap gap-2.5">
+            <OpenImage />
+            <Button asChild size="lg" variant="outline">
+              <Link href="/editor">Open the editor</Link>
+            </Button>
+          </div>
+          <p className="text-fg-muted">
+            Free, with no account and no watermark. The image never leaves your
+            device.
           </p>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          <Button asChild size="lg">
-            <Link href="/editor">Dither your image</Link>
-          </Button>
-          <Button asChild size="lg" variant="outline">
-            <Link href="/editor?sample=1">Try the sample</Link>
-          </Button>
         </div>
       </section>
       <DitherBand from="bg-ink" to="bg-mat" />
 
-      <div className="bg-mat px-page flex flex-col gap-14 pt-10 pb-7 lg:gap-16">
-        <nav
-          aria-label="Site map"
-          className="border-line border-t pt-9 lg:pt-12"
-        >
-          <ul className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-3 md:gap-x-10 xl:grid-cols-6">
+      <div className="bg-mat px-page flex flex-col gap-14 pt-14 pb-7 lg:gap-16 lg:pt-18">
+        <nav aria-label="Site map">
+          <ul className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-4 xl:grid-cols-7">
             {COLUMNS.map((column) => (
               <li
                 key={column.title}
@@ -203,21 +189,16 @@ export function SiteFooter({
               PixelSynth
             </p>
           </div>
-          <div className="border-line text-readout text-fg-muted border-t pt-5">
-            <p>
-              © 2026 PixelSynth · Free, no ads, runs in your browser
-              {analyticsEnabled() && (
-                <>
-                  {" · "}
-                  <CookieSettingsButton
-                    className={cn(
-                      "hover:text-fg cursor-pointer rounded-sm transition-colors",
-                      focusRing,
-                    )}
-                  />
-                </>
-              )}
-            </p>
+          <div className="text-hint text-fg-muted flex flex-wrap gap-x-6 gap-y-2">
+            <p>© 2026 PixelSynth</p>
+            {analyticsEnabled() && (
+              <CookieSettingsButton
+                className={cn(
+                  "hover:text-fg cursor-pointer rounded-sm transition-colors",
+                  focusRing,
+                )}
+              />
+            )}
           </div>
         </div>
       </div>

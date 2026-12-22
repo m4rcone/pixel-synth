@@ -1,9 +1,10 @@
-import { OG_SIZE, renderOgImage } from "@/lib/og-image";
-import { getWorkGuide } from "@/lib/work-guides";
-import { getWork, getWorkCategory, workCard, WORKS } from "@/lib/works";
+import { CARD_SIZE, renderCard } from "@/lib/og-card";
+import { recipeColors } from "@/lib/recipe";
+import { getWorkGuide, workCaption } from "@/lib/work-guides";
+import { getWork, workResult, WORKS, workSettings } from "@/lib/works";
 
-export const alt = "A work from the gallery, dithered with its recipe";
-export const size = OG_SIZE;
+export const alt = "A picture from the PixelSynth gallery and its colors";
+export const size = CARD_SIZE;
 export const contentType = "image/png";
 
 export function generateStaticParams() {
@@ -16,15 +17,12 @@ export default async function OpengraphImage({
   params: Promise<{ slug: string }>;
 }) {
   const work = getWork((await params).slug)!;
-  const guide = getWorkGuide(work.slug)!;
-  const card = workCard(work);
-  return renderOgImage({
-    // The page's eyebrow: kind and license.
-    eyebrow: `${getWorkCategory(work.category).singular} · ${guide.license}`,
+  const { still, width, height } = workResult(work);
+  const { focus } = getWorkGuide(work.slug);
+  return renderCard({
     title: work.title,
-    subtitle: `${guide.by}. Open it in the editor with its settings.`,
-    image: card.src,
-    imageSize: { width: card.width, height: card.height },
-    caption: work.short,
+    text: `${workCaption(work)}.`,
+    pictures: [{ src: still, width, height, focus }],
+    colors: recipeColors(workSettings(work)),
   });
 }

@@ -122,10 +122,10 @@ export function MethodDiagram({ algorithm }: { algorithm: AlgorithmId }) {
   const { title, diagram, note } = describe(getMethod(algorithm));
   return (
     <figure className="flex flex-col gap-3.5">
-      <figcaption className="text-label">{title}</figcaption>
+      <figcaption className="text-section">{title}</figcaption>
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
         {diagram}
-        <p className="text-readout text-fg-muted min-w-40 flex-1 basis-40">
+        <p className="text-fg-muted min-w-40 flex-1 basis-40 text-sm leading-relaxed">
           {note}
         </p>
       </div>
@@ -768,8 +768,8 @@ export function AlgorithmPseudocode({ algorithm }: { algorithm: AlgorithmId }) {
           })}
         </code>
       </pre>
-      <figcaption className="text-readout text-fg-muted">
-        Pseudocode, written from the engine’s own weights and matrices
+      <figcaption className="text-fg-muted text-sm leading-relaxed">
+        Pseudocode, written from the weights and matrices the editor runs.
       </figcaption>
     </figure>
   );

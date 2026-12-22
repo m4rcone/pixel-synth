@@ -249,13 +249,13 @@ export default function PrivacyPage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="px-page flex-1 pt-8 pb-18 focus:outline-hidden lg:grid lg:grid-cols-12 lg:gap-x-8 lg:pt-18 lg:pb-0"
+        className="px-page flex-1 pt-12 pb-18 focus:outline-hidden lg:grid lg:grid-cols-12 lg:gap-x-6 lg:pt-20 lg:pb-0"
       >
         <nav
           aria-labelledby="contents-title"
           className="flex flex-col gap-4 max-lg:hidden lg:sticky lg:top-24 lg:col-span-3 lg:self-start"
         >
-          <p id="contents-title" className="text-eyebrow text-fg-muted">
+          <p id="contents-title" className="text-section text-fg">
             On this page
           </p>
           <ul className="flex flex-col gap-2.5">
@@ -275,16 +275,15 @@ export default function PrivacyPage() {
           </ul>
         </nav>
 
-        <article className="flex max-w-180 flex-col gap-9 lg:col-span-8 lg:col-start-5 lg:gap-12 lg:pb-34">
+        <article className="flex max-w-180 flex-col gap-9 lg:col-span-8 lg:col-start-5 lg:gap-14 lg:pb-36">
           <header className="flex flex-col gap-4 lg:gap-6">
-            <p className="text-eyebrow text-fg-muted">Privacy</p>
             <h1
               tabIndex={-1}
-              className="font-display text-title focus:outline-hidden"
+              className="font-display text-display text-balance focus:outline-hidden"
             >
-              Your images never leave your device.
+              Your images stay on your device
             </h1>
-            <p className="text-readout text-fg-muted">
+            <p className="text-fg-muted text-sm">
               Updated <time dateTime={UPDATED}>{updated}</time>
             </p>
           </header>
@@ -297,7 +296,7 @@ export default function PrivacyPage() {
             <h2 id="at-a-glance-title" className="sr-only">
               At a glance
             </h2>
-            <dl className="border-fg flex flex-col border-t">
+            <dl className="border-line flex flex-col border-t">
               {GLANCE.map(([term, value]) => (
                 <div
                   key={term}

@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ALGORITHM_GUIDES, guideTitle } from "@/lib/algorithm-guides";
-import { ALGORITHMS, isAlgorithmId } from "@/lib/algorithms";
-import { faqAnswerText, faqStructuredData, type FaqPart } from "@/lib/faq";
-import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
-import { getPaletteGuide } from "@/lib/palette-guides";
-import { isPaletteId } from "@/lib/palettes";
+import { ALGORITHMS } from "@/lib/algorithms";
+import { faqAnswerText, faqStructuredData } from "@/lib/faq";
 import { siteConfig } from "@/lib/site";
-
-const links = (parts: FaqPart[]) =>
-  parts.flatMap((part) => (typeof part === "string" ? [] : [part.href]));
+import { faqLinks, isKnownHref, linksIn } from "./known-href";
 
 describe.each(ALGORITHMS)("$slug guide", (algorithm) => {
   const guide = ALGORITHM_GUIDES[algorithm.slug];
@@ -27,20 +22,12 @@ describe.each(ALGORITHMS)("$slug guide", (algorithm) => {
     expect(new Set(slugs).size).toBe(4);
   });
 
-  it("links only to algorithms and palettes that exist", () => {
+  it("links only to pages that exist", () => {
     const hrefs = [
-      ...Object.values(guide.use).flatMap(links),
-      ...guide.faq.flatMap((entry) => links(entry.answer)),
+      ...Object.values(guide.use).flatMap(linksIn),
+      ...faqLinks(guide.faq),
     ];
-    for (const href of hrefs) {
-      const algorithmLink = href.match(/^\/algorithms\/(.+)$/);
-      const paletteLink = href.match(/^\/palettes#palette-(.+)$/);
-      const guideLink = href.match(/^\/palettes\/(.+)$/);
-      if (algorithmLink) expect(isAlgorithmId(algorithmLink[1])).toBe(true);
-      else if (paletteLink) expect(isPaletteId(paletteLink[1])).toBe(true);
-      else if (guideLink) expect(getPaletteGuide(guideLink[1])).toBeDefined();
-      else expect(href).toBe(PIXEL_ART_LINK);
-    }
+    for (const href of hrefs) expect(isKnownHref(href), href).toBe(true);
   });
 
   it("mirrors the visible FAQ in its structured data", () => {

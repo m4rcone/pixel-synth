@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useState,
+  type CSSProperties,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
@@ -140,16 +141,22 @@ export function FilterSection({
 export function FilterItem({
   value,
   className,
+  style,
   children,
 }: {
   /** The option that shows it. */
   value: string;
   className?: string;
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   const [selected] = useContext(FilterContext);
   return (
-    <li hidden={selected !== null && selected !== value} className={className}>
+    <li
+      hidden={selected !== null && selected !== value}
+      className={className}
+      style={style}
+    >
       {children}
     </li>
   );

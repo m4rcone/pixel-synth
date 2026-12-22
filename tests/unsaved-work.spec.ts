@@ -9,6 +9,9 @@ const place = (page: Page, name: string) =>
   page
     .getByRole("navigation", { name: "Primary" })
     .getByRole("link", { name, exact: true });
+/** The header's way in, on every page but the editor's own. */
+const openEditor = (page: Page) =>
+  page.getByRole("banner").getByRole("link", { name: "Open editor" });
 
 /** Opens the visitor's own image in the (already open) empty editor. */
 async function openOwnImage(page: Page) {
@@ -45,7 +48,7 @@ test("the logo and Privacy ask before dropping unsaved work", async ({
   await expect(question(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(privacy).toBeFocused();
-  await place(page, "Editor").click();
+  await openEditor(page).click();
   await expect(openImage(page)).toBeVisible();
 
   // Leaving goes where the link goes, and asks once.
@@ -101,7 +104,7 @@ test("work that is saved, or a sample as it came, leaves without a question", as
   await expect(page).toHaveURL(/\/$/);
   await expect(question(page)).toBeHidden();
 
-  await place(page, "Editor").click();
+  await openEditor(page).click();
   await openOwnImage(page);
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const download = page.waitForEvent("download");
@@ -128,7 +131,7 @@ test("the browser's Back asks before leaving the editor's pages", async ({
   page,
 }) => {
   await page.goto("/");
-  await place(page, "Editor").click();
+  await openEditor(page).click();
   await expect(page).toHaveURL(/\/editor$/);
   await openOwnImage(page);
 
@@ -173,7 +176,7 @@ test("going back to a settings link keeps what changed since", async ({
   await expect(page).toHaveURL(/\/algorithms$/);
 
   // By the link in the bar, and by the browser's Back.
-  await place(page, "Editor").click();
+  await openEditor(page).click();
   await expect(page).toHaveURL(/\/editor$/);
   await expect(algorithm).toContainText("Bayer 8×8");
   await page.evaluate(() => history.go(-2));
@@ -191,6 +194,6 @@ test("going back to a settings link keeps what changed since", async ({
   await expect(algorithm).toContainText("Atkinson");
   await place(page, "Algorithms").click();
   await page.locator('a[href="/algorithms/stucki"]').first().click();
-  await page.getByRole("link", { name: "Try it on your image" }).click();
+  await page.getByRole("link", { name: "Open this one" }).first().click();
   await expect(algorithm).toContainText("Stucki");
 });

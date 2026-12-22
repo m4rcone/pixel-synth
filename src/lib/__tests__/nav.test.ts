@@ -11,11 +11,13 @@ describe("the site's places", () => {
     const folders = readdirSync(studio, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => `/${entry.name}`);
-    expect(NAV_ITEMS.map(({ href }) => href).sort()).toEqual(folders.sort());
+    expect(["/editor", ...NAV_ITEMS.map(({ href }) => href)].sort()).toEqual(
+      folders.sort(),
+    );
   });
 
   it("cover their pages, and nothing else", () => {
-    for (const path of ["/editor", "/algorithms", "/palettes/nes"]) {
+    for (const path of ["/editor", "/effects/riso", "/palettes/nes"]) {
       expect(inStudio(path)).toBe(true);
     }
     for (const path of ["/", "/privacy", "/editorial", "/samples/a.png"]) {

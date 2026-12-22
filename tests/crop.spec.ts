@@ -358,7 +358,7 @@ test("a work that opens over the tool closes it, and its Undo brings back all of
     .getByRole("link", { name: "Gallery" })
     .click();
   await page.getByRole("link", { name: "The Great Wave", exact: true }).click();
-  await page.getByRole("link", { name: "Open in editor" }).click();
+  await page.getByRole("link", { name: "Open in the editor" }).click();
   await expect(page).toHaveURL(/\/editor/);
   await expect(live(page)).toContainText("Opening image.");
   await openTool(page);

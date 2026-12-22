@@ -1,41 +1,41 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Image from "next/image";
-import { ArrowUpToLine } from "lucide-react";
 import {
   AlgorithmPseudocode,
   MethodDiagram,
   methodFacts,
 } from "@/components/algorithm-method";
-import { CompareSlider } from "@/components/compare-slider";
-import { FaqList, RichText } from "@/components/faq-list";
-import { focusRing, textLink } from "@/components/ui/link-styles";
-import { PageBreadcrumb } from "@/components/page-breadcrumb";
-import { PagerLink } from "@/components/pager-link";
+import { Compare } from "@/components/compare";
+import { Cover } from "@/components/cover";
+import { CrispPicture } from "@/components/crisp-picture";
+import { RichText } from "@/components/faq-list";
+import { StripWork } from "@/components/hang";
+import { NextPage } from "@/components/next-page";
+import { OpenImage, PageDrop } from "@/components/open-image";
+import { PageSection, Questions } from "@/components/page-section";
 import { SiteFooter } from "@/components/site-footer";
+import { Strip } from "@/components/strip";
 import { StructuredData } from "@/components/structured-data";
 import { Button } from "@/components/ui/button";
+import { focusRing } from "@/components/ui/link-styles";
 import {
   ALGORITHMS,
   ditheringName,
   getAlgorithm,
   getCategory,
-  PREVIEW_FOCUS,
-  PREVIEW_SIZE,
-  PREVIEW_SOURCE,
-  previewAlt,
-  previewIn,
-  previewLook,
   previewPalette,
   type Algorithm,
   type AlgorithmId,
 } from "@/lib/algorithms";
-import { FAMILY_HEADLINES, getGuide, guideTitle } from "@/lib/algorithm-guides";
+import {
+  getGuide,
+  guideTitle,
+  type AlgorithmGuide,
+} from "@/lib/algorithm-guides";
 import { diffusesError, getMethod } from "@/lib/editor/dither";
 import { faqStructuredData, type FaqPart } from "@/lib/faq";
-import { paletteHref } from "@/lib/palette-guides";
-import { PALETTE_PRESETS, paletteStripes } from "@/lib/palettes";
+import { onFloor } from "@/lib/gallery-wall";
 import {
   absoluteUrl,
   breadcrumbStructuredData,
@@ -43,7 +43,17 @@ import {
   pageUpdated,
   siteConfig,
 } from "@/lib/site";
+import {
+  inCharacters,
+  largeSpecimen,
+  specimen,
+  SPECIMEN_ORIGINAL,
+  SPECIMEN_SIZE,
+  specimenAlt,
+  specimenHref,
+} from "@/lib/specimens";
 import { cn } from "@/lib/utils";
+import { WORKS, workSettings } from "@/lib/works";
 
 type Params = { slug: string };
 
@@ -53,9 +63,13 @@ export function generateStaticParams(): Params[] {
   return ALGORITHMS.map(({ slug }) => ({ slug }));
 }
 
-/** "Atkinson Dithering", "Random Dithering". */
-const heading = (algorithm: Algorithm) =>
-  `${ditheringName(algorithm)} Dithering`;
+/** "Atkinson dithering", "Random dithering". */
+const heading = ({ shortName }: Algorithm) =>
+  `${ditheringName({ name: shortName })} dithering`;
+
+/** The first sentence of what the catalog says of it. */
+const summary = ({ description }: Algorithm) =>
+  description.split(/(?<=\.) /)[0];
 
 export async function generateMetadata({
   params,
@@ -79,45 +93,22 @@ export default async function AlgorithmPage({
   const algorithm = getAlgorithm((await params).slug);
   if (!algorithm) notFound();
 
-  const index = ALGORITHMS.findIndex((a) => a.slug === algorithm.slug);
-  // The last one wraps around to the first.
-  const next = ALGORITHMS[(index + 1) % ALGORITHMS.length];
-  const category = getCategory(algorithm.category);
-  const headlines = FAMILY_HEADLINES[algorithm.category];
-  const path = `/algorithms/${algorithm.slug}`;
+  const { slug, shortName } = algorithm;
   const guide = getGuide(algorithm);
-  const palette = previewPalette(algorithm);
+  const path = `/algorithms/${slug}`;
+  // The last one wraps around to the first.
+  const place = ALGORITHMS.indexOf(algorithm);
+  const next = ALGORITHMS[(place + 1) % ALGORITHMS.length];
+  const works = onFloor(
+    WORKS.filter((work) => workSettings(work).algorithm === slug),
+  );
+  const picture = largeSpecimen(slug);
   // Knoll and Yliluoma only differ from Bayer with a palette: bring it along.
-  const editorLink = (sample: boolean) =>
-    `/editor?${new URLSearchParams({
-      ...(sample && { sample: "1" }),
-      algorithm: algorithm.slug,
-      ...(palette && { palette: palette.id }),
-    })}`;
-  const facts = [
-    {
-      label: /&|,|\band\b|^Various/.test(algorithm.author ?? "")
-        ? "Authors"
-        : "Author",
-      value: algorithm.author ?? "Unknown",
-    },
-    { label: "Published", value: algorithm.year ?? "Unknown" },
-    { label: "Family", value: category.name },
-    ...methodFacts(algorithm.slug),
-    { label: "Complexity", value: capitalize(algorithm.complexity) },
-    { label: "In animation", value: animationLook(algorithm.slug) },
-  ];
-  // The palettes "Works with" links to, in order, as chips. Presets that
-  // share a page (Game Boy and Game Boy Pocket) are told apart by name.
-  const pairs = guide.use.worksWith.flatMap((part) => {
-    if (typeof part === "string") return [];
-    const linked = PALETTE_PRESETS.filter(
-      (preset) => paletteHref(preset.id) === part.href,
-    );
-    const preset =
-      linked.find((candidate) => candidate.name === part.text) ?? linked[0];
-    return preset ? [preset] : [];
-  });
+  const palette = previewPalette(algorithm);
+  const tryHref = `/editor?${new URLSearchParams({
+    algorithm: slug,
+    ...(palette && { palette: palette.id }),
+  })}`;
 
   const structuredData = [
     {
@@ -126,7 +117,7 @@ export default async function AlgorithmPage({
       headline: heading(algorithm),
       description: guide.description,
       url: absoluteUrl(path),
-      image: absoluteUrl(algorithm.preview),
+      image: absoluteUrl(specimen(slug)),
       inLanguage: "en",
       about: {
         "@type": "Thing",
@@ -143,12 +134,7 @@ export default async function AlgorithmPage({
         name: siteConfig.creator,
         url: siteConfig.links.github,
       },
-      publisher: {
-        "@type": "Person",
-        name: siteConfig.creator,
-        url: siteConfig.links.github,
-      },
-      dateModified: pageUpdated(path, guide.updated),
+      dateModified: pageUpdated(path),
     },
     breadcrumbStructuredData([
       { name: "Algorithms", path: "/algorithms" },
@@ -160,307 +146,68 @@ export default async function AlgorithmPage({
   return (
     <>
       <StructuredData data={structuredData} />
+      <PageDrop href={tryHref} />
       <main
         id="main-content"
         tabIndex={-1}
         className="relative focus:outline-hidden"
       >
-        <article className="flex flex-col">
-          <header className="px-page flex flex-col gap-10 pt-6 pb-12 md:pt-8 xl:pb-14">
-            <PageBreadcrumb
-              trail={[
-                { label: "Algorithms", href: "/algorithms" },
-                {
-                  label: category.name,
-                  href: `/algorithms#family-${category.id}`,
-                },
-              ]}
-              page={algorithm.shortName}
+        <article>
+          <Cover
+            trail={[{ label: "Algorithms", href: "/algorithms" }]}
+            page={shortName}
+            heading={heading(algorithm)}
+            lead={guide.intro}
+            actions={
+              <>
+                <OpenImage href={tryHref}>Choose an image</OpenImage>
+                <Button asChild variant="outline" size="lg">
+                  <Link href={specimenHref(slug, picture.width)}>
+                    Open this one
+                  </Link>
+                </Button>
+              </>
+            }
+            note="It opens in the editor with this algorithm, and stays on your device."
+          >
+            <Compare
+              original={{
+                src: SPECIMEN_ORIGINAL,
+                alt: "The marble bust before dithering, under two colored lights",
+              }}
+              result={{ src: picture.src, alt: specimenAlt(slug) }}
+              width={picture.width}
+              height={picture.height}
+              fine={inCharacters(slug)}
+              focus={{ x: 0.3, y: 0.18 }}
+              start={34}
+              sizes="(width >= 64rem) 75vw, 100vw"
+              className="h-cover"
             />
-            <div className="flex flex-col gap-8 xl:flex-row xl:items-end xl:justify-between xl:gap-10">
-              <div className="flex min-w-0 flex-col gap-6">
-                <p className="text-eyebrow text-fg-muted">
-                  {[category.name, algorithm.year].filter(Boolean).join(" · ")}
-                </p>
-                <h1
-                  tabIndex={-1}
-                  className="font-display text-display focus:outline-hidden"
-                >
-                  {algorithm.shortName}
-                </h1>
-              </div>
-              <div className="flex flex-col gap-6 xl:w-100 xl:shrink-0">
-                <p className="text-body text-fg-muted max-w-2xl">
-                  {guide.intro}
-                </p>
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                  <Button asChild size="lg">
-                    <Link href={editorLink(false)}>
-                      <ArrowUpToLine aria-hidden="true" />
-                      Try it on your image
-                    </Link>
-                  </Button>
-                  <Button asChild size="lg" variant="outline">
-                    <Link href={editorLink(true)}>Try the sample</Link>
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </header>
+          </Cover>
 
-          <div className="px-page flex flex-col gap-12 pb-20 lg:pb-28 xl:flex-row xl:items-start xl:gap-16">
-            {/* 400 px specimen at 2× where it fits, else cropped at 1× or 2×:
-              every dot stays square. */}
-            <div className="w-full max-w-200 min-w-0 xl:flex-1">
-              <CompareSlider
-                crisp
-                grip="round"
-                labels={{
-                  before: "Original",
-                  after: (
-                    <>
-                      <span className="max-sm:hidden">
-                        {algorithm.shortName} ·{" "}
-                      </span>
-                      {previewLook(algorithm)}
-                    </>
-                  ),
-                }}
-                after={{ src: algorithm.preview, alt: previewAlt(algorithm) }}
-                before={{
-                  src: PREVIEW_SOURCE,
-                  alt: "The same terminal before dithering",
-                }}
-                width={PREVIEW_SIZE}
-                height={PREVIEW_SIZE}
-                beforeSizes="(max-width: 1024px) 100vw, 800px"
-              />
-            </div>
+          <Method algorithm={algorithm} guide={guide} />
+          <Use guide={guide} />
+          <Neighbors algorithm={algorithm} guide={guide} />
 
-            <div className="grid gap-x-10 gap-y-10 md:grid-cols-2 xl:flex xl:w-100 xl:shrink-0 xl:flex-col">
-              <dl className="border-fg border-t md:col-span-2 md:grid md:grid-cols-2 md:gap-x-10 xl:block">
-                {facts.map(({ label, value }) => (
-                  <div
-                    key={label}
-                    className="border-line flex items-baseline justify-between gap-4 border-b py-3.5"
-                  >
-                    <dt className="text-readout text-fg-muted whitespace-nowrap">
-                      {label}
-                    </dt>
-                    <dd className="text-label text-right">{value}</dd>
-                  </div>
+          {works.length > 1 && (
+            <div className="pt-24 lg:pt-36">
+              <Strip id="works-title" title={`Made with ${shortName}`}>
+                {works.map((work) => (
+                  <StripWork key={work.slug} work={work} />
                 ))}
-              </dl>
-              <MethodDiagram algorithm={algorithm.slug} />
-              {pairs.length > 0 && (
-                <div className="flex flex-col gap-3.5">
-                  <p className="text-label">Works well with</p>
-                  <ul className="flex flex-wrap gap-2">
-                    {pairs.map((preset) => (
-                      <li key={preset.id}>
-                        <Link
-                          href={paletteHref(preset.id)}
-                          className={cn(
-                            "border-line hover:border-fg text-label flex h-8 items-center gap-2 rounded-full border pr-3.5 pl-1.5 transition-colors",
-                            focusRing,
-                          )}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="h-3 w-7 shrink-0"
-                            style={{
-                              backgroundImage: paletteStripes(preset.colors),
-                            }}
-                          />
-                          {preset.name}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              </Strip>
             </div>
-          </div>
+          )}
 
-          <section
-            aria-labelledby="method-heading"
-            className="border-line px-page flex flex-col gap-24 border-t py-20 lg:gap-28 lg:py-28"
-          >
-            <div className="grid gap-12 lg:grid-cols-12 lg:gap-8">
-              <div className="flex flex-col gap-7 lg:col-span-5">
-                <div className="flex flex-col gap-5">
-                  <p className="text-eyebrow text-fg-muted">How it works</p>
-                  <h2
-                    id="method-heading"
-                    className="font-display text-title text-balance"
-                  >
-                    {headlines.method}
-                  </h2>
-                </div>
-                <div className="flex flex-col gap-4">
-                  {guide.method.map((paragraph) => (
-                    <p key={paragraph} className="text-body text-fg-muted">
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
-              </div>
-              <div className="min-w-0 lg:col-span-6 lg:col-start-7">
-                <AlgorithmPseudocode algorithm={algorithm.slug} />
-              </div>
-            </div>
-          </section>
-
-          <section
-            aria-labelledby="use-heading"
-            className="px-page flex flex-col gap-12 pb-20 lg:gap-14 lg:pb-28"
-          >
-            <div className="flex flex-col gap-5">
-              <p className="text-eyebrow text-fg-muted">When to use it</p>
-              <h2
-                id="use-heading"
-                className="font-display text-title text-balance"
-              >
-                {headlines.use}
-              </h2>
-            </div>
-            <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-              {(
-                [
-                  ["Best for", guide.use.bestFor],
-                  ["Works with", guide.use.worksWith],
-                  ["Watch out for", guide.use.watchOut],
-                  ["In animation", guide.use.animation],
-                ] as const
-              ).map(([label, text]) => (
-                <li
-                  key={label}
-                  className="border-fg flex flex-col gap-2.5 border-t pt-4"
-                >
-                  <h3 className="text-body font-semibold">{label}</h3>
-                  <p className="text-cta text-fg-muted leading-6">
-                    <RichText parts={sentence(text)} />
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section
-            aria-labelledby="compare-heading"
-            className="bg-well px-page flex flex-col gap-12 py-20 lg:gap-14 lg:py-28"
-          >
-            <div className="grid gap-x-8 gap-y-5 lg:grid-cols-12 lg:items-end">
-              <div className="flex flex-col gap-5 lg:col-span-7">
-                <p className="text-eyebrow text-fg-muted">Compare</p>
-                <h2 id="compare-heading" className="font-display text-title">
-                  Next to its neighbors.
-                </h2>
-              </div>
-              <div className="flex flex-col items-start gap-4 lg:col-span-4 lg:col-start-9">
-                <p className="text-body text-fg-muted">
-                  The middle of the terminal through four algorithms
-                  {guide.compare.every(
-                    ({ slug }) => !previewPalette(getAlgorithm(slug)!),
-                  )
-                    ? " in 1-bit"
-                    : ""}
-                  , enlarged 2× so every dot shows.
-                </p>
-                <Link href="/algorithms" className={`${textLink} text-sm`}>
-                  Compare all {ALGORITHMS.length} →
-                </Link>
-              </div>
-            </div>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-8 lg:grid-cols-4">
-              {guide.compare.map(({ slug, look }) => {
-                const other = getAlgorithm(slug)!;
-                const here = slug === algorithm.slug;
-                return (
-                  <li
-                    key={slug}
-                    className="group relative flex flex-col gap-3.5"
-                  >
-                    <div className="relative aspect-square overflow-hidden">
-                      <Image
-                        src={other.preview}
-                        alt={`The middle of the terminal specimen dithered with ${other.name} ${previewIn(other)}, enlarged 2×`}
-                        width={PREVIEW_SIZE}
-                        height={PREVIEW_SIZE}
-                        unoptimized
-                        className="pixelated absolute top-1/2 left-1/2 size-200 max-w-none"
-                        style={{
-                          translate: `-${PREVIEW_FOCUS.x * 100}% -${PREVIEW_FOCUS.y * 100}%`,
-                        }}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                        <h3 className="text-cta font-medium">
-                          {here ? (
-                            other.shortName
-                          ) : (
-                            // Stretched over the whole card.
-                            <Link
-                              href={`/algorithms/${slug}`}
-                              className={`group-hover:text-fg-strong after:absolute after:inset-0 ${focusRing}`}
-                            >
-                              {other.shortName}
-                            </Link>
-                          )}
-                        </h3>
-                        {here && (
-                          <span className="text-readout text-fg-muted">
-                            This page
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-fg-muted text-sm leading-relaxed">
-                        {look}
-                      </p>
-                      <p className="text-readout text-fg-subtle">
-                        {methodSummary(slug)} · {animationLook(slug)}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
-          <section
-            aria-labelledby="faq-heading"
-            className="border-line px-page border-t py-20 lg:py-28"
-          >
-            <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
-              <div className="flex flex-col gap-5 lg:col-span-4">
-                <p className="text-eyebrow text-fg-muted">FAQ</p>
-                <h2 id="faq-heading" className="font-display text-title">
-                  Questions, answered.
-                </h2>
-              </div>
-              <div className="lg:col-span-7 lg:col-start-6">
-                <FaqList faq={guide.faq} className="max-w-none" />
-              </div>
-            </div>
-          </section>
-
-          <nav
-            aria-label="More algorithms"
-            className="border-line px-page grid border-t sm:grid-cols-2"
-          >
-            <PagerLink
-              href="/algorithms"
-              caption="← All algorithms"
-              name={`${ALGORITHMS.length} algorithms`}
-            />
-            <PagerLink
-              href={`/algorithms/${next.slug}`}
-              caption={`Next · ${getCategory(next.category).name} →`}
-              name={next.shortName}
-              alignEnd
-            />
-          </nav>
+          <Questions faq={guide.faq} />
+          <NextPage
+            label="Next algorithm"
+            name={next.shortName}
+            line={summary(next)}
+            href={`/algorithms/${next.slug}`}
+            picture={{ ...largeSpecimen(next.slug), focus: { y: 0.25 } }}
+          />
         </article>
       </main>
       <SiteFooter />
@@ -468,45 +215,150 @@ export default async function AlgorithmPage({
   );
 }
 
-/** Comparison table cell: how the algorithm decides, from the engine. */
-function methodSummary(slug: AlgorithmId) {
-  const method = getMethod(slug);
-  if (method.kind === "diffusion" && method.variable) {
-    return "Error to 3 neighbors, weights by gray level";
-  }
-  if (method.kind === "curve") return "Error along a Hilbert curve";
-  if (method.kind === "dots") return "Error to later classes, 8×8 matrix";
-  if (method.kind === "ordered" && method.mix === "knoll") {
-    return "Mix of 16 palette colors, 4×4 matrix";
-  }
-  if (method.kind === "ordered" && method.mix === "yliluoma") {
-    return "Two-color mix, 8×8 matrix";
-  }
-  if (method.kind === "diffusion") {
-    const { taps, divisor } = method.kernel;
-    const carried = taps.reduce((sum, [, , weight]) => sum + weight, 0);
-    return `Error to ${taps.length} neighbors (${Math.round((carried / divisor) * 100)}% carried)`;
-  }
-  if (method.kind === "ordered") {
-    const { size } = method.matrix();
-    return `${size}×${size} threshold matrix`;
-  }
-  if (method.kind === "screen") {
-    return method.draws === "dots"
-      ? "Angled dot screen"
-      : method.draws === "lines"
-        ? "Angled line screen"
-        : "Two angled line screens";
-  }
-  if (method.kind === "ascii") {
-    return method.outline
-      ? "A line character per edge cell, tone elsewhere"
-      : "A character per cell, by tone";
-  }
-  return "Random threshold";
+/** How it decides each pixel: in words, as a diagram and in code. */
+function Method({
+  algorithm,
+  guide,
+}: {
+  algorithm: Algorithm;
+  guide: AlgorithmGuide;
+}) {
+  const { slug, author, year } = algorithm;
+  const facts = [
+    {
+      label: /&|,|\band\b|^Various/.test(author ?? "") ? "Authors" : "Author",
+      value: author?.replace(" & ", " and ") ?? "Unknown",
+    },
+    { label: "Published", value: year ?? "Unknown" },
+    { label: "Family", value: getCategory(algorithm.category).name },
+    ...methodFacts(slug),
+    { label: "Complexity", value: capitalize(algorithm.complexity) },
+    { label: "In animation", value: animationLook(slug) },
+  ];
+
+  return (
+    <section
+      aria-labelledby="method-title"
+      className="px-page grid gap-x-6 gap-y-10 pt-20 lg:grid-cols-12 lg:pt-32"
+    >
+      <h2 id="method-title" className="font-display text-title lg:col-span-4">
+        How it works
+      </h2>
+      <div className="flex flex-col gap-5 lg:col-span-7 lg:col-start-6 lg:row-span-2">
+        {guide.method.map((paragraph) => (
+          <p key={paragraph} className="text-body text-fg-muted max-w-2xl">
+            {paragraph}
+          </p>
+        ))}
+      </div>
+      <dl className="border-line text-label self-start border-t lg:col-span-4">
+        {facts.map(({ label, value }) => (
+          <div
+            key={label}
+            className="border-line flex items-baseline justify-between gap-4 border-b py-2.5"
+          >
+            <dt className="text-fg-muted font-normal whitespace-nowrap">
+              {label}
+            </dt>
+            <dd className="text-right">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="min-w-0 pt-4 lg:col-span-5 lg:pt-10">
+        <MethodDiagram algorithm={slug} />
+      </div>
+      <div className="min-w-0 pt-4 lg:col-span-7 lg:pt-10">
+        <AlgorithmPseudocode algorithm={slug} />
+      </div>
+    </section>
+  );
 }
 
-/** Comparison table cell: how the dots behave in animations. */
+function Use({ guide }: { guide: AlgorithmGuide }) {
+  const { bestFor, worksWith, watchOut, animation } = guide.use;
+  const rows = [
+    ["Best for", bestFor],
+    ["Goes with", worksWith],
+    ["Watch out for", watchOut],
+    ["In a GIF", animation],
+  ] as const;
+  return (
+    <PageSection id="use-title" title="When to use it">
+      <dl className="border-line border-b">
+        {rows.map(([label, text]) => (
+          <div
+            key={label}
+            className="border-line grid gap-x-6 gap-y-1.5 border-t py-5 sm:grid-cols-4"
+          >
+            <dt className="font-medium">{label}</dt>
+            <dd className="text-fg-muted leading-relaxed sm:col-span-3">
+              <RichText parts={sentence(text)} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </PageSection>
+  );
+}
+
+/** The same face through it and the ones it is weighed against. */
+function Neighbors({
+  algorithm,
+  guide,
+}: {
+  algorithm: Algorithm;
+  guide: AlgorithmGuide;
+}) {
+  return (
+    <section aria-labelledby="compare-title" className="pt-24 lg:pt-36">
+      <h2
+        id="compare-title"
+        className="font-display text-title px-page mb-10 lg:mb-14"
+      >
+        Next to its neighbors
+      </h2>
+      <ul className="mx-auto grid max-w-400 grid-cols-2 gap-y-10 lg:grid-cols-4">
+        {guide.compare.map(({ slug, look }) => {
+          const other = getAlgorithm(slug)!;
+          return (
+            <li key={slug} className="group relative">
+              <CrispPicture
+                src={specimen(slug)}
+                alt={specimenAlt(slug)}
+                {...SPECIMEN_SIZE}
+                focus={{ x: 0.25, y: 0.25 }}
+                double={!inCharacters(slug)}
+                className="aspect-4/5"
+              />
+              <div className="px-4 pt-3.5">
+                <h3 className="font-medium">
+                  {other === algorithm ? (
+                    other.shortName
+                  ) : (
+                    <Link
+                      href={`/algorithms/${slug}`}
+                      className={cn(
+                        "group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0",
+                        focusRing,
+                      )}
+                    >
+                      {other.shortName}
+                    </Link>
+                  )}
+                </h3>
+                <p className="text-fg-muted mt-1 text-sm leading-relaxed">
+                  {look}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** How the dots behave from one frame of a GIF to the next. */
 function animationLook(slug: AlgorithmId) {
   const method = getMethod(slug);
   // Dot diffusion's error stays near where it came from.
@@ -514,10 +366,9 @@ function animationLook(slug: AlgorithmId) {
   return diffusesError(method) ? "Flickers" : "Stable";
 }
 
-/** "Medium" from "medium". */
-function capitalize(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
+/** "Medium" from "medium", past an opening quote; "1-bit" stays as it is. */
+const capitalize = (text: string) =>
+  text.replace(/^[^\p{L}\d]*\p{L}/u, (start) => start.toUpperCase());
 
 /** Guide points begin in lowercase (they follow a label): start a sentence. */
 function sentence(parts: readonly FaqPart[]): FaqPart[] {
