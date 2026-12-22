@@ -60,17 +60,11 @@ const CHARACTERS: Record<AsciiSet, string> = {
   text: "Your text",
 };
 
-/** Gamma's slider runs from -1 to 1, not over the value it sets. */
-const GAMMA: Readout = {
-  show: (gamma) => DECIMALS.show(Math.log(gamma) / Math.log(3)),
-  read: (n) => 3 ** n,
-};
-
 /** The filters in the panel's order, and how each reads. */
 const FILTERS: { key: keyof Filters; label: string; readout: Readout }[] = [
   { key: "contrast", label: "Contrast", readout: DECIMALS },
   { key: "brightness", label: "Brightness", readout: CENTERED },
-  { key: "gamma", label: "Gamma", readout: GAMMA },
+  { key: "gamma", label: "Gamma", readout: DECIMALS },
   { key: "blackPoint", label: "Black point", readout: WHOLE },
   { key: "whitePoint", label: "White point", readout: WHOLE },
   { key: "saturation", label: "Saturation", readout: CENTERED },
@@ -267,12 +261,14 @@ function colorPhrase(settings: EditorSettings): string {
       return `in the ${paletteName(color.palette)} palette`;
     default: {
       const dots = dotColors(settings);
-      const plain =
-        dots.length === 1 &&
-        dots[0] === "#FFFFFF" &&
-        background?.toUpperCase() === "#000000";
-      if (plain) return "in white on black";
       if (dots.length > 1) return `in ${spellNumber(dots.length)} dot colors`;
+      const paper = background?.toUpperCase();
+      if (dots[0] === "#FFFFFF" && paper === "#000000") {
+        return "in white on black";
+      }
+      if (dots[0] === "#000000" && paper === "#FFFFFF") {
+        return "in black on white";
+      }
       return background === null
         ? "in one ink, with no paper"
         : "in one ink on colored paper";

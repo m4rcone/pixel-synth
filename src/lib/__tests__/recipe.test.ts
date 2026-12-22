@@ -43,7 +43,7 @@ describe("a recipe", () => {
       "Dither / Screen angle: 22.5°",
       "Dither / Dot shape: Diamond",
       "Adjust / Contrast: 0.30",
-      "Adjust / Gamma: 1.00",
+      "Adjust / Gamma: 3.00",
       "Adjust / Saturation: 0.20",
       "Color / Color mode: 1-bit",
       "Color / Dots: #D9261C",
@@ -120,6 +120,7 @@ describe("a recipe's colors", () => {
 describe("a caption", () => {
   it.each([
     [{}, "Floyd–Steinberg, in white on black"],
+    [ink("#000000", "#ffffff"), "Floyd–Steinberg, in black on white"],
     [
       {
         algorithm: "halftone",
