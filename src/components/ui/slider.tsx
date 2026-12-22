@@ -39,6 +39,10 @@ function Slider({
       max={max}
       className={cn(
         "group/slider relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col",
+        // The line is 2 px tall; a mouse can press it from 11 px away. Not a
+        // finger: there it would catch the swipes that scroll the panel, and
+        // the knob has a target of its own.
+        "pointer-fine:data-[orientation=horizontal]:before:absolute pointer-fine:data-[orientation=horizontal]:before:inset-x-0 pointer-fine:data-[orientation=horizontal]:before:-inset-y-2.75",
         className,
       )}
       {...props}
@@ -63,8 +67,8 @@ function Slider({
           aria-label={ariaLabel}
           aria-labelledby={ariaLabel ? undefined : ariaLabelledBy}
           aria-valuetext={ariaValueText}
-          // A round knob; blue while the slider is pressed (the active
-          // state) and as the focus ring.
+          // A square knob, in ink like all that is set; brighter under the
+          // pointer and while the slider is pressed.
           className="bg-fg hover:bg-fg-strong group-active/slider:bg-fg-strong focus-visible:outline-focus relative block size-3 shrink-0 transition-colors after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50"
         />
       ))}

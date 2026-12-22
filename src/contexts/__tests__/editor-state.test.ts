@@ -323,6 +323,38 @@ describe("undo and redo", () => {
     expect(state.settings.diffusion).toBe(initial.settings.diffusion);
   });
 
+  it("joins the steps of one gesture", () => {
+    // A double-click on a slider: its first click moved the knob, then the
+    // reset takes it to the default.
+    let state = commit(loaded(still, false), { diffusion: 0.5 });
+    const from = state.committed;
+    state = commit(state, { diffusion: 0.8 });
+    state = commit(state, { diffusion: 0.81 });
+    state = commit(state, { diffusion: 1 });
+    expect(state.history.past).toHaveLength(4);
+    state = reducer(state, { type: "joinSteps", from });
+    expect(state.settings.diffusion).toBe(1);
+    expect(state.history.past).toHaveLength(2);
+    expect(reducer(state, { type: "undo" }).settings).toBe(from);
+
+    // Already joined, or nothing committed since: nothing changes.
+    expect(reducer(state, { type: "joinSteps", from })).toBe(state);
+    expect(reducer(state, { type: "joinSteps", from: state.committed })).toBe(
+      state,
+    );
+  });
+
+  it("leaves no step for a gesture that ends where it started", () => {
+    let state = commit(loaded(still, false), { diffusion: 0.5 });
+    const from = state.committed;
+    state = commit(state, { diffusion: 0.8 });
+    state = commit(state, { diffusion: 0.5 });
+    state = reducer(state, { type: "joinSteps", from });
+    expect(state.settings.diffusion).toBe(0.5);
+    expect(state.history.past).toHaveLength(1);
+    expect(reducer(state, { type: "undo" }).settings.diffusion).toBe(1);
+  });
+
   it("undoes a reset and a preset, keeps history for a replaced image and forgets it on discard", () => {
     let state = loaded(still, false);
     state = commit(state, { diffusion: 0.5 });

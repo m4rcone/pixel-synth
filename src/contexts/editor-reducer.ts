@@ -122,6 +122,7 @@ export type EditorAction =
   | { type: "reset" }
   | { type: "update"; update: SettingsUpdate; render: boolean }
   | { type: "render" }
+  | { type: "joinSteps"; from: EditorSettings }
   | { type: "undo"; expect?: EditorSettings }
   | { type: "redo" }
   | { type: "renderStart" }
@@ -340,6 +341,18 @@ function transition(state: EditorState, action: EditorAction): EditorState {
         ...commitSettings(state, state.settings),
         renderRequest: state.renderRequest + 1,
       };
+    case "joinSteps": {
+      const { past } = state.history;
+      const from = past.lastIndexOf(action.from);
+      if (from < 0) return state;
+      // Back where it started, there is no step at all.
+      const kept = sameValue(action.from, state.committed) ? from : from + 1;
+      if (kept === past.length) return state;
+      return {
+        ...state,
+        history: { ...state.history, past: past.slice(0, kept) },
+      };
+    }
     case "undo":
       // An Undo offered for one change (a reset) does nothing once the
       // settings have moved on.

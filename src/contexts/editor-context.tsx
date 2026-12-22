@@ -72,6 +72,12 @@ type EditorActions = {
   /** Change settings and render the result. */
   commit: (update?: SettingsUpdate) => void;
   /**
+   * Makes one step to undo of all those since `from`, the committed settings
+   * of that moment: a gesture that committed on its way (the first click of
+   * a double-click) undoes as a whole.
+   */
+  joinSteps: (from: EditorSettings) => void;
+  /**
    * Steps back to the settings before the last commit; with `expect`, only
    * while the committed settings are still those (an Undo offered for one
    * change).
@@ -316,6 +322,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         update
           ? dispatch({ type: "update", update, render: true })
           : dispatch({ type: "render" }),
+      joinSteps: (from) => dispatch({ type: "joinSteps", from }),
       // A step requests its own render, which supersedes any running one;
       // with nothing to step, a running render must still finish. A preview
       // of the settings stepped away from must not show.

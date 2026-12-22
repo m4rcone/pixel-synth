@@ -29,7 +29,8 @@ export function InfoTip({
           type="button"
           aria-label={`About ${label.toLowerCase()}`}
           className={cn(
-            "text-fg-muted hover:text-fg-strong grid size-5 shrink-0 place-items-center rounded-full transition-colors",
+            // Above a slider's target, which reaches over the row before it.
+            "text-fg-muted hover:text-fg-strong relative z-1 grid size-5 shrink-0 place-items-center rounded-full transition-colors",
             focusRing,
           )}
         >

@@ -1,8 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Lock, RotateCcw } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
+import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { InfoTip } from "./info-tip";
 
 type SliderFieldProps = {
@@ -45,8 +46,14 @@ export function SliderField({
   hint,
   info,
 }: SliderFieldProps) {
+  const { committed } = useEditorState();
+  const { joinSteps } = useEditorActions();
   const isDefault = value === defaultValue;
   const labelId = `${id}-label`;
+  // What was set before each of the last two presses: the first click of a
+  // double-click on the line has already moved the knob, a step the reset
+  // takes the place of.
+  const beforePress = useRef([committed, committed]);
 
   const header = (
     <div className="flex h-6 items-center justify-between gap-2">
@@ -62,7 +69,8 @@ export function SliderField({
             type="button"
             onClick={() => onCommit(defaultValue)}
             aria-label={`Reset ${label.toLowerCase()} to default`}
-            className="text-fg-muted hover:text-fg-strong hover:bg-hover focus-visible:outline-focus grid size-6 place-items-center rounded-md transition-colors focus-visible:outline-2"
+            // Above the slider's target, which reaches over this row.
+            className="text-fg-muted hover:text-fg-strong hover:bg-hover focus-visible:outline-focus relative z-1 grid size-6 place-items-center rounded-md transition-colors focus-visible:outline-2"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
           </button>
@@ -99,7 +107,14 @@ export function SliderField({
       disabled={disabled || locked}
       onValueChange={([next]) => onChange(next)}
       onValueCommit={([next]) => onCommit(next)}
-      onDoubleClick={() => !isDefault && onCommit(defaultValue)}
+      onPointerDown={() => {
+        beforePress.current = [beforePress.current[1], committed];
+      }}
+      onDoubleClick={() => {
+        if (disabled || locked || isDefault) return;
+        onCommit(defaultValue);
+        joinSteps(beforePress.current[0]);
+      }}
     />
   );
 
