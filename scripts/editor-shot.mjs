@@ -10,6 +10,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
+import { writePictureVersions } from "./picture-versions.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
 const out = join(process.cwd(), "public/editor");
@@ -64,3 +65,4 @@ await Promise.all([
   shoot("phone", PHONE, 2),
 ]);
 await browser.close();
+writePictureVersions();

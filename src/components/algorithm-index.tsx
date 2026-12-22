@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { CrispPicture } from "@/components/crisp-picture";
 import { focusRing, textLink } from "@/components/ui/link-styles";
+import { pictureUrl } from "@/lib/picture-url";
 import { cn } from "@/lib/utils";
 
 export type IndexEntry = {
@@ -58,7 +59,7 @@ export function AlgorithmIndex({
     latest.current = entry.slug;
     setActive(entry.slug);
     const image = new Image();
-    image.src = entry.picture.src;
+    image.src = pictureUrl(entry.picture.src);
     image
       .decode()
       .catch(() => {})

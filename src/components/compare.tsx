@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import Image from "next/image";
 import { crispFill, type Focus } from "@/components/crisp-picture";
+import { pictureUrl } from "@/lib/picture-url";
 import { cn } from "@/lib/utils";
 
 /** How far a press of an arrow moves the divider, in percent. */
@@ -82,7 +83,7 @@ export function Compare({
       {/* A palette PNG, smaller than anything the optimizer returns. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={result.src}
+        src={pictureUrl(result.src)}
         alt={result.alt}
         width={width}
         height={height}
@@ -99,7 +100,7 @@ export function Compare({
         style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
       >
         <Image
-          src={original.src}
+          src={pictureUrl(original.src)}
           alt={original.alt}
           width={width}
           height={height}

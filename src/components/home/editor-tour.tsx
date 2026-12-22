@@ -4,6 +4,7 @@ import { ALGORITHMS } from "@/lib/algorithms";
 import { EDITOR_SHOT_WORK, EDITOR_SHOTS } from "@/lib/editor-shot";
 import { PALETTE_PRESETS } from "@/lib/palettes";
 import { cn } from "@/lib/utils";
+import { pictureUrl } from "@/lib/picture-url";
 import { getWork } from "@/lib/works";
 
 /** The panel's sections, top to bottom, and what each holds. */
@@ -44,17 +45,17 @@ export function EditorTour() {
         <picture>
           <source
             media="(max-width: 47.99rem)"
-            srcSet={phone.src}
+            srcSet={pictureUrl(phone.src)}
             width={phone.width}
             height={phone.height}
           />
           <source
-            srcSet={`${desktop.src} ${desktop.width}w, ${desktop.src2x} ${desktop.width * 2}w`}
+            srcSet={`${pictureUrl(desktop.src)} ${desktop.width}w, ${pictureUrl(desktop.src2x)} ${desktop.width * 2}w`}
             sizes="(min-width: 90rem) 80rem, 90vw"
           />
           {}
           <img
-            src={desktop.src}
+            src={pictureUrl(desktop.src)}
             alt={`The editor with ${work.title} open as a red halftone. Its panel lists Looks, Dither, Adjust, Color and Size.`}
             width={desktop.width}
             height={desktop.height}

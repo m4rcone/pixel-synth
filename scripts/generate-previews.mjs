@@ -15,6 +15,7 @@
 //                          animations' GIFs and first frames
 //   public/not-found-*.png the 404 page's picture (src/lib/not-found.ts)
 //   src/data/*-palettes.json  the colors pictures take from themselves
+//   src/data/picture-versions.json  what changes a picture's address
 //   src/app/icon.svg, favicon.ico, apple-icon.png and public/icons/
 //                          the app icons, from the mark in src/lib/brand.ts
 // What they start from isn't derived, and stays: public/gallery/originals,
@@ -32,6 +33,7 @@ import {
 import { dirname, join } from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
 import { createServer } from "vite";
+import { writePictureVersions } from "./picture-versions.mjs";
 
 const root = process.cwd();
 
@@ -495,6 +497,9 @@ async function renderFigures() {
     await writePng(`${path}.png`, frames[0], GIF_FIGURE);
   }
 }
+
+// Whichever part ran, the pictures’ addresses change with them.
+process.on("exit", (code) => code || writePictureVersions());
 
 try {
   if (process.argv.includes("--gallery")) {

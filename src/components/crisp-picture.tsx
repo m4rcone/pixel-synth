@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { EagerImage } from "@/components/eager-image";
+import { pictureUrl } from "@/lib/picture-url";
 import { cn } from "@/lib/utils";
 
 /**
@@ -66,7 +67,7 @@ export function CrispPicture({
   children?: React.ReactNode;
 }) {
   const image = {
-    src,
+    src: pictureUrl(src),
     alt,
     width,
     height,

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { crispFill, type Focus } from "@/components/crisp-picture";
+import { pictureUrl } from "@/lib/picture-url";
 import { cn } from "@/lib/utils";
 
 /**
@@ -60,7 +61,7 @@ export function Unveil({
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={original}
+            src={pictureUrl(original)}
             alt=""
             onLoad={() => setLoaded(true)}
             className={

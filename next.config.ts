@@ -1,10 +1,20 @@
 import type { NextConfig } from "next";
+import VERSIONS from "./src/data/picture-versions.json";
 
 // Work around a Vercel adapter crash in Next 16.2.6 where Preview Comments
 // injection receives an undefined projectDir during `modifyConfig`.
 if (process.env.VERCEL_PREVIEW_COMMENTS_ENABLED === "1") {
   process.env.VERCEL_PREVIEW_COMMENTS_ENABLED = "0";
 }
+
+const live = process.env.NODE_ENV === "production";
+
+/**
+ * A picture the optimizer serves, and only as the pages ask for it. In
+ * development, at any version: this file isn't read again when one changes.
+ */
+const optimized = (pathname: string, version: string) =>
+  live ? { pathname, search: `?v=${version}` } : { pathname };
 
 const nextConfig: NextConfig = {
   // Playwright reaches a running `npm run dev` at 127.0.0.1; without this,
@@ -14,6 +24,10 @@ const nextConfig: NextConfig = {
     // 95 keeps smooth gradients (the undithered "before" images) free of WebP
     // blocking.
     qualities: [75, 95],
+    localPatterns: [
+      optimized("/gallery/originals/*", VERSIONS.gallery),
+      optimized("/bust/original.jpg", VERSIONS.bust),
+    ],
   },
   async headers() {
     return [
@@ -31,14 +45,18 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Generated previews keep their names when regenerated, so they are
-        // cached for a day and revalidated in the background, not immutable.
-        source:
-          "/:dir(landing|palettes|samples|specimens|icons)/:file([^/]+\\.(?:png|gif))",
+        // A picture keeps its name when it changes, but not its address: that
+        // carries a version (src/lib/picture-url.ts), so a browser can keep
+        // it. Without one, a file is checked again every time. Only files:
+        // some of the folders are pages too.
+        source: `/:folder(${Object.keys(VERSIONS).join("|")})/:file(.+\\.(?:png|jpg|webp|gif|svg))`,
+        has: [{ type: "query", key: "v" }],
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=86400, stale-while-revalidate=604800",
+            value: live
+              ? "public, max-age=31536000, immutable"
+              : "public, max-age=0",
           },
         ],
       },

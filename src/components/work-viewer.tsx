@@ -6,6 +6,7 @@ import { Divider, within } from "@/components/compare";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
+import { pictureUrl } from "@/lib/picture-url";
 import { cn } from "@/lib/utils";
 
 type Picture = {
@@ -94,7 +95,7 @@ export function WorkViewer({
       // eslint-disable-next-line @next/next/no-img-element
       <img
         key={src}
-        src={src}
+        src={pictureUrl(src)}
         alt={text}
         width={width}
         height={height}

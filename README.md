@@ -141,6 +141,7 @@ Bug reports and ideas are welcome through the links above. For code changes:
 
 - Run the whole gate before opening a pull request: `lint:eslint`, `format:check`, `typecheck`, `test:unit`, `build` and `test:e2e`. CI runs the same steps on every pull request.
 - After changing the engine or a palette, run `node scripts/generate-previews.mjs` and commit the regenerated images; never edit them by hand.
+- After replacing a picture in `public/` by hand, run `node scripts/picture-versions.mjs`: it renews the version in the pictures' addresses, so browsers that saw the old one ask for the new.
 - Keep it light: ask before adding a runtime dependency, and prefer platform APIs (Canvas 2D, Workers).
 - Every route must pass axe; interactive canvases need keyboard equivalents.
 - Commits follow the conventional style (`feat:`, `fix:`, `refactor:`, `perf:`, `chore:`).

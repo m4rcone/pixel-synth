@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { EFFECTS } from "../src/lib/effects";
 import { HUNG_WORKS } from "../src/lib/gallery-wall";
-import { WORKS, worksWith } from "../src/lib/works";
+import { pictureUrl } from "../src/lib/picture-url";
+import { workOriginal, WORKS, worksWith } from "../src/lib/works";
 
 /** The works beside one, in the order they hang. */
 const neighbors = (slug: string) => {
@@ -40,6 +41,25 @@ test("the gallery filters its works by effect", async ({ page }) => {
   await expect(works).toHaveCount(WORKS.length);
 });
 
+test("the pointer over a work uncovers the picture it was made from", async ({
+  page,
+}) => {
+  await page.goto("/gallery");
+  await page.waitForLoadState("networkidle");
+  const work = HUNG_WORKS[0];
+  const tile = page
+    .locator("li")
+    .filter({ has: page.locator(`a[href="/gallery/${work.slug}"]`) });
+  const original = tile.locator(
+    `img[src="${pictureUrl(workOriginal(work).src)}"]`,
+  );
+  await expect(original).toHaveCount(0);
+  await tile.hover();
+  await expect(original).toHaveClass(/stage-in/);
+  await page.mouse.move(0, 0);
+  await expect(original).toHaveCount(0);
+});
+
 test("a work's page shows the result, its original and its neighbors", async ({
   page,
 }) => {
@@ -50,7 +70,7 @@ test("a work's page shows the result, its original and its neighbors", async ({
   ).toBeVisible();
   const work = page.getByRole("article", { name: "V8" });
   const result = work.getByRole("img", { name: /^The grille .+ in CMYK$/ });
-  await expect(result).toHaveAttribute("src", "/gallery/v8.png");
+  await expect(result).toHaveAttribute("src", pictureUrl("/gallery/v8.png"));
   await expect(work.getByText("760 × 570 px at 1×")).toBeVisible();
 
   // The editor's own three views, and its divider.
@@ -96,11 +116,14 @@ test("an animated work pauses on its first frame", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   const work = page.getByRole("article", { name: "Horse in motion" });
   const picture = work.getByRole("img", { name: /in the Game Boy palette$/ });
-  await expect(picture).toHaveAttribute("src", "/gallery/horse-in-motion.gif");
+  await expect(picture).toHaveAttribute(
+    "src",
+    pictureUrl("/gallery/horse-in-motion.gif"),
+  );
   await work.getByRole("button", { name: "Pause the animation" }).click();
   await expect(picture).toHaveAttribute(
     "src",
-    /^\/gallery\/horse-in-motion.*\.png$/,
+    /^\/gallery\/horse-in-motion.*\.png\?v=/,
   );
   await expect(
     work.getByRole("button", { name: "Play the animation" }),

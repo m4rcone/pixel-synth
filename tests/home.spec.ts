@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { decodeSettings, SHARE_PARAM } from "../src/lib/editor/share";
 import { getPalettePreset } from "../src/lib/palettes";
+import { pictureUrl } from "../src/lib/picture-url";
 import { siteConfig } from "../src/lib/site";
 import { canvasColors, dropFile, imageFile, pressFold } from "./helpers";
 
@@ -36,11 +37,17 @@ const ramp = (width: number, height: number) =>
 test("the headline's words change the picture", async ({ page }) => {
   await page.goto("/");
   await expect(picture(page)).toHaveAccessibleName(/Riso blue, pink and black/);
-  await expect(picture(page)).toHaveAttribute("src", "/stage/ink.png");
+  await expect(picture(page)).toHaveAttribute(
+    "src",
+    pictureUrl("/stage/ink.png"),
+  );
 
   await pick(page, "Dots");
   await expect(picture(page)).toHaveAccessibleName(/A halftone screen/);
-  await expect(picture(page)).toHaveAttribute("src", "/stage/dots.png");
+  await expect(picture(page)).toHaveAttribute(
+    "src",
+    pictureUrl("/stage/dots.png"),
+  );
   await expect(
     stage(page).getByRole("slider", { name: "Screen size" }),
   ).toHaveAttribute("aria-valuetext", "8 px");
@@ -50,7 +57,10 @@ test("the headline's words change the picture", async ({ page }) => {
   await stage(page).getByRole("radio", { name: "Dots" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(stage(page).getByRole("radio", { name: "Lines" })).toBeChecked();
-  await expect(picture(page)).toHaveAttribute("src", "/stage/lines.png");
+  await expect(picture(page)).toHaveAttribute(
+    "src",
+    pictureUrl("/stage/lines.png"),
+  );
 });
 
 test("a slider draws the picture again, and the link carries it", async ({
@@ -88,7 +98,10 @@ test("a slider draws the picture again, and the link carries it", async ({
   // Its reset brings the first picture back and hands on the focus.
   await stage(page).getByRole("button", { name: "Reset contrast" }).click();
   await expect(contrast).toBeFocused();
-  await expect(picture(page)).toHaveAttribute("src", "/stage/ink.png");
+  await expect(picture(page)).toHaveAttribute(
+    "src",
+    pictureUrl("/stage/ink.png"),
+  );
 
   await contrast.press("End");
   await expect(drawn).toBeVisible();
@@ -120,7 +133,10 @@ test("a control tries again after its engine was lost on the way", async ({
   await contrast.press("End");
   await expect(lost).toBeVisible();
   // What it showed stays, with the way into the editor.
-  await expect(picture(page)).toHaveAttribute("src", "/stage/ink.png");
+  await expect(picture(page)).toHaveAttribute(
+    "src",
+    pictureUrl("/stage/ink.png"),
+  );
 
   await page.unroute(scripts);
   await contrast.press("ArrowLeft");
@@ -216,12 +232,12 @@ test("the algorithm pointed at is the one the portrait shows", async ({
   await region.getByRole("link", { name: "Atkinson 1984" }).hover();
   await expect(portrait.getByRole("img")).toHaveAttribute(
     "src",
-    "/bust/atkinson.png",
+    pictureUrl("/bust/atkinson.png"),
   );
   await region.getByRole("link", { name: "Halftone 1880s" }).focus();
   await expect(portrait.getByRole("img")).toHaveAttribute(
     "src",
-    "/bust/halftone.png",
+    pictureUrl("/bust/halftone.png"),
   );
   await portrait.getByRole("link", { name: "Open in the editor" }).click();
   await expect(live(page)).toContainText("Rendered image is ready");

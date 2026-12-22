@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 import { ALGORITHMS } from "../src/lib/algorithms";
 import { EFFECTS } from "../src/lib/effects";
 import { PALETTE_GUIDES } from "../src/lib/palette-guides";
+import { pictureUrl } from "../src/lib/picture-url";
 import { siteConfig } from "../src/lib/site";
+import VERSIONS from "../src/data/picture-versions.json";
 import { WORKS } from "../src/lib/works";
 
 const PAGES = [
@@ -19,6 +21,17 @@ const PAGES = [
   ...WORKS.map((work) => `/gallery/${work.slug}`),
 ];
 
+/** The pictures a tag asks for, the ones through the optimizer included. */
+const pictures = (tag: string) =>
+  [
+    ...tag
+      .replaceAll("/_next/image?url=", "")
+      .replace(/%(?:2F|3F|3D)/g, decodeURIComponent)
+      .matchAll(
+        /(?<=[" ])\/([\w-]+)\/[^"\s]+?\.(?:png|jpg|webp|gif|svg)([^"\s&]*)/g,
+      ),
+  ].map(([, folder, query]) => ({ folder, query }));
+
 test("the sitemap lists every page", async ({ request }) => {
   const response = await request.get("/sitemap.xml");
   expect(response.ok()).toBe(true);
@@ -32,6 +45,19 @@ test("the sitemap lists every page", async ({ request }) => {
 test("robots.txt points at the sitemap", async ({ request }) => {
   const text = await (await request.get("/robots.txt")).text();
   expect(text).toContain(`Sitemap: ${siteConfig.url}/sitemap.xml`);
+});
+
+test("a browser may keep a picture, but not the page beside it", async ({
+  request,
+}) => {
+  const caching = async (path: string) =>
+    (await request.get(path)).headers()["cache-control"];
+  // A development server checks every picture again; CI runs the build.
+  expect(await caching(pictureUrl("/gallery/v8.png"))).toContain(
+    process.env.CI ? "immutable" : "public",
+  );
+  expect(await caching("/gallery/v8.png")).toContain("max-age=0");
+  expect(await caching("/gallery/v8?v=1")).not.toContain("immutable");
 });
 
 test("every page has what a search result shows, and only once", async ({
@@ -64,6 +90,17 @@ test("every page has what a search result shows, and only once", async ({
     // Every picture says what it shows, or that it is decoration.
     for (const [image] of html.matchAll(/<img [^>]*>/g)) {
       expect(image, path).toMatch(/ alt="/);
+    }
+    // And every address carries the version of its folder, or a browser that
+    // saw an older picture would show that one. The editor's are checked
+    // again each time instead.
+    if (path !== "/editor") {
+      for (const [tag] of html.matchAll(/<(?:img|source|link) [^>]*>/g)) {
+        for (const { folder, query } of pictures(tag)) {
+          const version = VERSIONS[folder as keyof typeof VERSIONS];
+          if (version) expect(query, `${path}: ${tag}`).toBe(`?v=${version}`);
+        }
+      }
     }
     for (const [, json] of html.matchAll(
       /<script type="application\/ld\+json">([^<]*)<\/script>/g,

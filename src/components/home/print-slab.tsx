@@ -12,6 +12,7 @@ import {
   printFiles,
   printPlate,
 } from "@/lib/figures";
+import { pictureUrl } from "@/lib/picture-url";
 
 const { width, height } = PRINT;
 
@@ -85,7 +86,7 @@ export function PrintSlab() {
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={PRINT_DOTS.svg}
+              src={pictureUrl(PRINT_DOTS.svg)}
               alt="The same detail as an SVG: dots with smooth outlines"
               width={PRINT_DOTS.width}
               height={PRINT_DOTS.height}

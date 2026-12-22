@@ -14,6 +14,7 @@ import Link from "next/link";
 import { OpenImage, PageDrop } from "@/components/open-image";
 import { focusRing, textLink } from "@/components/ui/link-styles";
 import { paletteStripes } from "@/lib/palettes";
+import { pictureUrl } from "@/lib/picture-url";
 import {
   isStart,
   STAGE_LOOKS,
@@ -178,7 +179,7 @@ export function Stage({
         {/* What the first look is drawn from. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={STAGE_PHOTO.src}
+          src={pictureUrl(STAGE_PHOTO.src)}
           alt=""
           width={STAGE_PHOTO.width}
           height={STAGE_PHOTO.height}
@@ -339,7 +340,7 @@ function StageLayer({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={src}
+      src={pictureUrl(src)}
       alt={label ?? ""}
       width={width}
       height={height}

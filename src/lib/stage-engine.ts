@@ -20,6 +20,7 @@ import {
   screen,
   type Patch,
 } from "@/lib/patches";
+import { pictureUrl } from "@/lib/picture-url";
 import {
   STAGE_COLORS,
   STAGE_PHOTO,
@@ -114,7 +115,7 @@ export function stageLinks(look: StageLook, values: StageValues): StageLinks {
 /** The engine with the stage's picture loaded, ready to draw looks of it. */
 export async function startStage() {
   const image = new Image();
-  image.src = STAGE_PHOTO.src;
+  image.src = pictureUrl(STAGE_PHOTO.src);
   await image.decode();
   const { width, height } = STAGE_PHOTO;
   const canvas = document.createElement("canvas");
