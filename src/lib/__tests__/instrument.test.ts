@@ -108,6 +108,14 @@ describe("the landing instrument's engine", () => {
     });
   });
 
+  it("draws characters at the font's own size, and says so in its link", () => {
+    for (const palette of [null, "gameboy"]) {
+      expect(variantSettings("ascii", palette, 1).ascii.size).toBe(1);
+      const code = tunedCode("edge-ascii", palette, tuned);
+      expect(decodeSettings(code)?.settings.ascii.size).toBe(1);
+    }
+  });
+
   it("takes anything that isn't a preset for 1-bit", () => {
     for (const palette of [null, "1-bit", "custom", "extracted", "nope"]) {
       expect(variantSettings("atkinson", palette, 1).color.mode).toBe("mono");
@@ -161,7 +169,7 @@ describe("the landing instrument's engine", () => {
   it("hands the tuned look to the editor as a settings code", () => {
     const shared = decodeSettings(tunedCode("stucki", "nes", tuned));
     expect(shared?.settings).toEqual(
-      tunedSettings("stucki", "nes", DEFAULT_SETTINGS.scale, tuned),
+      tunedSettings("stucki", "nes", null, tuned),
     );
     // What the instrument doesn't set stays the editor's default.
     expect(shared?.settings.filters).toEqual({

@@ -25,8 +25,16 @@ export const MAX_ZOOM = 64;
 /** A difference in zoom that can't show: 0.1 px over 10,000. */
 const ZOOM_PRECISION = 1e-5;
 
-/** Share of the viewport the image fills when fitted. */
+/** Share of the viewport an image shrunk to fit it fills. */
 export const FIT_PADDING = 0.92;
+
+/**
+ * Past this share, a fitted image has no margin left. One enlarged many
+ * times takes a step less then, which makes it only a little smaller; for
+ * one enlarged a few times, a step is worth more than the margin.
+ */
+const SNUG = 0.97;
+const MANY_STEPS = 8;
 
 /** How much of the image panning leaves in the view, in CSS pixels. */
 export const KEPT_IN_VIEW = 48;
@@ -36,17 +44,21 @@ type Point = { x: number; y: number };
 
 /**
  * The zoom that fits a result of `result` pixels in `view` (CSS pixels) on
- * a screen with `dpr` device pixels per CSS pixel.
+ * a screen with `dpr` device pixels per CSS pixel. An image the view has
+ * room for is enlarged in whole steps, so that all of its dots come out the
+ * same size: at 1.5× some would be twice as large as others, a pattern that
+ * isn't in the image. A larger one shrinks to fit, smoothly.
  */
 export function fitZoom(view: Size, result: Size, dpr: number): number {
   if (!view.width || !view.height || !result.width || !result.height) {
     return 1;
   }
-  return (
-    Math.min(view.width / result.width, view.height / result.height) *
-    FIT_PADDING *
-    dpr
-  );
+  const full =
+    Math.min(view.width / result.width, view.height / result.height) * dpr;
+  // Rounding must not cost a step: a view of exactly twice the image.
+  const steps = Math.floor(full + ZOOM_PRECISION);
+  if (steps < 1) return full * FIT_PADDING;
+  return steps >= MANY_STEPS && steps / full > SNUG ? steps - 1 : steps;
 }
 
 /**
@@ -184,16 +196,13 @@ export function clampPosition(
   };
 }
 
-/** The zoom as shown, a percentage of 1:1 ("200%", "37%", "0.5%"). */
+/**
+ * The zoom as shown: the whole steps by name ("1:1", "2×"), any other as a
+ * percentage of 1:1 ("125%", "37%", "0.5%").
+ */
 export function formatZoom(zoom: number): string {
+  if (zoom === 1) return "1:1";
+  if (Number.isInteger(zoom)) return `${zoom}×`;
   const percent = zoom * 100;
   return `${percent < 10 ? Number(percent.toFixed(1)) : Math.round(percent)}%`;
-}
-
-/** The name of a preset ("1:1", "2×"), or null for any other zoom. */
-export function presetLabel(zoom: number): string | null {
-  if (!ZOOM_PRESETS.includes(zoom as (typeof ZOOM_PRESETS)[number])) {
-    return null;
-  }
-  return zoom === 1 ? "1:1" : `${zoom}×`;
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { canvasPrint, pressFold } from "./helpers";
+import { canvasPrint, pressFold, WHOLE_IMAGE } from "./helpers";
 
 // What the editor makes for print: a file per ink and exports that carry a
 // physical size.
@@ -140,7 +140,7 @@ test("the plates listed are the ones the ZIP has", async ({ page }) => {
 test("an export size that no longer fits gives way to one that does", async ({
   page,
 }) => {
-  await openSample(page);
+  await openSample(page, `&${WHOLE_IMAGE}`);
   await page.getByRole("button", { name: "Pixel art", exact: true }).click();
   await expect(
     page.getByRole("spinbutton", { name: "Output size" }),
@@ -166,7 +166,7 @@ test("an export size that no longer fits gives way to one that does", async ({
 });
 
 test("a print size gives exports their density", async ({ page }) => {
-  await openSample(page);
+  await openSample(page, `&${WHOLE_IMAGE}`);
   await pressFold(page, "Tile and print size");
   await page.getByRole("checkbox", { name: "Print size" }).click();
   const width = page.getByRole("spinbutton", { name: "Width" });
@@ -229,8 +229,8 @@ test("a screen's ruling reads in lines per inch at the print size", async ({
   const width = page.getByRole("spinbutton", { name: "Width" });
   await width.fill("10");
   await width.press("Enter");
-  // 180 pixels per inch, cells 8 pixels apart.
-  await expect(page.getByText("22.5 LPI at 10 in wide")).toBeVisible();
+  // 84 pixels per inch, cells 8 pixels apart.
+  await expect(page.getByText("10.5 LPI at 10 in wide")).toBeVisible();
 });
 
 /** An SVG file as the page's own parser reads it. */
@@ -288,7 +288,7 @@ test("an SVG has a layer per ink and opens at the print size", async ({
     root: "svg",
     width: "12in",
     height: "8in",
-    viewBox: "0 0 1800 1200",
+    viewBox: "0 0 840 560",
     layers: [
       { id: "paper-ffffff", fill: "#ffffff", blend: "", shapes: 1 },
       {
@@ -322,7 +322,7 @@ test("an SVG has a layer per ink and opens at the print size", async ({
 test("a dither saves as an SVG of its pixels, and plates as SVGs", async ({
   page,
 }) => {
-  await openSample(page, "&palette=gameboy");
+  await openSample(page, `&palette=gameboy&${WHOLE_IMAGE}`);
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: "SVG", exact: true }).click();

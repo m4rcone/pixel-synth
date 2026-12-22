@@ -202,7 +202,7 @@ test.describe("accessibility", () => {
 
     // Out from the fit, then to the presets, measured in screen pixels.
     await page.keyboard.press("-");
-    await expect(live).toContainText(/^Zoom \d+%\.$/);
+    await expect(live).toContainText(/^Zoom \d+[%×]\.$/);
     await page.keyboard.press("1");
     await expect(live).toHaveText("Zoom 1:1.");
     await expect(readout).toHaveText("Zoom: 1:1");

@@ -10,7 +10,11 @@
 import type { AlgorithmId } from "@/lib/algorithms";
 import { renderPixels } from "@/lib/editor/pipeline";
 import type { Pixels } from "@/lib/editor/pixels";
-import { DEFAULT_SETTINGS, type EditorSettings } from "@/lib/editor/settings";
+import {
+  DEFAULT_SETTINGS,
+  TILE_PERIODS,
+  type EditorSettings,
+} from "@/lib/editor/settings";
 import { encodeSettings } from "@/lib/editor/share";
 import type { Tuning } from "@/lib/instrument";
 import { getPalettePreset, isPaletteId } from "@/lib/palettes";
@@ -22,16 +26,23 @@ import { getPalettePreset, isPaletteId } from "@/lib/palettes";
 export function variantSettings(
   algorithm: AlgorithmId,
   palette: string | null,
-  scale: number,
+  scale: number | null,
 ): EditorSettings {
   // A preset only: the dynamic palettes have no colors of their own.
   const preset =
     palette && isPaletteId(palette) ? getPalettePreset(palette) : undefined;
+  // Characters at the font's own size: 80 to a line of the picture.
+  const characters = TILE_PERIODS[algorithm] === "cell";
+  const { ascii } = DEFAULT_SETTINGS;
+  const base = {
+    ...DEFAULT_SETTINGS,
+    ascii: characters ? { ...ascii, size: 1 } : ascii,
+  };
   if (!palette || !isPaletteId(palette) || !preset) {
-    return { ...DEFAULT_SETTINGS, algorithm, scale };
+    return { ...base, algorithm, scale };
   }
   return {
-    ...DEFAULT_SETTINGS,
+    ...base,
     algorithm,
     scale,
     color: {
@@ -47,7 +58,7 @@ export function variantSettings(
 export function tunedSettings(
   algorithm: AlgorithmId,
   palette: string | null,
-  scale: number,
+  scale: number | null,
   { contrast, brightness, edges, invert }: Tuning,
 ): EditorSettings {
   const settings = variantSettings(algorithm, palette, scale);
@@ -74,15 +85,13 @@ export function renderTuned(
 }
 
 /**
- * The tuned look as a settings link's code, at the editor's own scale: the
- * editor opens the whole work, not the instrument's crop.
+ * The tuned look as a settings link's code, for the size the work opens at
+ * in the editor: all of it, dot for dot as the instrument shows its crop.
  */
 export function tunedCode(
   algorithm: AlgorithmId,
   palette: string | null,
   tuning: Tuning,
 ) {
-  return encodeSettings(
-    tunedSettings(algorithm, palette, DEFAULT_SETTINGS.scale, tuning),
-  );
+  return encodeSettings(tunedSettings(algorithm, palette, null, tuning));
 }

@@ -9,7 +9,6 @@ import {
   KEPT_IN_VIEW,
   MAX_ZOOM,
   placeImage,
-  presetLabel,
   rescalePosition,
   WHEEL_ZOOM,
   wheelZoom,
@@ -66,18 +65,55 @@ describe("zoom", () => {
     );
   });
 
-  it("fits the result in the view", () => {
-    const view = { width: 1000, height: 1000 };
-    const fit = fitZoom(view, result, 2);
-    const canvas = { width: 2000, height: 2000 };
-    expect(
-      placeImage(fit, result, canvas, { x: 0, y: 0 }, 2).width / 2,
-    ).toBeCloseTo(1000 * FIT_PADDING);
-    // A tall view: the width limits.
+  it("shrinks a result larger than the view to fit it, with a margin", () => {
+    // The side that has less room limits it.
     expect(fitZoom({ width: 300, height: 1000 }, result, 1)).toBeCloseTo(
       (300 / 900) * FIT_PADDING,
     );
+    expect(fitZoom({ width: 900, height: 150 }, result, 2)).toBeCloseTo(
+      0.5 * FIT_PADDING,
+    );
     expect(fitZoom({ width: 0, height: 0 }, result, 2)).toBe(1);
+  });
+
+  it("enlarges a result the view has room for in whole steps", () => {
+    const fit = (width: number, height: number, dpr = 1) =>
+      fitZoom({ width, height }, result, dpr);
+    // From the room it needs to the room for one more, the same step: even
+    // with nothing left around it, as half the size would be a poor trade.
+    expect(fit(900, 600)).toBe(1);
+    expect(fit(1799, 1199)).toBe(1);
+    expect(fit(1800, 1200)).toBe(2);
+    expect(fit(899, 600)).toBeLessThan(1);
+    // In the screen's own pixels: laptops show 900 × 600 twice as large.
+    expect(fit(1080, 628, 2)).toBe(2);
+    expect(fit(390, 244, 3)).toBe(1);
+    // Browser zoom gives ratios that don't divide: 1.1 × 1636.363….
+    expect(fit(1800 / 1.1, 1200 / 1.1, 1.1)).toBe(2);
+  });
+
+  it("keeps a margin where a step less is only a little smaller", () => {
+    const small = { width: 100, height: 100 };
+    const fit = (side: number) =>
+      fitZoom({ width: side, height: 5000 }, small, 1);
+    expect(fit(700)).toBe(7);
+    expect(fit(800)).toBe(7);
+    expect(fit(824)).toBe(7);
+    expect(fit(830)).toBe(8);
+    expect(fit(1600)).toBe(15);
+    expect(fit(1670)).toBe(16);
+  });
+
+  it("never goes past the view, nor leaves half of it for a step", () => {
+    for (let side = 40; side < 4000; side += 7) {
+      const zoom = fitZoom({ width: side, height: 9999 }, small(), 1.5);
+      const share = (zoom * 90) / (side * 1.5);
+      expect(share, `${side} px`).toBeLessThanOrEqual(1 + 1e-6);
+      expect(share, `${side} px`).toBeGreaterThan(0.5);
+    }
+    function small() {
+      return { width: 90, height: 60 };
+    }
   });
 
   it("takes the browser's count of a canvas's pixels only as a rounding", () => {
@@ -108,12 +144,11 @@ describe("zoom", () => {
   });
 
   it("names the zoom", () => {
-    expect(formatZoom(1)).toBe("100%");
+    expect(formatZoom(1)).toBe("1:1");
+    expect(formatZoom(3)).toBe("3×");
+    expect(formatZoom(1.25)).toBe("125%");
     expect(formatZoom(0.374)).toBe("37%");
     expect(formatZoom(0.0549)).toBe("5.5%");
-    expect(presetLabel(1)).toBe("1:1");
-    expect(presetLabel(4)).toBe("4×");
-    expect(presetLabel(3)).toBeNull();
   });
 });
 

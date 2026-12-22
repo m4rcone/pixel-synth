@@ -1,4 +1,5 @@
 import type { AlgorithmId } from "@/lib/algorithms";
+import { openingScale } from "./opening";
 import { hexToRgb, luma } from "./pixels";
 import {
   DEFAULT_CUSTOM_COLORS,
@@ -202,18 +203,25 @@ export const MISREGISTER_LIMITS = { min: 0, max: 8 } as const;
 /** Smallest processing scale the editor allows. */
 export const MIN_SCALE = 0.05;
 
+/** An image's size, and the scale it opened at, once it is open. */
+export type ImageSize = { width: number; height: number; opening?: number };
+
+/** The scale a setting gives an image: `null` is the one it opens at. */
+export function resolveScale(scale: number | null, size: ImageSize): number {
+  return scale ?? size.opening ?? openingScale(size);
+}
+
 /**
  * Size an image is dithered at, for a processing scale: the size of every
  * rendered result, known before the render finishes.
  */
-export function processedSize(
-  { width, height }: { width: number; height: number },
-  scale: number,
-) {
-  if (scale >= 1) return { width, height };
+export function processedSize(size: ImageSize, scale: number | null) {
+  const { width, height } = size;
+  const factor = resolveScale(scale, size);
+  if (factor >= 1) return { width, height };
   return {
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
+    width: Math.max(1, Math.round(width * factor)),
+    height: Math.max(1, Math.round(height * factor)),
   };
 }
 
@@ -262,7 +270,7 @@ export function tilePeriod({
  * where two tiles meet.
  */
 export function renderSize(
-  source: { width: number; height: number },
+  source: ImageSize,
   settings: Pick<EditorSettings, "scale" | "tile" | "algorithm" | "ascii">,
 ) {
   const size = processedSize(source, settings.scale);
@@ -410,9 +418,10 @@ export type EditorSettings = {
   /**
    * Processing scale (0.05–1): the image is dithered at this fraction of its
    * size. The result stays at that native size; the viewport and export
-   * enlarge it without smoothing.
+   * enlarge it without smoothing. `null` until someone sets it: each image
+   * takes the size it opens at (see {@link resolveScale}).
    */
-  scale: number;
+  scale: number | null;
   /**
    * Share of each pixel's quantization error passed on to its neighbors
    * (0–1), for error diffusion algorithms only. 1 is the classic algorithm.
@@ -493,7 +502,7 @@ export const DEFAULT_FILTERS: Filters = {
 
 export const DEFAULT_SETTINGS: EditorSettings = {
   algorithm: DEFAULT_ALGORITHM,
-  scale: 1,
+  scale: null,
   diffusion: 1,
   threshold: 128,
   scan: "auto",
@@ -508,7 +517,9 @@ export const DEFAULT_SETTINGS: EditorSettings = {
     wavelength: 12,
   },
   ascii: {
-    size: 1,
+    // About 70 to a line at the size images open at: large enough to read
+    // as letters, and as text they fit the 80 columns of a terminal.
+    size: 2,
     set: "standard",
     custom: "PIXEL.",
     text: "PixelSynth",

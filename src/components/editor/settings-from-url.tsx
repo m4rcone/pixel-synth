@@ -111,8 +111,7 @@ export function SettingsFromUrl() {
     const look = linkedPreset(preset);
     if (!look || link.current?.again) return;
     if (source) {
-      const size = { width: source.pixels.width, height: source.pixels.height };
-      commit((settings) => look.settings(settings, size));
+      commit((settings) => look.settings(settings, source.pixels));
       track("preset_applied", { preset: look.name });
       return;
     }

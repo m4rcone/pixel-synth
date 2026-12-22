@@ -13,9 +13,10 @@ type Size = { width: number; height: number };
 
 /**
  * How many pixels a look processes: about this many whatever the image's
- * shape, like the screen it imitates, or the image's own ("full").
+ * shape, like the screen it imitates; the size any image opens at ("auto");
+ * or the image's own ("full").
  */
-export type LookResolution = number | "full";
+export type LookResolution = number | "auto" | "full";
 
 /** A curated look: what it changes from the defaults. */
 export type Preset = {
@@ -43,7 +44,8 @@ export function presetBase(settings: EditorSettings): EditorSettings {
 export function resolutionScale(
   resolution: LookResolution,
   size: Size,
-): number {
+): number | null {
+  if (resolution === "auto") return null;
   return resolution === "full" ? 1 : scaleForPixels(size, resolution);
 }
 
@@ -56,7 +58,8 @@ function lookScale(
   resolution: LookResolution | undefined,
   settings: EditorSettings,
   source: Size | null,
-): number {
+): number | null {
+  if (resolution === "auto") return null;
   if (resolution === undefined || !source) return settings.scale;
   const scale = resolutionScale(resolution, source);
   const next = processedSize(source, scale);
@@ -120,7 +123,7 @@ export const PRESETS: Preset[] = [
     id: "newsprint",
     name: "Newsprint",
     description: "Round halftone dots of black ink on paper",
-    resolution: "full",
+    resolution: "auto",
     patch: (base) => ({
       algorithm: "halftone",
       screen: screen({ size: 6, angle: 45 }),
@@ -136,7 +139,7 @@ export const PRESETS: Preset[] = [
     id: "cmyk-print",
     name: "CMYK print",
     description: "Four process inks, halftone rosettes",
-    resolution: "full",
+    resolution: "auto",
     patch: (base) => ({
       algorithm: "halftone",
       screen: screen({ size: 6 }),
@@ -147,7 +150,7 @@ export const PRESETS: Preset[] = [
     id: "scanlines",
     name: "Scanlines",
     description: "Green lines lifted by the light, like a CRT",
-    resolution: "full",
+    resolution: "auto",
     patch: (base) => ({
       algorithm: "line-screen",
       screen: screen({ size: 4, angle: 0, displace: 0.5 }),
@@ -202,17 +205,19 @@ export const MAX_SAVED_PRESETS = MAX_PANEL_LOOKS - PANEL_PRESETS.length;
 
 /** The share code a saved preset keeps: the look, not the image's scale. */
 export function presetCode(settings: EditorSettings): string {
-  return encodeSettings({ ...settings, scale: DEFAULT_SETTINGS.scale });
+  return encodeSettings({ ...settings, scale: 1 });
 }
 
 /**
- * The resolution a look saved now keeps: the image's own at full scale,
- * else the pixel count processed; none without an image.
+ * The resolution a look saved now keeps: the size images open at where it
+ * was left at that, the image's own at full scale, else the pixel count
+ * processed (none without an image to count).
  */
 export function presetResolution(
   settings: EditorSettings,
   source: Size | null,
 ): LookResolution | undefined {
+  if (settings.scale === null) return "auto";
   if (!source) return undefined;
   if (settings.scale >= 1) return "full";
   const { width, height } = processedSize(source, settings.scale);
@@ -243,7 +248,7 @@ export function savedPresetSettings(
 
 /** A saved resolution read back from storage, if it is one. */
 function readResolution(value: unknown): LookResolution | undefined {
-  if (value === "full") return value;
+  if (value === "auto" || value === "full") return value;
   return typeof value === "number" && Number.isFinite(value) && value >= 1
     ? Math.round(value)
     : undefined;

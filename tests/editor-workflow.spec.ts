@@ -248,7 +248,7 @@ test("a pasted or dropped image replaces the loaded one, keeping the settings", 
   await canvas.dispatchEvent("drop", { dataTransfer });
   await expect(
     page.getByRole("spinbutton", { name: "Output size" }),
-  ).toHaveValue("1800");
+  ).toHaveValue("840");
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
 });
 
@@ -301,7 +301,7 @@ test("a file dropped behind a question opens nowhere", async ({
   await expect(question).toBeHidden();
   await expect(
     page.getByRole("spinbutton", { name: "Output size" }),
-  ).toHaveValue("1800");
+  ).toHaveValue("840");
   expect(context.pages()).toHaveLength(1);
 });
 
@@ -352,7 +352,7 @@ test("a paste into a text field stays there", async ({ page }) => {
   expect(await pasteImage(page, "pasted.png")).toBe(false);
   // The same paste anywhere else opens the image.
   await page.getByRole("application").focus();
-  await expect(size).toHaveValue("1800");
+  await expect(size).toHaveValue("840");
   expect(await pasteImage(page, "pasted.png")).toBe(true);
   await expect(size).toHaveValue("4");
 });
@@ -487,9 +487,9 @@ test("an ASCII render copies and saves the same characters", async ({
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save text" }).click();
   const saved = readFileSync(await (await download).path(), "utf8");
-  // 250 pixels in cells of 6 × 8.
+  // 250 pixels in cells of 12 × 16.
   const lines = saved.trimEnd().split("\n");
-  expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(42);
+  expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(21);
   expect(new Set(saved).size).toBeGreaterThan(5);
 
   await openText();
@@ -572,7 +572,7 @@ test("Extract from image takes the image's own colors", async ({ page }) => {
   await expect(page.getByText("1 color", { exact: true })).toBeVisible();
 });
 
-test("a failed render offers a smaller scale and a retry", async ({ page }) => {
+test("a failed render offers a smaller size and a retry", async ({ page }) => {
   // Every render after the first one fails, as the worker reports errors.
   await page.addInitScript(() => {
     const post = Worker.prototype.postMessage;
@@ -607,10 +607,12 @@ test("a failed render offers a smaller scale and a retry", async ({ page }) => {
   // The alert goes while it renders, so focus waits on the canvas.
   await expect(page.getByRole("application")).toBeFocused();
   await expect(alert).toBeVisible();
-  await alert.getByRole("button", { name: "Reduce scale to 50%" }).click();
+  await alert
+    .getByRole("button", { name: "Reduce size to 414 × 276 px" })
+    .click();
   await expect(
     page.getByRole("slider", { name: "Scale", exact: true }),
-  ).toHaveAttribute("aria-valuenow", "0.5");
+  ).toHaveAttribute("aria-valuenow", "0.23");
 
   // An image that then fails to open gets no render actions.
   await expect(alert).toBeVisible();
@@ -631,7 +633,7 @@ test("a failed render offers a smaller scale and a retry", async ({ page }) => {
     0,
   );
   await expect(
-    failed.getByRole("button", { name: /^Reduce scale/ }),
+    failed.getByRole("button", { name: /^Reduce size/ }),
   ).toHaveCount(0);
 });
 
@@ -654,7 +656,7 @@ test("Reset's Undo stands for that reset only", async ({ page }) => {
   await page.getByRole("button", { name: "Reset", exact: true }).click();
   await expect(toast).toBeVisible();
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(scale).toHaveAttribute("aria-valuenow", "0.99");
+  await expect(scale).toHaveAttribute("aria-valuenow", "0.46");
   await expect(toast).toBeHidden();
 });
 
@@ -674,7 +676,7 @@ test("a replaced image comes back with Undo", async ({ page }) => {
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(
     page.getByRole("spinbutton", { name: "Output size" }),
-  ).toHaveValue("1800");
+  ).toHaveValue("840");
   await expect(live(page)).toContainText("Rendered image is ready");
   await expect(toast).toBeHidden();
 });
@@ -726,7 +728,7 @@ test("shortcuts and pastes wait while the Discard dialog is open", async ({
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
   await expect(
     page.getByRole("spinbutton", { name: "Output size" }),
-  ).toHaveValue("1800");
+  ).toHaveValue("840");
 });
 
 test("Space still scrolls the page when there is no image to peek at", async ({

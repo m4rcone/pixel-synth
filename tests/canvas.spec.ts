@@ -149,6 +149,55 @@ test("a pinch zooms as far as the fingers spread, and moves with them", async ({
   await expectBox(page, { x: start.x - 125, y: start.y - 125, width: 500 });
 });
 
+for (const density of [1, 2]) {
+  test.describe(`on a screen of ${density}×`, () => {
+    test.use({ deviceScaleFactor: density });
+
+    test("Fit enlarges in whole steps, every dot the same size", async ({
+      page,
+    }) => {
+      /** Whether each dot of the image is a block of so many pixels. */
+      const evenDots = async (side: number) => {
+        const box = await imageBox(page);
+        return canvas(page).evaluate(
+          (element: HTMLCanvasElement, { box, side }) => {
+            const { x, y, width, height } = box;
+            const { buffer } = element
+              .getContext("2d")!
+              .getImageData(x, y, width, height).data;
+            const pixels = new Uint32Array(buffer);
+            return pixels.every((pixel, i) => {
+              const [column, row] = [i % width, Math.floor(i / width)];
+              const corner =
+                (row - (row % side)) * width + column - (column % side);
+              return pixel === pixels[corner];
+            });
+          },
+          { box, side },
+        );
+      };
+      await page.goto("/editor?sample=1");
+      await expect(live(page)).toContainText("Rendered image is ready");
+      // The sample opens at 840 × 560: a dot to a pixel of a common screen,
+      // to four of one twice as sharp.
+      await expect(readout(page)).toHaveText(
+        density === 1 ? "Zoom: Fit 1:1" : "Zoom: Fit 2×",
+      );
+      await expectBox(page, { width: 840 * density, height: 560 * density });
+      expect(await evenDots(density)).toBe(true);
+
+      // Fewer pixels, larger ones: as many times as fit, never a part more.
+      const size = page.getByRole("spinbutton", { name: "Output size" });
+      await size.fill("330");
+      await size.press("Enter");
+      const steps = density === 1 ? 2 : 5;
+      await expect(readout(page)).toHaveText(`Zoom: Fit ${steps}×`);
+      await expectBox(page, { width: 330 * steps, height: 220 * steps });
+      expect(await evenDots(steps)).toBe(true);
+    });
+  });
+}
+
 test("dragging moves the image with the pointer", async ({ page }) => {
   await openAtOneToOne(page);
   const start = await imageBox(page);

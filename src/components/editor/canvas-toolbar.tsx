@@ -20,7 +20,6 @@ import {
 import { useCanvasZoom } from "@/hooks/use-canvas-zoom";
 import {
   formatZoom,
-  presetLabel,
   ZOOM_PRESETS,
   ZOOM_STEP,
   type Zoom,
@@ -96,7 +95,7 @@ const ZOOM_CHOICES: { value: Zoom; label: string; key: string }[] = [
   { value: "fit", label: "Fit", key: "0" },
   ...ZOOM_PRESETS.map((zoom) => ({
     value: zoom,
-    label: presetLabel(zoom) ?? "",
+    label: formatZoom(zoom),
     key: String(zoom),
   })),
 ];
@@ -115,12 +114,10 @@ function ZoomControls({
     onStatusChange?.(
       next === "fit"
         ? `Zoom to fit, ${formatZoom(fit)}.`
-        : `Zoom ${presetLabel(next) ?? formatZoom(next)}.`,
+        : `Zoom ${formatZoom(next)}.`,
     );
   const readout =
-    zoom === "fit"
-      ? `Fit ${formatZoom(fit)}`
-      : (presetLabel(zoom) ?? formatZoom(current));
+    zoom === "fit" ? `Fit ${formatZoom(fit)}` : formatZoom(current);
 
   return (
     <div className="flex items-center gap-0.5">

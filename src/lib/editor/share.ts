@@ -39,6 +39,13 @@ export const SHARE_PARAM = "s";
 
 const VERSION = 1;
 
+/**
+ * The scale of a link that says none: links made before images opened at a
+ * size of their own meant the whole image. One left at that size says
+ * `null`.
+ */
+const LINK_SCALE = 1;
+
 export type SharedSettings = {
   /** Complete settings: the defaults with the shared changes applied. */
   settings: EditorSettings;
@@ -82,7 +89,7 @@ export function encodeSettings(settings: EditorSettings): string {
     ...(settings.algorithm !== base.algorithm
       ? { algorithm: settings.algorithm }
       : {}),
-    ...(settings.scale !== base.scale ? { scale: settings.scale } : {}),
+    ...(settings.scale !== LINK_SCALE ? { scale: settings.scale } : {}),
     ...(settings.diffusion !== base.diffusion
       ? { diffusion: settings.diffusion }
       : {}),
@@ -176,7 +183,10 @@ export function decodeSettings(code: string): SharedSettings | null {
   ) {
     settings.algorithm = algorithm;
   }
-  settings.scale = number(data.scale, MIN_SCALE, 1) ?? base.scale;
+  settings.scale =
+    data.scale === null
+      ? null
+      : (number(data.scale, MIN_SCALE, 1) ?? LINK_SCALE);
   settings.diffusion = number(data.diffusion, 0, 1) ?? base.diffusion;
   const threshold = number(
     data.threshold,

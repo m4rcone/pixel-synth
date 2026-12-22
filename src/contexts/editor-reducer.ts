@@ -8,7 +8,11 @@ import {
 } from "@/lib/editor/history";
 import type { SourceImage } from "@/lib/editor/load-image";
 import type { PrintSize } from "@/lib/editor/print";
-import { DEFAULT_SETTINGS, type EditorSettings } from "@/lib/editor/settings";
+import {
+  DEFAULT_SETTINGS,
+  type EditorSettings,
+  type ImageSize,
+} from "@/lib/editor/settings";
 
 // The editor's state and its transitions, as pure functions: the provider
 // (editor-context.tsx) runs them, and tests drive them directly.
@@ -105,7 +109,7 @@ export type NextLoadSettings = {
   name: string;
   settings: (
     settings: EditorSettings,
-    size: { width: number; height: number },
+    size: ImageSize,
   ) => Partial<EditorSettings>;
 };
 
@@ -196,6 +200,17 @@ export function resetSettings(settings: EditorSettings): EditorSettings {
   return keepCustomPalette(DEFAULT_SETTINGS, settings);
 }
 
+/** The settings an image opens with: the current ones, and what it brings. */
+export function loadedSettings(
+  settings: EditorSettings,
+  source: SourceImage,
+  next: NextLoadSettings | null,
+): EditorSettings {
+  return next
+    ? { ...settings, ...next.settings(settings, source.pixels) }
+    : settings;
+}
+
 /** The error a failed render shows (its alert offers to render again). */
 export const RENDER_FAILED =
   "Rendering failed. Try a smaller image or another setting.";
@@ -262,14 +277,12 @@ export function editorReducer(
 function transition(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
     case "load": {
-      const { width, height } = action.source.pixels;
       // Applied here, so the image's first render already uses them.
-      const settings = action.next
-        ? {
-            ...state.settings,
-            ...action.next.settings(state.settings, { width, height }),
-          }
-        : state.settings;
+      const settings = loadedSettings(
+        state.settings,
+        action.source,
+        action.next,
+      );
       return {
         ...initialEditorState,
         // Settings and their history carry over to a replacing image; a

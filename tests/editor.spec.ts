@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { canvasColors, canvasPrint, pressFold } from "./helpers";
+import { canvasColors, canvasPrint, pressFold, WHOLE_IMAGE } from "./helpers";
 
 // 4×4 RGB gradient
 const PNG_BASE64 =
@@ -605,9 +605,10 @@ test("?sample=1 opens the editor on the sample image", async ({ page }) => {
   await expect(
     page.getByRole("application", { name: "Processed image canvas" }),
   ).toBeVisible();
+  // 1800 × 1200, at the size images open at.
   await expect(
     page.getByRole("spinbutton", { name: "Output size" }),
-  ).toHaveValue("1800");
+  ).toHaveValue("840");
 });
 
 test("?sample=1&preset=pixel-art opens on the pixelated sample", async ({
@@ -770,13 +771,13 @@ test("ASCII takes a character set, a size and a text, and saves as text", async 
   );
 
   const size = page.getByRole("slider", { name: "Character size" });
-  await expect(size).toHaveAttribute("aria-valuetext", "8 px");
-  await expect(page.getByText("300 × 150 characters")).toBeVisible();
+  await expect(size).toHaveAttribute("aria-valuetext", "16 px");
+  await expect(page.getByText("70 × 35 characters")).toBeVisible();
   let last = await canvasPrint(page);
   await size.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(size).toHaveAttribute("aria-valuetext", "16 px");
-  await expect(page.getByText("150 × 75 characters")).toBeVisible();
+  await expect(size).toHaveAttribute("aria-valuetext", "24 px");
+  await expect(page.getByText("47 × 24 characters")).toBeVisible();
   await expect
     .poll(() => canvasPrint(page), { message: "the size changes the image" })
     .not.toBe(last);
@@ -811,15 +812,15 @@ test("ASCII takes a character set, a size and a text, and saves as text", async 
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: "Text", exact: true }).click();
-  await expect(dialog).toContainText("150 to a line and 75 lines");
+  await expect(dialog).toContainText("47 to a line and 24 lines");
   await expect(dialog.getByRole("group", { name: "Size" })).toHaveCount(0);
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save text" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe("synthwave-sunset-ascii.txt");
   const lines = readFileSync(await file.path(), "utf8").split("\n");
-  expect(lines).toHaveLength(76);
-  expect(lines.slice(0, 75).every((line) => line.length === 150)).toBe(true);
+  expect(lines).toHaveLength(25);
+  expect(lines.slice(0, 24).every((line) => line.length === 47)).toBe(true);
   expect(lines.join("")).toMatch(/Ola, mundo/);
 
   // Other algorithms have no characters to save.
@@ -1034,7 +1035,7 @@ test("editing the NES palette keeps all 54 colors", async ({ page }) => {
 });
 
 test("the save dialog blocks sizes browsers can't draw", async ({ page }) => {
-  await page.goto("/editor?sample=1");
+  await page.goto(`/editor?sample=1&${WHOLE_IMAGE}`);
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Export" });
 
@@ -1088,7 +1089,7 @@ test("where the worker can't encode a PNG, the canvas saves it", async ({
   await dialog.getByRole("button", { name: "Save PNG" }).click();
   const png = readFileSync(await (await download).path());
   expect([...png.subarray(1, 4)]).toEqual([80, 78, 71]);
-  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1800, 1200]);
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([840, 560]);
 });
 
 test("a failed export says so and keeps the dialog open", async ({ page }) => {
@@ -1111,7 +1112,7 @@ test("a failed export says so and keeps the dialog open", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save PNG" }).click();
 
   await expect(dialog.getByRole("alert")).toContainText(
-    "Your browser couldn’t create a 1800 × 1200 image.",
+    "Your browser couldn’t create a 1680 × 1120 image.",
   );
   await expect(dialog).toBeVisible();
   const results = await new AxeBuilder({ page }).analyze();
@@ -1140,12 +1141,12 @@ test("exports are indexed PNGs at the smallest bit depth", async ({ page }) => {
 
   // Game Boy: 4 colors, 2 bits per pixel, palette color type.
   expect(await header("1")).toEqual({
-    width: 1800,
-    height: 1200,
+    width: 840,
+    height: 560,
     depth: 2,
     colorType: 3,
   });
-  expect(await header("2")).toMatchObject({ width: 3600, height: 2400 });
+  expect(await header("2")).toMatchObject({ width: 1680, height: 1120 });
 });
 
 test("a transparent 1-bit background saves as a PNG with transparency", async ({
@@ -1340,6 +1341,8 @@ test("Invert gives the negative, and Reset takes it back", async ({ page }) => {
   const code = new URL(link).searchParams.get("s")!;
   expect(JSON.parse(Buffer.from(code, "base64url").toString())).toEqual({
     v: 1,
+    // At the size the image opened at.
+    scale: null,
     invert: true,
   });
   await page.keyboard.press("Escape");

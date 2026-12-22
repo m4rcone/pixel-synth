@@ -218,7 +218,7 @@ test("the instrument's controls dither the picture again on the page", async ({
       const code = new URL(href, "http://localhost").searchParams.get("s");
       return code && JSON.parse(Buffer.from(code, "base64url").toString());
     })
-    .toEqual({ v: 1, filters: { contrast: 1 }, invert: true });
+    .toEqual({ v: 1, scale: null, filters: { contrast: 1 }, invert: true });
 
   // In the editor: Irises with those settings, at the work's own size.
   await link.click();

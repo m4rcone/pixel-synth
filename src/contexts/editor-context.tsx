@@ -18,6 +18,7 @@ import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import {
   editorReducer,
   initialEditorState,
+  loadedSettings,
   RENDER_FAILED,
   type EditorState,
   type NextLoadSettings,
@@ -26,12 +27,14 @@ import {
 } from "@/contexts/editor-reducer";
 import { sameValue } from "@/lib/editor/history";
 import { loadImageFile, type SourceImage } from "@/lib/editor/load-image";
+import { openingScale } from "@/lib/editor/opening";
 import { HEX_COLOR } from "@/lib/editor/pixels";
 import type { PrintSize } from "@/lib/editor/print";
 import { RenderCancelledError, RenderClient } from "@/lib/editor/render-client";
 import type { PlatesOptions } from "@/lib/editor/export-plates";
 import type { SvgOptions } from "@/lib/editor/export-svg";
 import { DEFAULT_SETTINGS, type EditorSettings } from "@/lib/editor/settings";
+import { smallCanvas } from "@/lib/small-canvas";
 import { track } from "@/lib/track";
 
 export {
@@ -55,13 +58,14 @@ type EditorActions = {
    * or sample overtakes resolves to null. `file` can be a function that
    * fetches it, so a sample counts as requested from the click. `recipe`:
    * settings the image comes with (a gallery work's), unless a preset is
-   * waiting for the next image. Throws an ImageLoadError with a user-facing
+   * waiting for the next image; `whole`: it opens at its own size, not at
+   * one made for the screen. Throws an ImageLoadError with a user-facing
    * message.
    */
   openImage: (
     file: File | (() => Promise<File>),
     origin: "own" | "sample",
-    recipe?: NextLoadSettings,
+    options?: { recipe?: NextLoadSettings; whole?: boolean },
   ) => Promise<SourceImage | null>;
   /** Sets (or with null, clears) settings for the next image loaded. */
   setNextLoadSettings: (next: NextLoadSettings | null) => void;
@@ -260,17 +264,13 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       // The settings it brings, as the reducer applies them: a step to undo
       // when they change the committed ones.
       const current = stateRef.current;
+      const settings = loadedSettings(current.settings, source, next);
       const brought =
         next &&
         current.status === "ready" &&
-        (() => {
-          const { width, height } = source.pixels;
-          const settings = {
-            ...current.settings,
-            ...next.settings(current.settings, { width, height }),
-          };
-          return sameValue(settings, current.committed) ? null : settings;
-        })();
+        !sameValue(settings, current.committed)
+          ? settings
+          : null;
       dispatch({ type: "load", source, next, own });
       if (waiting) track("preset_applied", { preset: waiting.name });
       if (!previous || !offerUndo) return;
@@ -304,9 +304,14 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     };
 
     return {
-      openImage: (file, origin, recipe) =>
+      openImage: (file, origin, { recipe, whole } = {}) =>
         openLatest(latestOpen, file, {
-          read: (resolved) => loadImageFile(resolved, getRenderer()),
+          read: async (resolved) => {
+            const image = await loadImageFile(resolved, getRenderer());
+            const { pixels } = image;
+            pixels.opening = whole ? 1 : openingScale(pixels, smallCanvas());
+            return image;
+          },
           close: closeSource,
           load: (image) => load(image, origin === "own", true, recipe),
           setOpening: (opening) => dispatch({ type: "opening", opening }),

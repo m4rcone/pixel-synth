@@ -162,7 +162,9 @@ const GLYPHS = SHEET.flatMap(([characters, ...rows]) =>
   })),
 );
 
-const OPTIONS: AsciiOptions = { ...DEFAULT_SETTINGS.ascii, outline: false };
+/** Letters of the font's own size, so the pictures below are its pixels. */
+const ASCII = { ...DEFAULT_SETTINGS.ascii, size: 1 };
+const OPTIONS: AsciiOptions = { ...ASCII, outline: false };
 const OUTLINE: AsciiOptions = { ...OPTIONS, outline: true };
 
 /** A gray image (0–255) from a function of the pixel. */
@@ -448,7 +450,7 @@ describe("characters by tone", () => {
             { ...DEFAULT_SETTINGS.screen, light: true },
             0,
             null,
-            { threshold },
+            { threshold, ascii: ASCII },
           ),
         ),
       );
@@ -511,6 +513,8 @@ describe("characters by tone", () => {
         1,
         { ...DEFAULT_SETTINGS.screen, light: false },
         phase,
+        null,
+        { ascii: ASCII },
       ),
     );
     const same = (shifted: Uint8Array, dx: number, dy: number) =>
@@ -832,7 +836,11 @@ describe("ASCII in a palette", () => {
 });
 
 describe("ASCII through the pipeline", () => {
-  const settings: EditorSettings = { ...DEFAULT_SETTINGS, algorithm: "ascii" };
+  const settings: EditorSettings = {
+    ...DEFAULT_SETTINGS,
+    algorithm: "ascii",
+    ascii: ASCII,
+  };
   // Two cells of black, one of mid-gray, two of white, in two rows.
   const src = imageOf(30, 16, (x) => {
     const value = x < 12 ? 0 : x < 18 ? 128 : 255;

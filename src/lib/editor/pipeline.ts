@@ -404,8 +404,7 @@ export function prepare(
       : renderSize(source, settings);
   const downscale =
     dither &&
-    (settings.scale < 1 ||
-      tile === "mirror" ||
+    (tile === "mirror" ||
       size.width !== source.width ||
       size.height !== source.height);
   const filters = hasActiveFilters(settings.filters) ? settings.filters : null;

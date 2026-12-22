@@ -56,10 +56,7 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
   const descriptionId = useId();
 
   const looks = useMemo<Look[]>(() => {
-    const size = source && {
-      width: source.pixels.width,
-      height: source.pixels.height,
-    };
+    const size = source && source.pixels;
     return [
       ...PANEL_PRESETS.map((preset) => ({
         id: preset.id,
@@ -195,11 +192,10 @@ function SaveLookForm({
             event.preventDefault();
             const trimmed = name.trim();
             if (!trimmed) return;
-            const size = source && {
-              width: source.pixels.width,
-              height: source.pixels.height,
-            };
-            const resolution = presetResolution(settings, size);
+            const resolution = presetResolution(
+              settings,
+              source && source.pixels,
+            );
             const outcome = save(trimmed, presetCode(settings), resolution);
             if (outcome === "saved") {
               // In the last place, there is none left to undo into.

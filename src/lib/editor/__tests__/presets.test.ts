@@ -31,7 +31,7 @@ const current: EditorSettings = {
 const size = { width: 800, height: 600 };
 
 /** The pixel count a scale processes the test image at. */
-const pixelsAt = (scale: number) => {
+const pixelsAt = (scale: number | null) => {
   const { width, height } = processedSize(size, scale);
   return width * height;
 };
@@ -70,8 +70,9 @@ describe("presets", () => {
     const look = (id: string, from: EditorSettings) =>
       presetSettings(PRESETS.find((p) => p.id === id)!, from, size);
     const pixelArt = look("pixel-art", current);
+    // The ones that imitate no screen take the size images open at.
     const newsprint = look("newsprint", pixelArt);
-    expect(newsprint.scale).toBe(1);
+    expect(newsprint.scale).toBeNull();
     const gameBoy = look("game-boy", newsprint);
     expect(pixelsAt(gameBoy.scale) / (160 * 144)).toBeCloseTo(1, 1);
     const mac = look("classic-mac", pixelArt);
@@ -93,9 +94,11 @@ describe("presets", () => {
     expect(presetSettings(pixelArt, nudged, size)).toEqual(nudged);
   });
 
-  it("keeps the scale with no image to size the look for", () => {
+  it("keeps the scale with no image to count a look's pixels on", () => {
     for (const preset of PRESETS) {
-      expect(presetSettings(preset, current, null).scale).toBe(current.scale);
+      expect(presetSettings(preset, current, null).scale).toBe(
+        preset.resolution === "auto" ? null : current.scale,
+      );
     }
   });
 });
@@ -107,6 +110,10 @@ describe("saved presets", () => {
     expect(presetResolution(current, size)).toBe(400 * 300);
     expect(presetResolution({ ...current, scale: 1 }, size)).toBe("full");
     expect(presetResolution(current, null)).toBeUndefined();
+    // Left at the size images open at, it follows the image, if any.
+    const untouched = { ...current, scale: null };
+    expect(presetResolution(untouched, size)).toBe("auto");
+    expect(presetResolution(untouched, null)).toBe("auto");
     const saved = {
       id: "a",
       name: "Mine",
@@ -121,14 +128,12 @@ describe("saved presets", () => {
     expect((width * height) / (400 * 300)).toBeCloseTo(1, 2);
   });
 
-  it("apply one saved at full scale at full scale", () => {
-    const saved = {
-      id: "a",
-      name: "Full",
-      code: presetCode(current),
-      resolution: "full" as const,
-    };
-    expect(savedPresetSettings(saved, current, other)?.scale).toBe(1);
+  it("apply one saved at full scale, or at the opening size, at the same", () => {
+    const saved = { id: "a", name: "Mine", code: presetCode(current) };
+    const scaleWith = (resolution: "auto" | "full") =>
+      savedPresetSettings({ ...saved, resolution }, current, other)?.scale;
+    expect(scaleWith("full")).toBe(1);
+    expect(scaleWith("auto")).toBeNull();
   });
 
   it("apply one saved before resolutions were kept at the current scale", () => {
@@ -168,6 +173,7 @@ describe("saved presets", () => {
           { id: 3, name: "Bad id", code: "x" },
           { id: "c", name: "Sized", code: "x", resolution: 12288.4 },
           { id: "d", name: "Full", code: "x", resolution: "full" },
+          { id: "h", name: "Auto", code: "x", resolution: "auto" },
           { id: "e", name: "Odd size", code: "x", resolution: "big" },
           { id: "f", name: "No size", code: "x", resolution: 0 },
           { id: "g", name: "Z", code: "x" },
@@ -177,6 +183,7 @@ describe("saved presets", () => {
       { id: "a", name: "Kept", code: "x" },
       { id: "c", name: "Sized", code: "x", resolution: 12288 },
       { id: "d", name: "Full", code: "x", resolution: "full" },
+      { id: "h", name: "Auto", code: "x", resolution: "auto" },
       { id: "e", name: "Odd size", code: "x" },
       { id: "f", name: "No size", code: "x" },
       { id: "g", name: "Z", code: "x" },

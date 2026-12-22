@@ -182,12 +182,14 @@ describe("RGB", () => {
         pixels.data.set([value, value, value, 255], (y * 48 + x) * 4);
       }
     }
-    const [line] = renderText(pixels, rgb({ algorithm: "ascii" })).split("\n");
+    const ascii = { ...DEFAULT_SETTINGS.ascii, size: 1 };
+    const look = rgb({ algorithm: "ascii", ascii });
+    const [line] = renderText(pixels, look).split("\n");
     expect(line.slice(0, 4).trim()).toBe("");
     expect(line.slice(4).trim()).toHaveLength(4);
     // CMYK's inks are dark on white: the other way around.
     const [inked] = renderText(pixels, {
-      ...rgb({ algorithm: "ascii" }),
+      ...look,
       color: { ...DEFAULT_SETTINGS.color, mode: "cmyk" },
     }).split("\n");
     expect(inked.slice(0, 4).trim()).toHaveLength(4);

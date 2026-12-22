@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { canvasColors, imageFile } from "./helpers";
+import { canvasColors, imageFile, WHOLE_IMAGE } from "./helpers";
 
 // The editor's main path, run in every engine the config lists: Chromium,
 // desktop Safari's WebKit and an iPhone. The other specs cover the details
@@ -65,18 +65,21 @@ test("a still image renders, takes a palette and saves a PNG", async ({
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Export" });
-  await dialog.getByRole("button", { name: /^1x,/ }).click();
+  const asProcessed = dialog.getByRole("button", { name: /^1x,/ });
+  await asProcessed.click();
+  const size = await asProcessed.getAttribute("aria-label");
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe(
     "synthwave-sunset-floyd-steinberg-gameboy.png",
   );
-  // A 4-color indexed PNG, 1800 × 1200.
+  // A 4-color indexed PNG, at the size the sample opens at on this screen.
   const png = readFileSync(await file.path());
   expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
-  expect(png.readUInt32BE(16)).toBe(1800);
-  expect(png.readUInt32BE(20)).toBe(1200);
+  const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+  expect(size).toContain(`${width} by ${height} pixels`);
+  expect(width / height).toBeCloseTo(1.5, 1);
   expect(png[25]).toBe(3);
 });
 
@@ -102,7 +105,7 @@ test("an animated GIF renders every frame and saves a GIF", async ({
 test("a large photo taken sideways opens upright, scaled down", async ({
   page,
 }) => {
-  await page.goto("/editor");
+  await page.goto(`/editor?${WHOLE_IMAGE}`);
   await page.waitForLoadState("networkidle");
   // A 3000 × 2400 JPEG tagged to be turned 90° clockwise (EXIF orientation
   // 6): 2400 × 3000 upright, 1600 × 2000 once scaled down.

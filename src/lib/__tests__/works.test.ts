@@ -57,7 +57,7 @@ describe("gallery works", () => {
     }
   });
 
-  it("starts from the defaults and keeps the visitor's custom palette", () => {
+  it("starts from the defaults, the whole original and the visitor's custom palette", () => {
     const custom = ["#112233", "#445566"];
     const current = {
       ...DEFAULT_SETTINGS,
@@ -68,8 +68,11 @@ describe("gallery works", () => {
     expect(workSettings(tesla, current)).toEqual({
       ...DEFAULT_SETTINGS,
       algorithm: "floyd-steinberg",
+      scale: 1,
       color: { ...DEFAULT_SETTINGS.color, custom },
     });
+    // From a look that takes the size images open at, too.
+    expect(workSettings(getWork("rue-estienne")!).scale).toBe(1);
   });
 
   it("gives an animation's frames and each work a size that fits its page", () => {

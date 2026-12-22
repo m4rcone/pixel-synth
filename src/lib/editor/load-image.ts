@@ -2,6 +2,7 @@ import type { Animation } from "./animation";
 import { GifLimitError } from "./gif/errors";
 import type { Pixels } from "./pixels";
 import { MAX_IMAGE_SIZE } from "./resize";
+import type { ImageSize } from "./settings";
 
 export { MAX_IMAGE_SIZE };
 
@@ -9,7 +10,7 @@ export type SourceImage = {
   /** Decoded image for display (the first frame of an animation). */
   bitmap: ImageBitmap;
   /** RGBA pixels handed to the render pipeline (the first frame of an animation). */
-  pixels: Pixels;
+  pixels: Pixels & ImageSize;
   name: string;
   /** Every frame of an animated GIF, all the size of `pixels`. */
   animation?: Animation & { bitmaps: ImageBitmap[] };

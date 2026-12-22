@@ -10,8 +10,9 @@ const TYPES = { jpg: "image/jpeg", png: "image/png", gif: "image/gif" };
 
 /**
  * Opens a gallery work through the same path as an upload: its original,
- * with its recipe (`recipe: false` keeps the visitor's settings instead).
- * Shared by the empty editor's work cards and `/editor?work=<slug>`.
+ * whole, with its recipe (`recipe: false` keeps the visitor's settings
+ * instead). Shared by the empty editor's work cards and
+ * `/editor?work=<slug>`.
  */
 export function useLoadWork() {
   const { openImage, setError } = useEditorActions();
@@ -35,13 +36,20 @@ export function useLoadWork() {
             });
           },
           "sample",
-          recipe
-            ? {
-                name: work.slug,
-                settings: (settings, size) =>
-                  workSettings(work, settings, size),
-              }
-            : undefined,
+          {
+            whole: true,
+            recipe: recipe
+              ? {
+                  name: work.slug,
+                  settings: (settings, size) => ({
+                    ...workSettings(work, settings, size),
+                    // All of it is the size it opens at: set so, the next
+                    // image opens at its own.
+                    ...(work.resolution === "full" ? { scale: null } : {}),
+                  }),
+                }
+              : undefined,
+          },
         );
         if (image) {
           track("image_loaded", {

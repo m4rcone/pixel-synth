@@ -22,9 +22,13 @@ describe("export sizes", () => {
     expect(exportFits(MAX_IMAGE_SIZE, MAX_IMAGE_SIZE, 1)).toBe(true);
   });
 
-  it("suggests the largest factor up to ~1000 px", () => {
+  it("suggests the largest factor up to 2000 px", () => {
     expect(defaultExportFactor(4, 4)).toBe(8);
-    expect(defaultExportFactor(136, 91)).toBe(4);
+    expect(defaultExportFactor(136, 91)).toBe(8);
+    expect(defaultExportFactor(400, 600)).toBe(2);
+    // A photo at the size it opens at saves about as large as it came.
+    expect(defaultExportFactor(900, 600)).toBe(2);
+    expect(defaultExportFactor(1001, 600)).toBe(1);
     expect(defaultExportFactor(1800, 1200)).toBe(1);
   });
 });

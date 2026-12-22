@@ -60,6 +60,7 @@ function engine() {
 
 const PALETTE: EditorSettings = {
   ...DEFAULT_SETTINGS,
+  scale: 1,
   color: { ...DEFAULT_SETTINGS.color, mode: "palette", palette: "gameboy" },
 };
 const EXTRACTED: EditorSettings = {

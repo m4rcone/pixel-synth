@@ -20,6 +20,7 @@ import {
 import {
   DEFAULT_SETTINGS,
   processedSize,
+  resolveScale,
   type EditorSettings,
   type Filters,
   type ScreenSettings,
@@ -61,7 +62,7 @@ export type Work = {
     delay?: number;
   };
   /** Pixels processed, like a look's: about this many, or the image's own. */
-  resolution: LookResolution;
+  resolution: Exclude<LookResolution, "auto">;
   /** What the work changes from the defaults, besides the processing scale. */
   patch: (base: EditorSettings) => Partial<EditorSettings>;
 };
@@ -70,7 +71,10 @@ export type Work = {
 function look(id: string): Pick<Work, "resolution" | "patch"> {
   const preset = PRESETS.find((p) => p.id === id);
   if (!preset) throw new Error(`Unknown look: ${id}`);
-  return { resolution: preset.resolution, patch: preset.patch };
+  // The originals are small already: a look that takes the size images open
+  // at takes them whole.
+  const { resolution, patch } = preset;
+  return { resolution: resolution === "auto" ? "full" : resolution, patch };
 }
 
 const screen = (patch: Partial<ScreenSettings>) => ({
@@ -483,7 +487,10 @@ export function workCard(work: Work) {
       scale: settings.scale,
     };
   }
-  const scale = Math.min(settings.scale, fit(work.original, CARD_BOX));
+  const scale = Math.min(
+    resolveScale(settings.scale, work.original),
+    fit(work.original, CARD_BOX),
+  );
   return { src, ...processedSize(work.original, scale), enlarge: 1, scale };
 }
 

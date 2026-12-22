@@ -22,6 +22,12 @@ export async function imageFile(
 }
 
 /**
+ * A settings link that changes nothing, `{"v":1}`, as links were before
+ * images opened smaller: it opens an image whole.
+ */
+export const WHOLE_IMAGE = "s=eyJ2IjoxfQ";
+
+/**
  * Opens one of the panel's folds, or closes it, by its title as it is read
  * ("More options for color").
  */

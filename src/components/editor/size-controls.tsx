@@ -15,10 +15,10 @@ import {
 } from "@/lib/editor/print";
 import { PERCENT } from "@/lib/editor/readouts";
 import {
-  DEFAULT_SETTINGS,
   MIN_SCALE,
   processedSize,
   renderSize,
+  resolveScale,
   TILE_PERIODS,
   tilePeriod,
   type TileMode,
@@ -54,15 +54,24 @@ export function SizeControls() {
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
   const size = source ? renderSize(source.pixels, settings) : null;
+  // Before an image there is no size to open at: the whole of it.
+  const image = source?.pixels ?? { width: 1, height: 1 };
+  // Back at the size the image opened at, the setting goes back to it too:
+  // the next image opens at its own.
+  const setting = (scale: number) => {
+    const asked = processedSize(image, scale);
+    const opened = processedSize(image, null);
+    return asked.width === opened.width && asked.height === opened.height
+      ? null
+      : scale;
+  };
   // The scale a typed width asks for, and the width it gives: on a tile,
   // whole patterns.
   const sized = (width: number) => {
-    if (!source) return { scale: settings.scale, width };
-    const scale = Math.min(1, Math.max(MIN_SCALE, width / source.pixels.width));
-    return {
-      scale,
-      width: renderSize(source.pixels, { ...settings, scale }).width,
-    };
+    const scale = setting(
+      Math.min(1, Math.max(MIN_SCALE, width / image.width)),
+    );
+    return { scale, width: renderSize(image, { ...settings, scale }).width };
   };
 
   return (
@@ -70,15 +79,15 @@ export function SizeControls() {
       <SliderField
         id="output-scale"
         label="Output size"
-        value={settings.scale}
-        defaultValue={DEFAULT_SETTINGS.scale}
+        value={resolveScale(settings.scale, image)}
+        defaultValue={resolveScale(null, image)}
         min={MIN_SCALE}
         max={1}
         step={0.01}
         disabled={disabled}
         readout={PERCENT}
-        onChange={(scale) => update({ scale })}
-        onCommit={(scale) => apply({ scale })}
+        onChange={(scale) => update({ scale: setting(scale) })}
+        onCommit={(scale) => apply({ scale: setting(scale) })}
         field={
           size
             ? {
@@ -314,8 +323,8 @@ function WidthField({
   maxWidth: number;
   disabled: boolean;
   /** The scale a width asks for, and the width that scale gives. */
-  sized: (width: number) => { scale: number; width: number };
-  onCommit: (scale: number) => void;
+  sized: (width: number) => { scale: number | null; width: number };
+  onCommit: (scale: number | null) => void;
 }) {
   const [draft, setDraft] = useDraft(width);
 

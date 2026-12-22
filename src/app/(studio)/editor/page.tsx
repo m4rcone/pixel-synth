@@ -35,7 +35,7 @@ import {
   useEditorShortcuts,
 } from "@/hooks/use-editor-shortcuts";
 import { useImageDrop, useOpenOwnImage } from "@/hooks/use-image-drop";
-import { MIN_SCALE } from "@/lib/editor/settings";
+import { MIN_SCALE, renderSize, resolveScale } from "@/lib/editor/settings";
 import { cn } from "@/lib/utils";
 
 /** Where the control panel is a column beside the image, which can go. */
@@ -230,11 +230,16 @@ export default function EditorPage() {
   // image that failed to open.
   const renderError = renderFailed && ready && error === RENDER_FAILED;
 
-  // Halved, so a render that ran out of memory has a quarter of the pixels.
-  const smallerScale = Math.max(
-    MIN_SCALE,
-    Math.round(settings.scale * 50) / 100,
-  );
+  // Half as large, so a render that ran out of memory has a quarter of the
+  // pixels; none at the smallest size.
+  const scale = source ? resolveScale(settings.scale, source.pixels) : 1;
+  const smaller = {
+    scale: Math.max(MIN_SCALE, Math.round(scale * 50) / 100),
+  };
+  const smallerSize =
+    source && scale > MIN_SCALE
+      ? renderSize(source.pixels, { ...settings, ...smaller })
+      : null;
   /** Renders again; the alert closes, so focus moves to the canvas. */
   const retry = (update?: { scale: number }) => {
     document.getElementById(CANVAS_ID)?.focus();
@@ -282,13 +287,13 @@ export default function EditorPage() {
             >
               <p className="min-w-0 flex-1 basis-60">{error}</p>
               <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
-                {renderError && settings.scale > MIN_SCALE && (
+                {renderError && smallerSize && (
                   <button
                     type="button"
-                    onClick={() => retry({ scale: smallerScale })}
+                    onClick={() => retry(smaller)}
                     className={alertAction}
                   >
-                    Reduce scale to {Math.round(smallerScale * 100)}%
+                    Reduce size to {smallerSize.width} × {smallerSize.height} px
                   </button>
                 )}
                 {renderError && (

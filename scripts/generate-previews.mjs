@@ -139,6 +139,19 @@ const server = await createServer({
 });
 
 /**
+ * What the pictures start from: the editor's defaults over the whole of each
+ * source, with characters at the font's own size. (The editor opens an image
+ * at a size, and with characters, made for a screen.)
+ */
+async function loadDefaults() {
+  const { DEFAULT_SETTINGS } = await server.ssrLoadModule(
+    "/src/lib/editor/settings.ts",
+  );
+  const { ascii } = DEFAULT_SETTINGS;
+  return { ...DEFAULT_SETTINGS, scale: 1, ascii: { ...ascii, size: 1 } };
+}
+
+/**
  * The 404 page's static: a dim gray field crossed by a brighter rolling bar,
  * each row a little off, through the Random dither. Seeded, so it comes out
  * the same every time.
@@ -148,9 +161,7 @@ async function renderNoSignal() {
   const { renderPixels } = await server.ssrLoadModule(
     "/src/lib/editor/pipeline.ts",
   );
-  const { DEFAULT_SETTINGS } = await server.ssrLoadModule(
-    "/src/lib/editor/settings.ts",
-  );
+  const defaults = await loadDefaults();
   const { width, height } = NO_SIGNAL;
   const field = {
     width,
@@ -180,7 +191,7 @@ async function renderNoSignal() {
   }
   const { pixels } = renderPixels(
     field,
-    { ...DEFAULT_SETTINGS, algorithm: "random-dither" },
+    { ...defaults, algorithm: "random-dither" },
     { dither: true },
   );
   writeFileSync(
@@ -362,9 +373,7 @@ async function renderFigures() {
   const { inkShapes, separationSvg } = await server.ssrLoadModule(
     "/src/lib/editor/export-svg.ts",
   );
-  const { DEFAULT_SETTINGS } = await server.ssrLoadModule(
-    "/src/lib/editor/settings.ts",
-  );
+  const defaults = await loadDefaults();
   const png = await server.ssrLoadModule("/src/lib/editor/png.ts");
 
   const file = (path) => join(root, "public", path.slice(1));
@@ -465,14 +474,14 @@ async function renderFigures() {
     const { pixels } = renderPixels(
       tones,
       {
-        ...DEFAULT_SETTINGS,
+        ...defaults,
         algorithm: "halftone",
-        screen: { ...DEFAULT_SETTINGS.screen, ...screen, shape: id },
+        screen: { ...defaults.screen, ...screen, shape: id },
         // Ink on paper: the dots mark the dark tones.
         background: paper,
         tones: {
-          ...DEFAULT_SETTINGS.tones,
-          highlights: { ...DEFAULT_SETTINGS.tones.highlights, color: ink },
+          ...defaults.tones,
+          highlights: { ...defaults.tones.highlights, color: ink },
         },
       },
       { dither: true },
@@ -535,9 +544,7 @@ try {
   const { renderPixels } = await server.ssrLoadModule(
     "/src/lib/editor/pipeline.ts",
   );
-  const { DEFAULT_SETTINGS } = await server.ssrLoadModule(
-    "/src/lib/editor/settings.ts",
-  );
+  const defaults = await loadDefaults();
 
   // The specimen and every algorithm's preview of it: 1-bit, or with the
   // palette an algorithm needs to differ (Knoll, Yliluoma).
@@ -578,10 +585,10 @@ try {
   };
 
   for (const [index, algorithm] of ALGORITHMS.entries()) {
-    const settings = { ...DEFAULT_SETTINGS, algorithm: algorithm.slug };
+    const settings = { ...defaults, algorithm: algorithm.slug };
     if (algorithm.previewPalette) {
       settings.color = {
-        ...DEFAULT_SETTINGS.color,
+        ...defaults.color,
         mode: "palette",
         palette: algorithm.previewPalette.id,
         match: "color",
@@ -595,7 +602,7 @@ try {
     console.log(`${algorithm.slug.padEnd(32)} → ${algorithm.preview}`);
     addSwatch(index, settings);
   }
-  addSwatch(ALGORITHMS.length, { ...DEFAULT_SETTINGS, algorithm: "none" });
+  addSwatch(ALGORITHMS.length, { ...defaults, algorithm: "none" });
   writeFileSync(
     join(root, "public", ALGORITHM_SWATCHES.src.slice(1)),
     encodePng(swatches),
@@ -642,10 +649,10 @@ try {
   const quantized = renderAnimation(
     animationFrames,
     {
-      ...DEFAULT_SETTINGS,
+      ...defaults,
       algorithm: "none",
       color: {
-        ...DEFAULT_SETTINGS.color,
+        ...defaults.color,
         mode: "palette",
         palette: "extracted",
         match: "color",
@@ -674,10 +681,10 @@ try {
     renderPixels(
       sample,
       {
-        ...DEFAULT_SETTINGS,
+        ...defaults,
         algorithm,
         scale,
-        color: { ...DEFAULT_SETTINGS.color, mode: "palette", ...color },
+        color: { ...defaults.color, mode: "palette", ...color },
       },
       { dither: true },
     );
@@ -830,7 +837,7 @@ try {
       heroLook(id),
       renderPixels(
         hero,
-        { ...presetSettings(look, DEFAULT_SETTINGS, null), scale },
+        { ...presetSettings(look, defaults, null), scale },
         { dither: true },
       ).pixels,
       {

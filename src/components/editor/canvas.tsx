@@ -22,7 +22,6 @@ import {
   clampPosition,
   formatZoom,
   placeImage,
-  presetLabel,
   rescalePosition,
   wheelZoom,
   zoomAround,
@@ -494,7 +493,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       onStatusChange?.(
         next === "fit"
           ? `Zoom to fit, ${formatZoom(fit)}.`
-          : `Zoom ${presetLabel(next) ?? formatZoom(next)}.`,
+          : `Zoom ${formatZoom(next)}.`,
       );
 
     switch (event.key) {

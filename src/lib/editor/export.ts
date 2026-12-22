@@ -21,7 +21,13 @@ export function exportFits(width: number, height: number, factor: number) {
   );
 }
 
-/** Suggested size: the largest factor that keeps the longest side ≤ ~1000 px. */
+/**
+ * Longest side, in pixels, of the size suggested for an image nobody gave a
+ * print size: large enough to share, whatever the pixels were processed at.
+ */
+const SUGGESTED_SIDE = 2000;
+
+/** Suggested size: the largest factor within {@link SUGGESTED_SIDE}. */
 export function defaultExportFactor(
   width: number,
   height: number,
@@ -30,7 +36,9 @@ export function defaultExportFactor(
   return (
     [...EXPORT_FACTORS]
       .reverse()
-      .find((k) => longest * k <= 1000 && exportFits(width, height, k)) ?? 1
+      .find(
+        (k) => longest * k <= SUGGESTED_SIDE && exportFits(width, height, k),
+      ) ?? 1
   );
 }
 

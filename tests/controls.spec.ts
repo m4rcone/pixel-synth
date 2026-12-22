@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { MAX_PALETTE_COLORS, MIN_PALETTE_COLORS } from "../src/lib/palettes";
-import { canvasPrint, pressFold } from "./helpers";
+import { canvasPrint, imageFile, pressFold, WHOLE_IMAGE } from "./helpers";
 
 /** How the inspector's controls answer to the mouse and the keyboard. */
 
@@ -160,29 +160,75 @@ test("a button that goes with its own change hands the focus on", async ({
   await expect(color(1)).toBeFocused();
 });
 
+test("an image opens at a size of its own, until one is chosen", async ({
+  page,
+}) => {
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  const files = page.locator('input[type="file"]').first();
+  const size = page.getByRole("spinbutton", { name: "Output size" });
+  const height = page.locator("#output-height");
+  const picture = (name: string, width: number, height: number) =>
+    imageFile(name, width, height, (x) => (x % 2 ? [0, 0, 0] : [255, 90, 0]));
+
+  await files.setInputFiles(await picture("photo.png", 1200, 900));
+  await expect(size).toHaveValue("747");
+  await expect(height).toHaveText("× 560 px");
+  // Another shape, another size.
+  await files.setInputFiles(await picture("panorama.png", 1500, 300));
+  await expect(size).toHaveValue("900");
+  await expect(height).toHaveText("× 180 px");
+
+  // The whole image, and back to the size it opened at.
+  const scale = slider(page, "Scale");
+  await scale.focus();
+  await page.keyboard.press("End");
+  await expect(size).toHaveValue("1500");
+  await page.getByRole("button", { name: "Reset output size" }).click();
+  await expect(size).toHaveValue("900");
+  await expect(scale).toHaveAttribute("aria-valuetext", "60%");
+  // Typed in, that size is no choice either: the next image has its own.
+  await size.fill("300");
+  await size.press("Enter");
+  await expect(height).toHaveText("× 60 px");
+  await size.fill("900");
+  await size.press("Enter");
+  await files.setInputFiles(await picture("photo.png", 1200, 900));
+  await expect(size).toHaveValue("747");
+});
+
+test("a link from before images opened smaller still opens them whole", async ({
+  page,
+}) => {
+  await openSample(page, `&${WHOLE_IMAGE}`);
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("1800");
+});
+
 test("a typed size is submitted with Enter, and typed again", async ({
   page,
 }) => {
   await openSample(page);
   const size = page.getByRole("spinbutton", { name: "Output size" });
-  await size.fill("900");
+  await size.fill("450");
   await size.press("Enter");
-  await expect(page.locator("#output-height")).toHaveText("× 600 px");
+  await expect(page.locator("#output-height")).toHaveText("× 300 px");
   await expect(size).toBeFocused();
   // What can't be asked for comes back to what is.
   await size.fill("");
   await size.press("Enter");
-  await expect(size).toHaveValue("900");
+  await expect(size).toHaveValue("450");
   await size.fill("99999");
   await size.press("Enter");
   await expect(size).toHaveValue("1800");
   await expect(size).toBeFocused();
   // It follows the size when that changes elsewhere.
   await undo(page).click();
-  await expect(size).toHaveValue("900");
+  await expect(size).toHaveValue("450");
   // It and the slider under it are one setting: they go together.
   const scale = slider(page, "Scale");
-  await expect(scale).toHaveAttribute("aria-valuetext", "50%");
+  await expect(scale).toHaveAttribute("aria-valuetext", "25%");
   await scale.focus();
   await page.keyboard.press("Home");
   await expect(scale).toHaveAttribute("aria-valuetext", "5%");

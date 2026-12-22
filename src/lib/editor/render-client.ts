@@ -9,7 +9,7 @@ import type {
   WorkerRequest,
   WorkerResponse,
 } from "./render-core";
-import type { EditorSettings } from "./settings";
+import { resolveScale, type EditorSettings } from "./settings";
 
 /** A render replaced by a newer one (or a new source) before it finished. */
 export class RenderCancelledError extends Error {}
@@ -437,8 +437,20 @@ export class RenderClient {
         chain: Promise.resolve(),
         ...callbacks,
       });
-      port.postMessage(request, local ? [] : transfer);
+      port.postMessage(this.sized(request), local ? [] : transfer);
     });
+  }
+
+  /**
+   * A request with its scale as a number: what a size left to the image
+   * stands for is known here, where it was opened, not to the engine.
+   */
+  private sized(request: WorkerRequest): WorkerRequest {
+    const image = this.source.frames.at(0);
+    if (!image || !("settings" in request)) return request;
+    const { settings } = request;
+    const scale = resolveScale(settings.scale, image);
+    return { ...request, settings: { ...settings, scale } };
   }
 
   private receive(data: WorkerResponse) {

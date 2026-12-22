@@ -90,7 +90,7 @@ describe("settings links", () => {
 
   it("keeps the defaults tiny and URL-safe", () => {
     const code = encodeSettings(DEFAULT_SETTINGS);
-    expect(code.length).toBeLessThan(20);
+    expect(code.length).toBeLessThan(30);
     expect(encodeSettings(changed)).toMatch(/^[\w-]+$/);
     expect(decodeSettings(code)).toEqual({
       settings: DEFAULT_SETTINGS,
@@ -122,9 +122,26 @@ describe("settings links", () => {
 
   it("still reads links that carry the old dithered flag", () => {
     expect(decodeSettings(encode({ v: 1, d: 1 }))).toEqual({
-      settings: DEFAULT_SETTINGS,
+      settings: { ...DEFAULT_SETTINGS, scale: 1 },
       custom: null,
     });
+  });
+
+  it("opens the whole image from links made before images opened smaller", () => {
+    const scaleOf = (data: object) =>
+      decodeSettings(encode({ v: 1, ...data }))!.settings.scale;
+    // They left the scale out where it was 100%, the default then.
+    expect(scaleOf({ algorithm: "atkinson" })).toBe(1);
+    expect(scaleOf({ scale: 0.4 })).toBe(0.4);
+    // Today's say it, and the whole image reads the same both ways.
+    expect(scaleOf({ scale: null })).toBeNull();
+    for (const scale of [null, 0.05, 0.37, 1]) {
+      const link = encodeSettings({ ...DEFAULT_SETTINGS, scale });
+      expect(decodeSettings(link)!.settings.scale).toBe(scale);
+    }
+    for (const broken of ["0.5", true, {}]) {
+      expect(scaleOf({ scale: broken })).toBe(1);
+    }
   });
 
   it("clamps out-of-range values and drops invalid ones", () => {
@@ -183,7 +200,7 @@ describe("settings links", () => {
 
   it("leaves the new settings out of a default link", () => {
     const data = JSON.parse(atob(encodeSettings(DEFAULT_SETTINGS)));
-    expect(data).toEqual({ v: 1 });
+    expect(data).toEqual({ v: 1, scale: null });
   });
 
   it("clamps the screen and keeps its cell size whole", () => {
@@ -235,9 +252,9 @@ describe("settings links", () => {
       edges: 0,
     });
     expect(
-      decodeSettings(encode({ v: 1, ascii: { size: 2.4, edges: 33.3 } }))!
+      decodeSettings(encode({ v: 1, ascii: { size: 3.4, edges: 33.3 } }))!
         .settings.ascii,
-    ).toEqual({ ...DEFAULT_SETTINGS.ascii, size: 2, edges: 33 });
+    ).toEqual({ ...DEFAULT_SETTINGS.ascii, size: 3, edges: 33 });
   });
 
   it("writes typed characters as a link reads them", () => {
@@ -323,7 +340,7 @@ describe("settings links", () => {
         }),
       ),
     );
-    expect(data).toEqual({ v: 1, knockout: { enabled: true } });
+    expect(data).toEqual({ v: 1, scale: null, knockout: { enabled: true } });
   });
 
   it("carries CMYK mode and clamps its black amount", () => {
