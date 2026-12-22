@@ -17,7 +17,7 @@ import {
 import { decodeGif } from "../gif/decode";
 import { GifLimitError, TooManyColorsError } from "../gif/errors";
 import { renderAnimation, renderPixels } from "../pipeline";
-import { createPixels, hexToRgb, type Pixels } from "../pixels";
+import { createPixels, createRandom, hexToRgb, type Pixels } from "../pixels";
 import { MAX_IMAGE_SIZE } from "../resize";
 import { DEFAULT_SETTINGS, type EditorSettings } from "../settings";
 
@@ -73,6 +73,28 @@ describe("renderAnimation", () => {
     for (const frame of out) {
       for (const color of colorsOf(frame)) expect(allowed).toContain(color);
     }
+  });
+
+  it("takes From image's colors from the whole animation", () => {
+    // Longer than the frames it samples, the last color late to appear.
+    const colors = ["#c81e1e", "#1ec81e", "#1e1ec8"];
+    const flat = [10, 7, 3].flatMap((count, n) =>
+      Array.from({ length: count }, () => {
+        const pixels = createPixels(8, 8);
+        for (let i = 0; i < pixels.data.length; i += 4) {
+          pixels.data.set([...hexToRgb(colors[n]), 255], i);
+        }
+        return pixels;
+      }),
+    );
+    const { palette } = renderAnimation(
+      flat,
+      paletteSettings({ palette: "extracted", extractCount: 3 }),
+      { dither: true },
+    );
+    expect(palette!.map((color) => color.toLowerCase()).sort()).toEqual(
+      [...colors].sort(),
+    );
   });
 
   it("renders a single frame exactly like renderPixels", () => {
@@ -187,16 +209,16 @@ describe("encodeAnimation", () => {
   });
 
   it("tells colors apart by any of their channels", () => {
-    const frame = createPixels(4, 1);
-    const colors = [
-      [10, 20, 30, 255],
-      [11, 20, 30, 255],
-      [10, 21, 30, 255],
-      [10, 20, 31, 255],
-    ];
-    frame.data.set(colors.flat());
+    // Every mix of three levels, time and again, each after many others.
+    const levels = [0, 1, 128];
+    const random = createRandom(1);
+    const level = () => levels[Math.floor(random() * levels.length)];
+    const frame = createPixels(40, 20);
+    for (let i = 0; i < frame.data.length; i += 4) {
+      frame.data.set([level(), level(), level(), 255], i);
+    }
     const [decoded] = decodeGif(encodeAnimation([frame], [100], 0)).frames;
-    expect([...decoded.data]).toEqual(colors.flat());
+    expect(decoded.data).toEqual(frame.data);
   });
 
   it("maps pixels below half alpha to transparency", () => {

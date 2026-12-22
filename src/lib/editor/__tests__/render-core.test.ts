@@ -62,6 +62,10 @@ const PALETTE: EditorSettings = {
   ...DEFAULT_SETTINGS,
   color: { ...DEFAULT_SETTINGS.color, mode: "palette", palette: "gameboy" },
 };
+const EXTRACTED: EditorSettings = {
+  ...PALETTE,
+  color: { ...PALETTE.color, palette: "extracted", extractCount: 4 },
+};
 
 describe("render engine", () => {
   it("renders what the pipeline renders, frame by frame", async () => {
@@ -80,23 +84,14 @@ describe("render engine", () => {
     // Extracted from every frame together: a palette per frame would
     // flicker, and past a GIF's 256 colors it couldn't be saved.
     const frames = [0, 90, 180].map((shift) => gradient(40, 30, shift));
-    const extracted: EditorSettings = {
-      ...DEFAULT_SETTINGS,
-      color: {
-        ...DEFAULT_SETTINGS.color,
-        mode: "palette",
-        palette: "extracted",
-        extractCount: 4,
-      },
-    };
-    const palette = resolveAnimationPalette(frames, extracted)!;
+    const palette = resolveAnimationPalette(frames, EXTRACTED)!;
     expect(palette).toHaveLength(4);
     const e = engine();
     await e.send({ type: "source", source: 1, frames: copy(frames) });
     await e.send({
       type: "render",
       id: 1,
-      settings: extracted,
+      settings: EXTRACTED,
       order: [1, 0, 2],
     });
     const seen = new Set<string>();
@@ -278,13 +273,15 @@ describe("render engine", () => {
     expect(counts[0]).not.toBe(counts[2]);
   });
 
-  it("saves the GIF the frames make, with progress", async () => {
+  it.each([
+    ["a preset", PALETTE],
+    ["From image", EXTRACTED],
+  ])("saves the GIF the frames make, with progress: %s", async (_, look) => {
     const frames = [gradient(16, 16), gradient(16, 16, 60)];
-    const palette = resolveAnimationPalette(frames, PALETTE);
+    const palette = resolveAnimationPalette(frames, look);
     const expected = encodeAnimation(
       frames.map(
-        (frame) =>
-          renderPixels(frame, PALETTE, { dither: true, palette }).pixels,
+        (frame) => renderPixels(frame, look, { dither: true, palette }).pixels,
       ),
       [100, 200],
       0,
@@ -295,7 +292,7 @@ describe("render engine", () => {
     await e.send({
       type: "export-gif",
       id: 1,
-      settings: PALETTE,
+      settings: look,
       delays: [100, 200],
       loop: 0,
       factor: 3,

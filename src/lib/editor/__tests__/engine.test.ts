@@ -409,11 +409,16 @@ describe("resize", () => {
   });
 
   it("weighs a pixel that two share by how much of it each covers", () => {
-    // 3×1 → 2×1: the middle pixel goes half to each side.
-    const src = createPixels(3, 1);
-    src.data.set([0, 0, 0, 255, 90, 90, 90, 255, 240, 240, 240, 255]);
-    const { data } = resizeArea(src, 2, 1);
-    expect([data[0], data[4]]).toEqual([30, 190]);
+    // Three to two, across and down: the middle one goes half to each side.
+    for (const [width, height] of [
+      [3, 1],
+      [1, 3],
+    ]) {
+      const src = createPixels(width, height);
+      src.data.set([0, 0, 0, 255, 90, 90, 90, 255, 240, 240, 240, 255]);
+      const { data } = resizeArea(src, Math.min(width, 2), Math.min(height, 2));
+      expect([data[0], data[4]]).toEqual([30, 190]);
+    }
   });
 
   it("area downscale ignores the color of transparent pixels", () => {
