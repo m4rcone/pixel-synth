@@ -147,8 +147,8 @@ export default function HomePage() {
           <PaletteWall />
           <div className="px-page text-body text-fg-muted mt-8 grid gap-x-6 gap-y-4 lg:mt-12 lg:grid-cols-12">
             <p className="max-w-xl lg:col-span-6">
-              Consoles, home computers and print processes, each with a page on
-              where its colors come from and their hex codes to copy.
+              The colors of consoles, home computers and print processes, with
+              pages on where they come from and their hex codes to copy.
             </p>
             <p className="max-w-xl lg:col-span-6">
               The editor also takes {MIN_PALETTE_COLORS} to {MAX_PALETTE_COLORS}{" "}

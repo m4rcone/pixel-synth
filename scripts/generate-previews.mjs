@@ -176,9 +176,7 @@ async function loadSharp() {
   try {
     return (await import("sharp")).default;
   } catch {
-    throw new Error(
-      "The landing and the gallery need sharp, which Next installs.",
-    );
+    throw new Error("The site’s pictures need sharp, which Next installs.");
   }
 }
 

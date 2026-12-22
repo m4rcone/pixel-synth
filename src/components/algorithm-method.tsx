@@ -376,6 +376,34 @@ function parts(divisor: number) {
   return `${divisor}${suffix}`;
 }
 
+/** A grid's column names, for a screen reader: the eye sees where each is. */
+function ColumnNames({ names }: { names: string[] }) {
+  return (
+    <thead className="sr-only">
+      <tr>
+        <td />
+        {names.map((name) => (
+          <th key={name} scope="col">
+            {name}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+
+function RowName({ children }: { children: string }) {
+  return (
+    <th scope="row" className="sr-only">
+      {children}
+    </th>
+  );
+}
+
+/** Where a pixel is from the current one: "2 left", "1 below". */
+const place = (steps: number, before: string, after: string, here: string) =>
+  steps === 0 ? here : `${Math.abs(steps)} ${steps < 0 ? before : after}`;
+
 /** The kernel's footprint: done pixels, the current one, and the shares. */
 function KernelGrid({ kernel }: { kernel: ErrorKernel }) {
   const xs = kernel.taps.map(([dx]) => dx);
@@ -397,9 +425,15 @@ function KernelGrid({ kernel }: { kernel: ErrorKernel }) {
         Error diffusion weights, as a fraction of {kernel.divisor}, by position
         relative to the current pixel
       </caption>
+      <ColumnNames
+        names={Array.from({ length: columns }, (_, i) =>
+          place(minX + i, "left", "right", "Same column"),
+        )}
+      />
       <tbody>
         {Array.from({ length: maxY + 1 }, (_, dy) => (
           <tr key={dy}>
+            <RowName>{place(dy, "above", "below", "Same row")}</RowName>
             {Array.from({ length: columns }, (_, i) => {
               const dx = minX + i;
               const weight = weightAt(dx, dy);
@@ -506,9 +540,13 @@ function MatrixTable({
   return (
     <table className="shrink-0 border-collapse">
       <caption className="sr-only">{caption}</caption>
+      <ColumnNames
+        names={Array.from({ length: shown }, (_, x) => `Column ${x + 1}`)}
+      />
       <tbody>
         {Array.from({ length: shown }, (_, y) => (
           <tr key={y}>
+            <RowName>{`Row ${y + 1}`}</RowName>
             {Array.from({ length: shown }, (_, x) => {
               const rank = matrix.ranks[y * matrix.size + x];
               const t = (rank + 0.5) / levels;

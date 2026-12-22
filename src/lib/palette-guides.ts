@@ -856,7 +856,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       },
     ],
     accuracy:
-      "Pink and blue are the screen values Riso publishes for its Fluorescent Pink and Blue inks. Real ink looks different on every paper, and fluorescent pink is brighter than any screen can show. Black is pure black and the paper is an off-white chosen for this palette.",
+      "Pink and blue are the usual screen values for Riso’s Fluorescent Pink and Blue inks, as listed on stencil.wiki, a reference kept by risograph printers. Real ink looks different on every paper, and fluorescent pink is brighter than any screen can show. Black is pure black and the paper is an off-white chosen for this palette.",
     sections: [
       {
         heading: "How a risograph prints",
@@ -916,7 +916,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       {
         question: "Why does fluorescent pink look duller on my screen?",
         answer: [
-          "Fluorescent ink turns ultraviolet light into visible pink, so it glows brighter than any color a screen can make. #FF48B0 is Riso’s screen approximation.",
+          "Fluorescent ink turns ultraviolet light into visible pink, so it glows brighter than any color a screen can make. #FF48B0 is about as close as a screen gets.",
         ],
       },
     ],

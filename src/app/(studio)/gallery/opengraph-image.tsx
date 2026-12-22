@@ -12,7 +12,7 @@ export const contentType = "image/png";
 export default function OpengraphImage() {
   return renderCard({
     title: "Gallery",
-    text: `${WORKS.length} pictures made in the editor. Open any of them with its settings.`,
+    text: `${WORKS.length} pictures made with the editor. Open any of them with its settings.`,
     pictures: SHOWN.map((slug) => {
       const work = getWork(slug)!;
       const { still, width, height } = workResult(work);

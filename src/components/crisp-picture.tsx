@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { EagerImage } from "@/components/eager-image";
 import { cn } from "@/lib/utils";
 
 /**
@@ -64,6 +65,21 @@ export function CrispPicture({
   /** Drawn over the picture. */
   children?: React.ReactNode;
 }) {
+  const image = {
+    src,
+    alt,
+    width,
+    height,
+    decoding: "async",
+    className: whole
+      ? cn("crisp-whole", rendering)
+      : cn("crisp-fill", fine && "crisp-fine", double && "crisp-double"),
+    style: {
+      ...crispFill({ width, height }, focus),
+      ...(whole && ({ "--crisp-max": `${width * whole}px` } as object)),
+    },
+  } as const;
+
   return (
     <div
       className={cn(
@@ -72,26 +88,13 @@ export function CrispPicture({
         className,
       )}
     >
-      {/* Palette PNGs, smaller than anything the image optimizer returns. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt={alt}
-        width={width}
-        height={height}
-        loading={eager ? "eager" : "lazy"}
-        fetchPriority={eager ? "high" : undefined}
-        decoding="async"
-        className={
-          whole
-            ? cn("crisp-whole", rendering)
-            : cn("crisp-fill", fine && "crisp-fine", double && "crisp-double")
-        }
-        style={{
-          ...crispFill({ width, height }, focus),
-          ...(whole && ({ "--crisp-max": `${width * whole}px` } as object)),
-        }}
-      />
+      {eager ? (
+        <EagerImage {...image} />
+      ) : (
+        // A palette PNG, smaller than anything the image optimizer returns.
+        // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+        <img {...image} loading="lazy" />
+      )}
       {children}
     </div>
   );

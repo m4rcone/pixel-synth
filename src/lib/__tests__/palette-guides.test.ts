@@ -13,7 +13,8 @@ import {
   paletteHref,
 } from "@/lib/palette-guides";
 import { parsePalette } from "@/lib/palette-import";
-import { getPalettePreset } from "@/lib/palettes";
+import { paletteDescription } from "@/lib/palette-descriptions";
+import { getPalettePreset, PALETTE_PRESETS } from "@/lib/palettes";
 import { siteConfig } from "@/lib/site";
 import { faqLinks, isKnownHref, linksIn } from "./known-href";
 
@@ -83,6 +84,15 @@ describe("palette guide links", () => {
     expect(guideForPalette("gameboy-pocket")?.slug).toBe("game-boy");
     expect(paletteHref("gameboy")).toBe("/palettes/game-boy");
     expect(paletteHref("grayscale-4")).toBe("/palettes#palette-grayscale-4");
+  });
+
+  it("gives the hex codes of every preset, on its page or on its card", () => {
+    for (const { id, colors } of PALETTE_PRESETS) {
+      if (guideForPalette(id)) continue;
+      for (const color of colors) {
+        expect(paletteDescription(id)).toContain(color.toUpperCase());
+      }
+    }
   });
 
   it("links groups to their section of /palettes", () => {

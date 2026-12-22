@@ -117,8 +117,8 @@ export function PrintSlab() {
             <Link href="/palettes/riso" className={textLink}>
               Riso palette
             </Link>
-            : fluorescent pink, blue and black, in the hex codes Riso gives its
-            inks.
+            : fluorescent pink, blue and black, in the hex codes printers use
+            for those inks.
           </p>
         </div>
       </section>

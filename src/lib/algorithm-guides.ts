@@ -52,6 +52,15 @@ const RETRO_PALETTES: FaqPart[] = [
   palette("nes", "NES"),
 ];
 
+/** The best known of those the editor matches by color, not brightness. */
+const COLOR_PALETTES: FaqPart[] = [
+  palette("pico8", "PICO-8"),
+  ", ",
+  palette("nes", "NES"),
+  " or ",
+  palette("ega", "EGA"),
+];
+
 const DIFFUSION_FLICKER: FaqPart[] = [
   "Like every error diffusion, it flickers: a small change in one frame moves every later dot. For GIFs, ",
   algo("bayer-8-8"),
@@ -66,11 +75,11 @@ const ORDERED_STABLE =
 const colorFaq = (name: string): FaqEntry => ({
   question: `Can I use ${name} with color palettes?`,
   answer: [
-    `Yes. With a palette matched by color, ${name} works on the red, green and blue channels, so it handles any palette, from `,
-    palette("gameboy", "Game Boy"),
-    " greens to the ",
+    "Yes, with any of them. In a palette of many colors, like ",
     palette("nes", "NES"),
-    " colors. Matched by brightness, it dithers along the palette’s dark-to-light ramp instead.",
+    `, ${name} works on the red, green and blue channels. In one that runs from dark to light, like `,
+    palette("gameboy", "Game Boy"),
+    ", it follows that ramp by brightness. Match by, under Color, switches from one way to the other.",
   ],
 });
 
@@ -856,13 +865,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       bestFor: [
         "color palettes in animation, sprites and UI art that should keep their colors.",
       ],
-      worksWith: [
-        "palettes matched by color, like ",
-        ...RETRO_PALETTES,
-        " or ",
-        palette("ega", "EGA"),
-        ".",
-      ],
+      worksWith: ["palettes matched by color, like ", ...COLOR_PALETTES, "."],
       watchOut: [
         "a mix can bring several colors into one cell, which looks speckled on busy palettes; ",
         algo("yliluoma"),
@@ -909,7 +912,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       bestFor: [
         "pixel art and illustrations on fixed palettes, color GIFs, and anywhere Bayer’s color drift or Knoll’s speckles show.",
       ],
-      worksWith: ["palettes matched by color, like ", ...RETRO_PALETTES, "."],
+      worksWith: ["palettes matched by color, like ", ...COLOR_PALETTES, "."],
       watchOut: [
         "only two colors per mix, so colors far from any pair of palette colors come out flatter than with ",
         algo("knoll"),
@@ -1007,7 +1010,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       "Void-and-cluster is Robert Ulichney’s 1993 method for building ordered dither arrays with blue-noise properties. It repeatedly finds the tightest cluster of dots and the largest void between them, and uses them to rank every position in the array. PixelSynth uses a classic 16×16 array, which gives a smooth, organic texture with a faint repeating rhythm.",
     method: [
       "Building the array starts from a few random dots, which are relaxed by moving the dot in the tightest cluster into the largest void until nothing changes. Then every position is ranked: removing dots from the tightest clusters numbers the ranks below, and filling the largest voids numbers the ranks above. Clusters and voids are measured with a Gaussian blur on a grid that wraps around, so the tile has no seams.",
-      "Dithering with it works like Bayer: the 16×16 array of 256 ranks is tiled across the image, and each pixel turns white when its brightness exceeds the threshold at its position. That gives 257 levels, with dots dispersed evenly and none of Bayer’s cross-hatch.",
+      "Dithering with it works like Bayer: the 16×16 array of 256 ranks is tiled across the image, and each pixel turns white when its brightness exceeds the threshold at its position. That is a level for every gray an image can hold, with dots dispersed evenly and none of Bayer’s cross-hatch.",
     ],
     use: {
       bestFor: [
@@ -1347,6 +1350,10 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
 export function getGuide(algorithm: Algorithm): AlgorithmGuide {
   return ALGORITHM_GUIDES[algorithm.slug];
 }
+
+/** What it draws like, in a few words: "Crisp, clean, detailed". */
+export const algorithmTexture = (algorithm: Algorithm) =>
+  getGuide(algorithm).compare[0].look;
 
 /** Page title, before the site name: "Atkinson Dithering: How It Works". */
 export function guideTitle(algorithm: Algorithm) {

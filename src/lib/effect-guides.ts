@@ -262,7 +262,7 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
         answer: [
           "The pink (#FF48B0) and the blue (#0078BF) of the ",
           { text: "Riso palette", href: "/palettes/riso" },
-          " are the screen values Riso publishes for its Fluorescent Pink and Blue inks. The pink on paper is brighter than any screen can show, so expect a stronger print.",
+          " are the screen values printers use for Riso’s Fluorescent Pink and Blue inks. The pink on paper is brighter than any screen can show, so expect a stronger print.",
         ],
       },
       {
@@ -289,7 +289,7 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     line: "Four inks, each screened at its own angle, with a file of each for the press.",
     heading: "Turn a photo into a CMYK halftone",
     lead: "Cyan, magenta, yellow and black, each in dots at an angle of its own, printed over one another on white. Magazines and billboards are made this way. Here the dots can be as large as you like, and every ink can leave as a file.",
-    cover: { work: "safe-harbor", focus: { x: 0.62, y: 0.7 }, fine: true },
+    cover: { work: "safe-harbor", focus: { x: 0.62, y: 0.45 }, fine: true },
     recipes: [
       {
         figure: "cmyk-rosettes",
@@ -587,7 +587,7 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
       work: "meow",
       focus: { x: 0.45, y: 0.05 },
       fine: true,
-      split: 34,
+      split: 58,
     },
     recipes: [
       {

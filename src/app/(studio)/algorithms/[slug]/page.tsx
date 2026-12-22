@@ -29,6 +29,7 @@ import {
   type AlgorithmId,
 } from "@/lib/algorithms";
 import {
+  algorithmTexture,
   getGuide,
   guideTitle,
   type AlgorithmGuide,
@@ -66,10 +67,6 @@ export function generateStaticParams(): Params[] {
 /** "Atkinson dithering", "Random dithering". */
 const heading = ({ shortName }: Algorithm) =>
   `${ditheringName({ name: shortName })} dithering`;
-
-/** The first sentence of what the catalog says of it. */
-const summary = ({ description }: Algorithm) =>
-  description.split(/(?<=\.) /)[0];
 
 export async function generateMetadata({
   params,
@@ -204,7 +201,7 @@ export default async function AlgorithmPage({
           <NextPage
             label="Next algorithm"
             name={next.shortName}
-            line={summary(next)}
+            line={algorithmTexture(next)}
             href={`/algorithms/${next.slug}`}
             picture={{ ...largeSpecimen(next.slug), focus: { y: 0.25 } }}
           />
@@ -225,11 +222,15 @@ function Method({
 }) {
   const { slug, author, year } = algorithm;
   const facts = [
-    {
-      label: /&|,|\band\b|^Various/.test(author ?? "") ? "Authors" : "Author",
-      value: author?.replace(" & ", " and ") ?? "Unknown",
-    },
-    { label: "Published", value: year ?? "Unknown" },
+    ...(author
+      ? [
+          {
+            label: /&|,|\band\b|^Various/.test(author) ? "Authors" : "Author",
+            value: author.replace(" & ", " and "),
+          },
+        ]
+      : []),
+    ...(year ? [{ label: "Published", value: year }] : []),
     { label: "Family", value: getCategory(algorithm.category).name },
     ...methodFacts(slug),
     { label: "Complexity", value: capitalize(algorithm.complexity) },

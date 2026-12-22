@@ -26,12 +26,13 @@ const PALETTE_DESCRIPTIONS: Record<PresetId, string> = {
   c64: "The Commodore 64’s 16 colors in the “Pepto” calibration widely used by emulators.",
   msx: "The 15 colors of the TI TMS9918 video chip in MSX computers (1983), converted from the chip’s datasheet.",
   nes: "The 54 colors of the Nintendo Entertainment System. The console made them as a TV signal, so there is no official RGB set: these follow a common NTSC approximation.",
-  "grayscale-4": "Black, two grays and white: the next step after 1-bit.",
+  "grayscale-4":
+    "Black, two grays and white, evenly spaced (#000000, #555555, #AAAAAA, #FFFFFF): the next step after 1-bit.",
   newsprint:
     "Ink on yellowed newsprint. Still 1-bit, without pure black or white.",
   sepia: "Four tones of darkroom sepia toning, from deep brown to paper.",
   cyanotype: "Prussian blue on paper, from the photographic process of 1842.",
-  riso: "Official Riso Fluorescent Pink and Blue inks plus black, printed on paper.",
+  riso: "Riso’s Fluorescent Pink and Blue inks plus black, on an off-white paper.",
 };
 
 /** The description of the preset `id` (none for an id that is not one). */

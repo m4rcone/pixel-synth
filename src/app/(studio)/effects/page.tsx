@@ -94,7 +94,7 @@ export default function EffectsPage() {
           </p>
         </header>
         <ul className="mx-auto max-w-400">
-          {EFFECTS.map(({ id, name }) => (
+          {EFFECTS.map(({ id, name }, index) => (
             <li
               key={id}
               className="group relative grid grid-cols-2 md:grid-cols-4"
@@ -120,7 +120,7 @@ export default function EffectsPage() {
                   {getEffectGuide(id).line}
                 </p>
               </div>
-              <Looks effect={id} />
+              <Looks effect={id} eager={index === 0} />
             </li>
           ))}
         </ul>
@@ -131,7 +131,7 @@ export default function EffectsPage() {
 }
 
 /** Three pictures made with an effect: its page's own. */
-function Looks({ effect }: { effect: EffectId }) {
+function Looks({ effect, eager }: { effect: EffectId; eager: boolean }) {
   const { recipes } = getEffectGuide(effect);
   if (recipes.length === 0) {
     return GIFS.map((slug) => {
@@ -150,10 +150,12 @@ function Looks({ effect }: { effect: EffectId }) {
       );
     });
   }
-  return recipes.map(({ figure }) => <Look key={figure} id={figure} />);
+  return recipes.map(({ figure }) => (
+    <Look key={figure} id={figure} eager={eager} />
+  ));
 }
 
-function Look({ id }: { id: EffectFigureId }) {
+function Look({ id, eager }: { id: EffectFigureId; eager: boolean }) {
   const figure = EFFECT_FIGURES[id];
   const { shows } = getWorkGuide(figureWork(figure).slug)!;
   return (
@@ -163,6 +165,7 @@ function Look({ id }: { id: EffectFigureId }) {
       height={figure.height}
       alt={`${shows}: ${recipeCaption(figureSettings(figure))}`}
       fine
+      eager={eager}
       className={cell}
     />
   );

@@ -53,9 +53,9 @@ export const HOME_FAQ: FaqEntry[] = [
     question: "Can I use it for laser engraving?",
     answer: [
       "Yes. Stay in 1-bit with ",
-      { text: "Atkinson", href: "/algorithms/atkinson" },
+      { text: "Stucki", href: "/algorithms/stucki" },
       " or ",
-      { text: "Floyd–Steinberg", href: "/algorithms/floyd-steinberg" },
+      { text: "Atkinson", href: "/algorithms/atkinson" },
       ". Type the width in pixels your engraving needs in Output size, up to the image’s own, and its width in millimeters in Print size. Save the PNG at ×1: it carries that size for the laser software to read. Turn off the software’s own dithering, or it will dither the dots again.",
     ],
   },

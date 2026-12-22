@@ -170,7 +170,7 @@
   --text-hero--font-weight: 700;
   /* The home's headline: five words that fill its column, in one row from
      md and in two on a phone. */
-  --text-stage: clamp(2.5rem, 0.2rem + 6.4vw, 5.6rem);
+  --text-stage: clamp(2.5rem, 7.1vw - 0.375rem, 5.6rem);
   --text-stage--line-height: 1.12;
   --text-stage--letter-spacing: -0.05em;
   --text-stage--font-weight: 700;

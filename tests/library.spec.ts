@@ -275,3 +275,21 @@ test("the demo of error diffusion scans in view, and pauses", async ({
   await demo.getByRole("button", { name: "Atkinson" }).click();
   await expect(demo.getByRole("img", { name: /with Atkinson/ })).toBeVisible();
 });
+
+test("a page downloads its own pictures only, not those of its links", async ({
+  page,
+}) => {
+  const pictures: string[] = [];
+  page.on("request", (request) => {
+    const { protocol, pathname } = new URL(request.url());
+    if (protocol !== "data:" && request.resourceType() === "image") {
+      pictures.push(pathname);
+    }
+  });
+  await page.goto("/privacy", { waitUntil: "networkidle" });
+  // The page has none; its top bar links to four that open with pictures.
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Gallery" }),
+  ).toBeVisible();
+  expect(pictures).toEqual([]);
+});

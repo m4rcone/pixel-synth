@@ -1,3 +1,4 @@
+import { algorithmTexture } from "@/lib/algorithm-guides";
 import { ALGORITHMS, getAlgorithm } from "@/lib/algorithms";
 import { CARD_SIZE, renderCard } from "@/lib/og-card";
 import { specimen, SPECIMEN_SIZE } from "@/lib/specimens";
@@ -15,11 +16,11 @@ export default async function OpengraphImage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { slug, shortName, description } = getAlgorithm((await params).slug)!;
+  const algorithm = getAlgorithm((await params).slug)!;
+  const { slug, shortName } = algorithm;
   return renderCard({
     title: `${shortName} dithering`,
-    // The first sentence of what the catalog says of it.
-    text: description.split(/(?<=\.) /)[0],
+    text: `${algorithmTexture(algorithm)}. How it works, and an editor to try it in.`,
     pictures: [
       { src: specimen(slug), ...SPECIMEN_SIZE, focus: { x: 0.42, y: 0.4 } },
     ],

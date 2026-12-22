@@ -2,12 +2,14 @@
 
 [![CI](https://github.com/m4rcone/pixel-synth/actions/workflows/ci.yml/badge.svg)](https://github.com/m4rcone/pixel-synth/actions/workflows/ci.yml)
 
-A free online dithering and pixel art tool. Turn any photo into dithered, 1-bit or pixel art images right in your browser: pick one of 25 dithering algorithms, dither to a classic palette like Game Boy, NES or PICO-8, separate it into CMYK inks, tune the look, share it as a link and export a crisp PNG, an animated GIF, an SVG or one file per ink for the press. No uploads, no accounts, no watermark.
+A free dithering editor that runs in the browser. Turn a photo or a GIF into halftone dots, riso inks, engraved lines, ASCII characters or pixel art: pick one of 25 dithering algorithms, dither to a classic palette like Game Boy, NES or PICO-8, separate it into CMYK inks, tune the look, share it as a link and export a crisp PNG, an animated GIF, an SVG or one file per ink for the press. No uploads, no accounts, no watermark.
 
 **Live:** https://pixelsynth.art
 
 <p align="center">
-  <img src="public/landing/synthwave-sunset-atkinson-pico8.png" width="480" height="320" alt="A synthwave sunset dithered with Atkinson to the PICO-8 palette">
+  <a href="https://pixelsynth.art/gallery/free-flight"><img src="public/gallery/free-flight-card.png" width="286" height="288" alt="An astronaut adrift over a planet, in large orange halftone dots on navy"></a>
+  <a href="https://pixelsynth.art/gallery/gazanias"><img src="public/gallery/gazanias-card.png" width="230" height="288" alt="Orange gazania flowers scattered over dark leaves, dithered with Atkinson in four colors"></a>
+  <a href="https://pixelsynth.art/gallery/ameyoko"><img src="public/gallery/ameyoko-card.png" width="230" height="288" alt="The neon arch of Ameyoko market in Tokyo, at night, in the PICO-8 palette"></a>
 </p>
 
 ## Features
@@ -15,6 +17,7 @@ A free online dithering and pixel art tool. Turn any photo into dithered, 1-bit 
 ### Dithering
 
 - **25 algorithms**: error diffusion (Floyd–Steinberg, Stucki, Atkinson…), ordered (Bayer, clustered dot, blue noise), noise-based (random, void-and-cluster), halftone screens (round, ellipse, square, diamond or cross dots, lines or a cross-hatch, at any size and angle; lines can be lifted by the light or waved) and ASCII art (a character per cell from a built-in pixel font, picked by tone, from your own characters or a text, or by the edge that crosses the cell).
+- **Try before you pick**: on a still image, every algorithm, palette and character set shows as you go down its list.
 - **Error diffusion strength**: pass on less of each pixel's rounding error for flatter areas with fewer stray dots.
 - **1-bit dot colors**: tint the dots by brightness band (shadows, midtones, highlights) on a background of any color, or a transparent one to lay the dither over other artwork.
 - **Filters**: levels (black point, gamma, white point), contrast, brightness, saturation, sharpen, noise, blur, edges (the image's contours drawn over it before the dither) and a negative.
@@ -25,7 +28,7 @@ A free online dithering and pixel art tool. Turn any photo into dithered, 1-bit 
 - **Palette import**: paste hex codes or open a palette file (Lospec's HEX, GPL, PAL or Paint.NET TXT).
 - **CMYK**: each ink dithered on its own and overprinted on white, like a four-color press; halftone screens take the classic angles and form rosettes.
 - **RGB**: red, green and blue lights, each dithered on its own and added on black.
-- **Pixel art preset**: one click shrinks any image to about 128 × 96 pixels' worth of detail and applies PICO-8 with a 2×2 Bayer pattern.
+- **Looks**: Pixel art (about 128 × 96 pixels' worth of detail, in PICO-8, with a 2×2 Bayer pattern), Game Boy and Newsprint in one click, and up to two of your own.
 
 ### Print
 
@@ -39,6 +42,7 @@ A free online dithering and pixel art tool. Turn any photo into dithered, 1-bit 
 ### Input and output
 
 - **Any image**: drop, paste or pick a PNG, JPEG, WebP, GIF, AVIF or BMP, or start from the built-in samples.
+- **Crop and rotate**: a rectangle with fixed proportions or free, quarter turns and flips, always of the original image, so a crop can be changed or taken back.
 - **Animated GIF**: up to 300 frames, played or stepped frame by frame, dithered with one shared palette and saved with the original timing.
 - **Crisp export**: PNG or GIF at ×1, ×2, ×4 or ×8, enlarged nearest-neighbor. Dithered images are saved as indexed PNGs, several times smaller than a browser's RGBA PNG with identical pixels.
 - **ASCII as text**: copy the characters or save them as a text file.
@@ -53,17 +57,19 @@ A free online dithering and pixel art tool. Turn any photo into dithered, 1-bit 
 
 ## Pages and links
 
-| Route                | What it is                                                                              |
-| -------------------- | --------------------------------------------------------------------------------------- |
-| `/`                  | Landing page: a live before/after, algorithms, color, print, GIFs, FAQ                  |
-| `/editor`            | The editor                                                                              |
-| `/algorithms`        | The algorithm catalog, grouped by family (`#algorithm-<slug>` anchors)                  |
-| `/algorithms/<slug>` | One guide per algorithm: its kernel or threshold matrix, before/after                   |
-| `/palettes`          | The palette gallery (`#palette-<id>` anchors)                                           |
-| `/palettes/<slug>`   | Guides to the best-known palettes (Game Boy, PICO-8, NES, C64, CGA, …)                  |
-| `/gallery`           | Works made with the editor, each with its recipe                                        |
-| `/gallery/<slug>`    | One work: the original, the result, its settings and a link that opens it in the editor |
-| `/privacy`           | What the site counts and what it keeps in your browser                                  |
+| Route                | What it is                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `/`                  | The home: one picture drawn five ways, with the editor's own controls to try on it         |
+| `/editor`            | The editor                                                                                 |
+| `/effects`           | The effects: halftone, risograph, CMYK, 1-bit, pixel art, ASCII art, engraving, GIF        |
+| `/effects/<slug>`    | One effect: recipes to start from, how to make it, which file to save                      |
+| `/algorithms`        | The 25 algorithms on one portrait, by family (`#algorithm-<slug>` anchors)                 |
+| `/algorithms/<slug>` | One guide per algorithm: its kernel or threshold matrix, where it does well                |
+| `/palettes`          | The palettes (`#palette-<id>` anchors)                                                     |
+| `/palettes/<slug>`   | Guides to the best-known palettes, with hex codes to copy or download                      |
+| `/gallery`           | 42 pictures made with the editor                                                           |
+| `/gallery/<slug>`    | One of them: the original, the result, its settings and a link that opens it in the editor |
+| `/privacy`           | What the site counts and what it keeps in your browser                                     |
 
 The editor accepts deep links, which can be combined:
 
@@ -72,7 +78,7 @@ The editor accepts deep links, which can be combined:
 - `/editor?preset=pixel-art` applies the pixel art preset to the next image you load; `?preset=<id>` a curated look (e.g. `?preset=game-boy`)
 - `/editor?work=<slug>` opens a gallery work with its recipe (e.g. `?work=the-great-wave`)
 - `/editor?sample=1` opens the editor on the sample image; `?sample=animated` on the animated sample
-- `/editor?s=<code>` reopens the editor with shared settings (the link icon in the control panel copies one)
+- `/editor?s=<code>` reopens the editor with shared settings (Share, in the top bar, copies one)
 
 Every page has its own metadata, Open Graph image and structured data; `/sitemap.xml` lists all of them.
 
@@ -141,6 +147,7 @@ Bug reports and ideas are welcome through the links above. For code changes:
 
 ## Credits
 
-- Fonts: [Sixtyfour](https://github.com/jenskutilek/homecomputer-fonts) by Jens Kutilek and [Azeret Mono](https://github.com/displaay/azeret) by Displaay, both under the SIL Open Font License.
+- Fonts: [Geist](https://github.com/vercel/geist-font), Geist Mono and Geist Pixel by Vercel, under the SIL Open Font License.
+- Pictures: scenes made for PixelSynth, many with CC0 models from [Poly Haven](https://polyhaven.com), and photographs and artworks in the public domain or under CC0. Each page of the gallery credits its own and links to the original.
 - Palette colors follow each system's reference (Pan Docs, NESdev, the PICO-8 manual, IBM's CGA and EGA documentation); imported palettes read Lospec's formats.
 - The dithering algorithms are credited to their authors on each algorithm page.

@@ -84,7 +84,7 @@ export default function GalleryPage() {
               Gallery
             </h1>
             <p className="text-body text-fg-muted max-w-2xl">
-              {WORKS.length} pictures, all made in the editor.{" "}
+              {WORKS.length} pictures, all made with the editor.{" "}
               <span className="pointer-coarse:hidden">
                 Point at one to see what it was made from.
               </span>{" "}

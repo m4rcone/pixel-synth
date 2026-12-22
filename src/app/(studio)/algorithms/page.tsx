@@ -19,7 +19,7 @@ import {
   type Algorithm,
   type AlgorithmId,
 } from "@/lib/algorithms";
-import { getGuide } from "@/lib/algorithm-guides";
+import { algorithmTexture } from "@/lib/algorithm-guides";
 import { faqStructuredData, type FaqEntry, type FaqPart } from "@/lib/faq";
 import {
   absoluteUrl,
@@ -316,7 +316,7 @@ function Specimen({ algorithm }: { algorithm: Algorithm }) {
           </Link>
         </h3>
         <p className="text-fg-muted mt-1 text-sm leading-relaxed">
-          {getGuide(algorithm).compare[0].look}
+          {algorithmTexture(algorithm)}
         </p>
       </div>
     </li>

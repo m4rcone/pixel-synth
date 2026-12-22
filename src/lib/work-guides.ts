@@ -93,7 +93,7 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     license: "Public domain",
     shows: "An astronaut floating free above the Earth",
     blurb:
-      "Two inks, like a record sleeve: navy prints the dark of space and the suit stays bare orange paper. Bruce McCandless II on the first untethered spacewalk, 1984.",
+      "Two colors, like a record sleeve: navy ink prints the dark of space and the suit stays bare orange paper. Bruce McCandless II on the first untethered spacewalk, 1984.",
     focus: { x: 0.66, y: 0.08 },
   },
   "rearing-horse": {
@@ -134,7 +134,7 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     license: "CC0",
     shows: "Orange gazania flowers scattered over dark leaves",
     blurb:
-      "Four inks matched by color this time, so the petals take the orange and the leaves the green. Atkinson drops part of the error, which keeps the dark clean.",
+      "Four inks, matched by color, so the petals take the orange and the leaves the green. Atkinson drops part of the error, which keeps the dark clean.",
     focus: { x: 0.02, y: 0 },
   },
   stairway: {
@@ -426,7 +426,7 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     license: "CC0",
     shows: "A marble bust turning around, drawn with lines",
     blurb:
-      "Lines 4 px apart, displaced by the light, on a turning bust. The lines hold still while the face goes past under them.",
+      "Lines 4 px apart, bent by the light on a turning bust. The screen stays where it is and the face goes past under it.",
   },
   "horse-in-motion": {
     by: "Eadweard Muybridge, 1887",
