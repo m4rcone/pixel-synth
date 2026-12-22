@@ -464,7 +464,7 @@ test("?palette= switches to palette mode with that palette", async ({
   await page.waitForLoadState("networkidle");
   // Settings of the visitor's own: a work brings only its picture.
   await expect(
-    page.getByText("No image handy? Try your settings on a work"),
+    page.getByText("No image handy? Try Bayer 4×4 · Game Boy on a work"),
   ).toBeVisible();
   await page.getByRole("button", { name: /^The Great Wave/ }).click();
 
@@ -1397,7 +1397,10 @@ test("a settings link opens the negative, the edges, RGB and the knockout", asyn
     "aria-valuetext",
     "0.60",
   );
-  await expect(page.getByText("Floyd–Steinberg · RGB")).toBeVisible();
+  // Three lights, each on or off, where 1-bit has two colors.
+  await expect
+    .poll(async () => (await canvasColors(page)).length)
+    .toBeGreaterThan(2);
 });
 
 test("every dot color control changes the image, and bands can't cross", async ({
@@ -1567,6 +1570,7 @@ test("a phone's tab has the name of the section it shows", async ({ page }) => {
   await page.goto("/editor?sample=1");
   const panel = page.getByRole("region", { name: "Control panel" });
   await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(panel).toBeVisible();
   const headings = await panel
     .getByRole("heading", { level: 3 })
     .allInnerTexts();
@@ -2042,6 +2046,93 @@ test("Knoll and Yliluoma say when they come down to their Bayer matrix", async (
   await expect(hint).toContainText("matched by brightness");
   await page.getByRole("button", { name: "Match by color" }).click();
   await expect(hint).toBeHidden();
+});
+
+test("the control panel waits for an image, then slides in", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  const toggle = page.getByRole("button", { name: "Control panel" });
+  const panel = page.getByRole("region", { name: "Control panel" });
+  const workspace = page.getByRole("region", {
+    name: "Image editor workspace",
+  });
+  const width = async () => (await workspace.boundingBox())!.width;
+  /** The transitions the panel runs, from here on. */
+  const slides = () =>
+    page.evaluate(() => {
+      const panel = document.getElementById("control-panel")!;
+      const seen: string[] = [];
+      panel.addEventListener("transitionrun", (event) => {
+        if (event.target === panel) seen.push(event.propertyName);
+      });
+      Object.assign(window, { seen });
+    });
+  const seen = () =>
+    page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+
+  // Nothing to adjust yet: the start has the whole page, and no more.
+  await expect(panel).toBeHidden();
+  await expect(toggle).toBeDisabled();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("ControlOrMeta+Backslash");
+  await expect(panel).toBeHidden();
+  expect(await width()).toBe(1280);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    1280,
+  );
+
+  await slides();
+  await page.getByRole("button", { name: /^Earthrise/ }).click();
+  await expect(panel).toBeVisible();
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect.poll(width).toBe(920);
+  expect(await seen()).toContain("margin-right");
+
+  // Back from another page, the image is still open: so is the panel.
+  await page.getByRole("link", { name: "Algorithms", exact: true }).click();
+  await expect(page).toHaveURL(/\/algorithms$/);
+  await page.getByRole("link", { name: "Editor", exact: true }).click();
+  await expect(panel).toBeVisible();
+  expect(await width()).toBe(920);
+
+  // It goes with the image.
+  await page.getByRole("button", { name: /^Image menu/ }).click();
+  await page.getByRole("button", { name: "Discard image" }).click();
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(panel).toBeHidden();
+  await expect(toggle).toBeDisabled();
+  await expect.poll(width).toBe(1280);
+});
+
+test("a phone shows the image and its adjustments at once", async ({
+  page,
+}) => {
+  // An iPhone 15 with Safari's bars.
+  await page.setViewportSize({ width: 393, height: 659 });
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  // Without an image, the start alone.
+  await expect(page.getByRole("tablist")).toBeHidden();
+  await page.getByRole("button", { name: /^Earthrise/ }).click();
+  await page.getByRole("tab", { name: "Adjust" }).click();
+
+  const inSight = [
+    page.getByRole("application"),
+    page.getByRole("button", { name: /^Zoom: / }),
+    page.getByRole("tablist"),
+    page.getByRole("slider", { name: "Contrast" }),
+    page.getByRole("slider", { name: "Brightness" }),
+    page.getByRole("slider", { name: "Gamma" }),
+    page.locator("summary", { hasText: "More filters" }),
+  ];
+  for (const locator of inSight) {
+    await expect(locator).toBeInViewport({ ratio: 1 });
+  }
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test("the control panel can go for a wider view, on wide screens", async ({

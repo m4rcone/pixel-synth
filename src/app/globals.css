@@ -314,6 +314,22 @@
 @utility h-below-header {
   height: calc(100svh - var(--header-height) - 1px);
 }
+@utility min-h-below-header {
+  min-height: calc(100svh - var(--header-height) - 1px);
+}
+/* The editor's canvas. Under lg the controls follow it: a phone keeps room
+   for them, and one on its side still shows the whole image and its toolbar.
+   src/lib/canvas-size.ts knows the same sizes: change both together. */
+@utility h-canvas {
+  --canvas-room: calc(100svh - var(--header-height) - 4.75rem);
+  height: clamp(8rem, var(--canvas-room), 15.25rem);
+  @media (width >= 48rem) {
+    height: clamp(8rem, var(--canvas-room), 31.25rem);
+  }
+  @media (width >= 64rem) {
+    height: 100%;
+  }
+}
 
 /* Phones held upright keep the canvas (once it shows an image) in view,
    under the top bar, while the controls scroll below it. Short screens

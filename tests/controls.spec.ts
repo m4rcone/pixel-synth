@@ -174,10 +174,10 @@ test("an image opens at a size of its own, until one is chosen", async ({
   await files.setInputFiles(await picture("photo.png", 1200, 900));
   await expect(size).toHaveValue("747");
   await expect(height).toHaveText("× 560 px");
-  // Another shape, another size.
+  // Another shape, another size: this one as wide as the canvas.
   await files.setInputFiles(await picture("panorama.png", 1500, 300));
-  await expect(size).toHaveValue("900");
-  await expect(height).toHaveText("× 180 px");
+  await expect(size).toHaveValue("883");
+  await expect(height).toHaveText("× 177 px");
 
   // The whole image, and back to the size it opened at.
   const scale = slider(page, "Scale");
@@ -185,13 +185,13 @@ test("an image opens at a size of its own, until one is chosen", async ({
   await page.keyboard.press("End");
   await expect(size).toHaveValue("1500");
   await page.getByRole("button", { name: "Reset output size" }).click();
-  await expect(size).toHaveValue("900");
-  await expect(scale).toHaveAttribute("aria-valuetext", "60%");
+  await expect(size).toHaveValue("883");
+  await expect(scale).toHaveAttribute("aria-valuetext", "59%");
   // Typed in, that size is no choice either: the next image has its own.
   await size.fill("300");
   await size.press("Enter");
   await expect(height).toHaveText("× 60 px");
-  await size.fill("900");
+  await size.fill("883");
   await size.press("Enter");
   await files.setInputFiles(await picture("photo.png", 1200, 900));
   await expect(size).toHaveValue("747");

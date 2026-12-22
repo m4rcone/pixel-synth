@@ -451,7 +451,6 @@ export function SaveButton() {
           disabled={!result}
           size="sm"
           aria-keyshortcuts="Meta+S Control+S"
-          title="Export"
           className="max-xs:size-9 xs:ml-1 xs:px-3.5 h-9 px-0 sm:px-4"
         >
           <Download aria-hidden="true" />

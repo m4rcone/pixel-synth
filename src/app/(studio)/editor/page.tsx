@@ -2,11 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { Canvas, CANVAS_ID } from "@/components/editor/canvas";
-import {
-  BusyChip,
-  CanvasCaption,
-  CanvasToolbar,
-} from "@/components/editor/canvas-toolbar";
+import { BusyChip, CanvasToolbar } from "@/components/editor/canvas-toolbar";
 import {
   CONTROL_PANEL_ID,
   ControlPanel,
@@ -113,8 +109,10 @@ export default function EditorPage() {
   const ready = status === "ready";
 
   // From lg the control panel can go, for a wider view of the image. Kept in
-  // memory only: it is back on the next visit.
+  // memory only: it is back on the next visit. Without an image there is
+  // nothing to adjust, so it is out, and slides in as one opens.
   const [panelHidden, setPanelHidden] = useState(false);
+  const panelOut = panelHidden || !ready;
   const togglePanel = () => {
     const panel = document.getElementById(CONTROL_PANEL_ID);
     // Focus in the panel would fall to the page: it moves to the toggle, and
@@ -184,7 +182,7 @@ export default function EditorPage() {
     },
     togglePanel: () => {
       // Below lg the panel sits under the image, in tabs, and stays.
-      if (!window.matchMedia(WIDE).matches) return;
+      if (!ready || !window.matchMedia(WIDE).matches) return;
       // An open list keeps the keyboard, as the browser's own do.
       if (document.querySelector('[role="listbox"]')) return;
       togglePanel();
@@ -254,16 +252,19 @@ export default function EditorPage() {
       <SiteHeader current="editor" nav="lg">
         <EditorBar
           onStatusChange={announce}
-          panelHidden={panelHidden}
+          panelHidden={panelOut}
           onTogglePanel={togglePanel}
         />
       </SiteHeader>
       <main
         id="main-content"
         tabIndex={-1}
-        // Clipped, not hidden: a focus in the panel on its way in must not
-        // scroll it there.
-        className="lg:h-below-header flex flex-col focus:outline-hidden lg:flex-row lg:overflow-x-clip"
+        // Painted inside itself, not `overflow: hidden`: a focus in the panel
+        // on its way in must not scroll it there.
+        className={cn(
+          "lg:h-below-header flex flex-col focus:outline-hidden lg:flex-row lg:contain-paint",
+          !ready && "min-h-below-header",
+        )}
       >
         <h1 tabIndex={-1} className="sr-only">
           PixelSynth editor
@@ -318,7 +319,8 @@ export default function EditorPage() {
           <div
             className={cn(
               "relative min-h-0 flex-1",
-              status === "empty" && "lg:overflow-y-auto",
+              // The start fills it, and on a short screen scrolls.
+              status === "empty" && "flex flex-col lg:overflow-y-auto",
             )}
           >
             {status === "empty" ? (
@@ -340,7 +342,6 @@ export default function EditorPage() {
               </div>
             )}
           </div>
-          {ready && <CanvasCaption />}
           {status !== "empty" && <CanvasToolbar onStatusChange={announce} />}
         </section>
 
@@ -350,7 +351,8 @@ export default function EditorPage() {
           // out, nothing in it can be reached.
           className={cn(
             "border-line lg:w-90 lg:shrink-0 lg:border-l lg:transition-[margin,visibility] lg:duration-300 lg:ease-in-out",
-            panelHidden && "lg:invisible lg:-mr-90",
+            panelOut && "lg:invisible lg:-mr-90",
+            !ready && "max-lg:hidden",
           )}
         />
       </main>

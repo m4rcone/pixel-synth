@@ -25,6 +25,7 @@ import {
   type SavedWork,
   type SettingsUpdate,
 } from "@/contexts/editor-reducer";
+import { canvasSize } from "@/lib/canvas-size";
 import { sameValue } from "@/lib/editor/history";
 import { loadImageFile, type SourceImage } from "@/lib/editor/load-image";
 import { openingScale } from "@/lib/editor/opening";
@@ -34,7 +35,6 @@ import { RenderCancelledError, RenderClient } from "@/lib/editor/render-client";
 import type { PlatesOptions } from "@/lib/editor/export-plates";
 import type { SvgOptions } from "@/lib/editor/export-svg";
 import { DEFAULT_SETTINGS, type EditorSettings } from "@/lib/editor/settings";
-import { smallCanvas } from "@/lib/small-canvas";
 import { track } from "@/lib/track";
 
 export {
@@ -309,7 +309,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
           read: async (resolved) => {
             const image = await loadImageFile(resolved, getRenderer());
             const { pixels } = image;
-            pixels.opening = whole ? 1 : openingScale(pixels, smallCanvas());
+            pixels.opening = whole ? 1 : openingScale(pixels, canvasSize());
             return image;
           },
           close: closeSource,
@@ -533,7 +533,6 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "renderStart" });
 
     if (!animation) {
-      const started = performance.now();
       client
         .render(settings)
         .then(({ bitmap, palette }) => {
@@ -544,7 +543,6 @@ export function EditorProvider({ children }: { children: ReactNode }) {
               index: shown,
               palette,
               settings,
-              ms: Math.round(performance.now() - started),
             });
           } else {
             bitmap.close();

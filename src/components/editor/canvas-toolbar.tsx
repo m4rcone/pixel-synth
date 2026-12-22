@@ -32,9 +32,6 @@ import {
 } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
-import { getAlgorithm } from "@/lib/algorithms";
-import type { EditorSettings } from "@/lib/editor/settings";
-import { getPalettePreset } from "@/lib/palettes";
 import { cn } from "@/lib/utils";
 
 type CanvasToolbarProps = {
@@ -54,7 +51,8 @@ export function CanvasToolbar({ onStatusChange }: CanvasToolbarProps) {
   return (
     // Sheets under the image, on its well: the view's controls (and an
     // animation's playback) belong to the image, not to the page.
-    <div className="flex flex-col items-center gap-2 px-3 pt-2 pb-3 sm:pb-5">
+    // On phones they sit close, to leave the room to the controls.
+    <div className="flex flex-col items-center gap-2 px-3 pt-0.5 pb-2.5 sm:pt-2 sm:pb-5">
       <PlaybackBar onStatusChange={onStatusChange} />
       <div className="bg-raised shadow-panel flex max-w-full items-center gap-1 rounded-full p-1 sm:gap-1.5">
         <ZoomControls
@@ -116,8 +114,6 @@ function ZoomControls({
         ? `Zoom to fit, ${formatZoom(fit)}.`
         : `Zoom ${formatZoom(next)}.`,
     );
-  const readout =
-    zoom === "fit" ? `Fit ${formatZoom(fit)}` : formatZoom(current);
 
   return (
     <div className="flex items-center gap-0.5">
@@ -139,7 +135,9 @@ function ZoomControls({
             className="text-readout text-fg hover:bg-hover focus-visible:outline-focus h-8 min-w-16 rounded-full px-2 tabular-nums transition-colors outline-none focus-visible:outline-2 disabled:opacity-40"
           >
             <span className="sr-only">Zoom: </span>
-            {readout}
+            {/* From md the Fit button beside it says the rest. */}
+            {zoom === "fit" && <span className="md:hidden">Fit </span>}
+            {formatZoom(current)}
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" aria-label="Zoom" className="w-44 p-1">
@@ -272,69 +270,5 @@ export function BusyChip() {
       <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
       {opening ? "Opening" : "Processing"}
     </span>
-  );
-}
-
-/** The look's name in a caption: algorithm, then colors. */
-export function lookLabel(settings: EditorSettings): string {
-  const algorithm =
-    settings.algorithm === "none"
-      ? "No dither"
-      : (getAlgorithm(settings.algorithm)?.shortName ?? settings.algorithm);
-  const { mode, palette } = settings.color;
-  const colors =
-    mode === "mono"
-      ? "1-bit"
-      : mode === "cmyk"
-        ? "CMYK"
-        : mode === "rgb"
-          ? "RGB"
-          : palette === "custom"
-            ? "Custom palette"
-            : palette === "extracted"
-              ? "Colors from the image"
-              : (getPalettePreset(palette)?.name ?? palette);
-  return `${algorithm} · ${colors}`;
-}
-
-/**
- * Under the image: what it shows (the look, its processed size, the zoom)
- * and how the last render went.
- */
-export function CanvasCaption() {
-  const { settings, result, isRendering, renderMs, preview } = useEditorState();
-  const { current } = useCanvasZoom();
-  // Phones keep the room for the look: just the time.
-  const status = isRendering ? (
-    "Rendering…"
-  ) : preview ? (
-    "Preview"
-  ) : renderMs !== null ? (
-    <>
-      <span className="max-sm:hidden">Rendered in </span>
-      {renderMs} ms
-    </>
-  ) : null;
-  return (
-    <div className="text-readout text-fg-muted flex items-center justify-between gap-4 px-4 pt-2 sm:px-6">
-      <p className="min-w-0 truncate">
-        {lookLabel(settings)}
-        {result && (
-          <span className="max-sm:hidden">
-            {` · ${result.width} × ${result.height} px`}
-          </span>
-        )}
-        {` · ${formatZoom(current)}`}
-      </p>
-      {status && (
-        <p className="flex shrink-0 items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={cn("bg-fg size-1.5", isRendering && "animate-pulse")}
-          />
-          {status}
-        </p>
-      )}
-    </div>
   );
 }

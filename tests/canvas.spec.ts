@@ -198,6 +198,58 @@ for (const density of [1, 2]) {
   });
 }
 
+for (const [screen, width, height, density] of [
+  ["a phone", 393, 659, 3],
+  ["a phone on its side", 852, 340, 3],
+  ["a tablet", 820, 1106, 2],
+  ["a tablet on its side", 1133, 670, 2],
+  ["a small laptop", 1366, 641, 1],
+] as const) {
+  test.describe(`on ${screen}`, () => {
+    test.use({ viewport: { width, height }, deviceScaleFactor: density });
+
+    test("an image opens filling the canvas, all of it in sight", async ({
+      page,
+    }) => {
+      await page.goto("/editor?sample=1");
+      await expect(live(page)).toContainText("Rendered image is ready");
+      await expect(readout(page)).toHaveText(/^Zoom: Fit (1:1|2×)$/);
+      const view = await canvas(page).evaluate((element: HTMLCanvasElement) => [
+        element.width,
+        element.height,
+      ]);
+      // The panel may still be on its way in, from lg.
+      await expect(async () => {
+        const image = await imageBox(page);
+        const share = Math.max(image.width / view[0], image.height / view[1]);
+        expect(share).toBeGreaterThan(0.94);
+        expect(share).toBeLessThan(0.98);
+      }).toPass({ timeout: 4000 });
+      await expect(canvas(page)).toBeInViewport({ ratio: 1 });
+      await expect(readout(page)).toBeInViewport({ ratio: 1 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+    });
+  });
+}
+
+test("the zoom is said once: beside Fit, or with it on a phone", async ({
+  page,
+}) => {
+  await page.goto("/editor?sample=1");
+  await expect(live(page)).toContainText("Rendered image is ready");
+  const fit = page.getByRole("button", { name: "Fit", exact: true });
+  const said = () => readout(page).innerText();
+  await expect(fit).toHaveAttribute("aria-pressed", "true");
+  expect(await said()).toMatch(/1:1$/);
+  expect(await said()).not.toContain("Fit");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(fit).toBeHidden();
+  expect(await said()).toContain("Fit");
+});
+
 test("dragging moves the image with the pointer", async ({ page }) => {
   await openAtOneToOne(page);
   const start = await imageBox(page);

@@ -581,7 +581,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      className="focus-visible:ring-focus relative h-75 min-w-0 cursor-grab touch-none overflow-hidden select-none focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset active:cursor-grabbing md:h-125 lg:h-full"
+      className="focus-visible:ring-focus h-canvas relative min-w-0 cursor-grab touch-none overflow-hidden select-none focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset active:cursor-grabbing"
     >
       <p id="canvas-keyboard-instructions" className="sr-only">
         Interactive image preview. Use arrow keys to pan, Shift plus arrow keys

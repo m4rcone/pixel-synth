@@ -4,12 +4,15 @@ import type { ChangeEvent } from "react";
 import Link from "next/link";
 import { LoaderCircle, Lock, Upload } from "lucide-react";
 import { resetSettings, useEditorState } from "@/contexts/editor-context";
+import { getAlgorithm } from "@/lib/algorithms";
 import { sameValue } from "@/lib/editor/history";
 import {
   MAX_IMAGE_SIZE,
   SUPPORTED_FORMATS_SHORT,
   SUPPORTED_IMAGE_TYPES,
 } from "@/lib/editor/load-image";
+import type { EditorSettings } from "@/lib/editor/settings";
+import { getPalettePreset } from "@/lib/palettes";
 import { cn } from "@/lib/utils";
 import { getWork, workCard, WORKS, type Work } from "@/lib/works";
 import { useCommandKey } from "@/hooks/use-command-key";
@@ -28,6 +31,28 @@ const STARTERS = [
   { slug: "overworld", focus: "70% 40%" },
   { slug: "earthrise", focus: "50% 30%" },
 ].map(({ slug, focus }) => ({ work: getWork(slug)!, focus }));
+
+/** What a look is called: its algorithm, then its colors. */
+function lookName({ algorithm, color }: EditorSettings): string {
+  const { mode, palette } = color;
+  const colors =
+    mode === "mono"
+      ? "1-bit"
+      : mode === "cmyk"
+        ? "CMYK"
+        : mode === "rgb"
+          ? "RGB"
+          : palette === "custom"
+            ? "Custom palette"
+            : palette === "extracted"
+              ? "Colors from the image"
+              : (getPalettePreset(palette)?.name ?? palette);
+  const name =
+    algorithm === "none"
+      ? "No dither"
+      : (getAlgorithm(algorithm)?.shortName ?? algorithm);
+  return `${name} · ${colors}`;
+}
 
 /**
  * The empty editor: where to drop or choose an image, and works to start
@@ -58,8 +83,7 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
   return (
     <div
       className={cn(
-        // On a short screen it grows past the room it has, and scrolls.
-        "@container relative flex min-h-140 items-center justify-center px-6 pt-10 pb-28 transition-colors sm:px-10 sm:pb-18 lg:min-h-full",
+        "@container relative flex min-h-140 shrink-0 grow items-center justify-center px-6 pt-10 pb-28 transition-colors sm:px-10 sm:pb-18",
         isDragging && "bg-raised/60",
       )}
     >
@@ -133,7 +157,7 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
 
         <p id="dropzone-works" className="text-eyebrow text-fg-muted mt-12">
           {ownSettings
-            ? "No image handy? Try your settings on a work"
+            ? `No image handy? Try ${lookName(settings)} on a work`
             : "No image handy? Start from a work"}
         </p>
         <ul

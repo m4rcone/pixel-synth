@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { canvasPrint, pressFold, WHOLE_IMAGE } from "./helpers";
+import { canvasColors, canvasPrint, pressFold, WHOLE_IMAGE } from "./helpers";
 
 // What the editor makes for print: a file per ink and exports that carry a
 // physical size.
@@ -372,20 +372,15 @@ test("a dither saves as an SVG of its pixels, and plates as SVGs", async ({
   ]);
 });
 
-test("the print size waits for an image, and stays for the next one", async ({
-  page,
-}) => {
-  await page.goto("/editor");
-  await page.waitForLoadState("networkidle");
+test("the print size stays for the next image", async ({ page }) => {
+  await openSample(page);
   const print = page.getByRole("checkbox", { name: "Print size" });
   const width = page.getByRole("spinbutton", { name: "Width" });
   await pressFold(page, "Tile and print size");
-  await expect(print).toBeDisabled();
-  await openSample(page);
-  await pressFold(page, "Tile and print size");
-  await expect(print).toBeEnabled();
   await print.click();
-  await expect(width).toBeEnabled();
+  await width.fill("7");
+  await width.press("Enter");
+  await expect(page.getByText("one pixel is 0.21 mm")).toBeVisible();
 
   await page.getByRole("button", { name: /^Image menu/ }).click();
   await page.getByRole("button", { name: "Discard image…" }).click();
@@ -393,12 +388,13 @@ test("the print size waits for an image, and stays for the next one", async ({
     .getByRole("alertdialog")
     .getByRole("button", { name: "Discard" })
     .click();
-  await expect(print).toBeDisabled();
+  await expect(print).toBeHidden();
+
+  // The next one prints as wide, with pixels of its own.
+  await page.getByRole("button", { name: /^Earthrise/ }).click();
   await expect(print).toBeChecked();
-  await expect(width).toBeDisabled();
-  await expect(
-    page.getByRole("group", { name: "Unit" }).getByRole("button").first(),
-  ).toBeDisabled();
+  await expect(width).toHaveValue("7");
+  await expect(page.getByText("one pixel is 0.37 mm")).toBeVisible();
 });
 
 test("the print controls and the plates dialog have no axe violations", async ({
@@ -584,7 +580,8 @@ test("RGB dithers three lights, and saves one plate and one SVG layer each", asy
   await expect
     .poll(() => canvasPrint(page), { message: "RGB renders" })
     .not.toBe(mono);
-  await expect(page.getByText("Halftone · RGB")).toBeVisible();
+  // Three lights, each on or off, where 1-bit has two colors.
+  expect((await canvasColors(page)).length).toBeGreaterThan(2);
   // Several lights can be out of register, like inks.
   await expect(
     page.getByRole("slider", { name: "Misregistration" }),

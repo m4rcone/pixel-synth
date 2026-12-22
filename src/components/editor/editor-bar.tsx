@@ -1,6 +1,7 @@
 "use client";
 
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
+import { useEditorState } from "@/contexts/editor-context";
 import { cn } from "@/lib/utils";
 import { CONTROL_PANEL_ID } from "./control-panel";
 import { HelpPopover } from "./help-popover";
@@ -28,6 +29,7 @@ export function EditorBar({
   panelHidden: boolean;
   onTogglePanel: () => void;
 }) {
+  const { status } = useEditorState();
   const PanelIcon = panelHidden ? PanelRightOpen : PanelRightClose;
   return (
     <>
@@ -41,7 +43,8 @@ export function EditorBar({
       <ShareSettings />
       <HelpPopover />
       <SaveButton />
-      {/* Below lg the panel sits under the image, in tabs, and stays. */}
+      {/* Below lg the panel sits under the image, in tabs, and stays; with
+          no image there is none to show. */}
       <span
         aria-hidden="true"
         className="bg-line mx-1 h-5 w-px max-lg:hidden"
@@ -53,6 +56,7 @@ export function EditorBar({
         aria-expanded={!panelHidden}
         aria-controls={CONTROL_PANEL_ID}
         aria-keyshortcuts={"Meta+\\ Control+\\"}
+        disabled={status === "empty"}
         onClick={onTogglePanel}
         className={cn(iconButton, "max-lg:hidden")}
       >

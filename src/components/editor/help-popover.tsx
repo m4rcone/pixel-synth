@@ -144,7 +144,7 @@ function Shortcuts() {
     <div className="border-line mb-4 flex flex-col gap-3 border-b pb-4 max-md:hidden">
       {shortcuts(command).map(({ where, keys }) => (
         <section key={where}>
-          <h3 className="mb-1 font-medium">{where}</h3>
+          <h2 className="mb-1 font-medium">{where}</h2>
           <dl>
             {keys.map(({ does, keys, read, wide }) => (
               <div

@@ -50,37 +50,54 @@ describe("the size an image opens at", () => {
   });
 
   it.each([
-    // Width and height of the canvas in CSS pixels, and the screen's density.
-    ["an iPhone", 393, 244, 3],
-    ["a large iPhone", 440, 244, 3],
-    ["an older iPhone", 375, 244, 2],
-    ["a Pixel", 412, 244, 2.625],
-    ["a Galaxy", 360, 244, 3],
-    ["an iPad held upright", 820, 500, 2],
-    ["a narrow window", 900, 500, 1],
-  ])("fills the canvas of %s, in whole steps", (_, width, height, dpr) => {
-    const room = { width: width * dpr, height: height * dpr };
+    // Width and height of the canvas in the page's pixels, and the density.
+    ["an iPhone", 393, 244, 3, 2],
+    ["a large iPhone", 440, 244, 3, 2],
+    ["an older iPhone", 375, 244, 2, 1],
+    ["a Pixel", 412, 244, 2.625, 2],
+    ["a Galaxy", 360, 244, 3, 2],
+    ["an iPhone on its side", 852, 207, 3, 2],
+    ["an iPad held upright", 820, 500, 2, 2],
+    ["an iPad mini on its side", 773, 538, 2, 2],
+    ["an iPad Air on its side", 820, 614, 2, 2],
+    ["a 1366 × 768 laptop", 1006, 509, 1, 1],
+  ])(
+    "fills the canvas of %s, in whole steps",
+    (_, width, height, density, dot) => {
+      const canvas = { width, height, density };
+      const image = { width: 1800, height: 1200 };
+      const opening = openingScale(image, canvas);
+      const size = processedSize({ ...image, opening }, null);
+      // No more pixels than on a large screen.
+      expect(size.width).toBeLessThanOrEqual(OPENING_BOX.width);
+      expect(size.height).toBeLessThanOrEqual(OPENING_BOX.height);
+      expect(fitZoom(canvas, size, density)).toBe(dot);
+      const share = Math.max(
+        (size.width * dot) / (width * density),
+        (size.height * dot) / (height * density),
+      );
+      expect(share).toBeGreaterThan(0.95);
+      expect(share).toBeLessThan(0.97);
+      // An image that fits already is not enlarged.
+      expect(openingScale({ width: 200, height: 100 }, canvas)).toBe(1);
+    },
+  );
+
+  it.each([
+    ["a 1080p screen", 1560, 836, 1],
+    ["a laptop's", 1080, 767, 1],
+    ["a sharper laptop's", 1152, 720, 2],
+    ["one at 125%", 1176, 600, 1.25],
+    ["a 5K screen", 2200, 1171, 2],
+  ])("is the box's on %s", (_, width, height, density) => {
+    const canvas = { width, height, density };
     for (const image of [
       { width: 1800, height: 1200 },
       { width: 2000, height: 1125 },
       { width: 1500, height: 2000 },
     ]) {
-      const opening = openingScale(image, room);
-      const size = processedSize({ ...image, opening }, null);
-      // No more pixels than on a large screen.
-      expect(size.width).toBeLessThanOrEqual(OPENING_BOX.width);
-      expect(size.height).toBeLessThanOrEqual(OPENING_BOX.height);
-      const zoom = fitZoom({ width, height }, size, dpr);
-      expect(Number.isInteger(zoom)).toBe(true);
-      const share = Math.max(
-        (size.width * zoom) / room.width,
-        (size.height * zoom) / room.height,
-      );
-      expect(share).toBeGreaterThan(0.95);
-      expect(share).toBeLessThan(0.97);
+      expect(openingScale(image, canvas)).toBe(openingScale(image));
     }
-    // An image that fits already is not enlarged.
-    expect(openingScale({ width: 200, height: 150 }, room)).toBe(1);
   });
 
   it("is within the sizes the editor allows, whatever the image", () => {

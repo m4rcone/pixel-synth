@@ -9,28 +9,25 @@ type Size = { width: number; height: number };
  */
 export const OPENING_BOX = { width: 900, height: 560 } as const;
 
-/** The share of a small screen's canvas an image opens at: a thin margin. */
+/** The share of a canvas an image made to fill it takes: a thin margin. */
 const SHARE = 0.96;
 
 /**
  * The scale an image opens at, never enlarged: inside {@link OPENING_BOX},
- * or on a small screen, whose canvas has `room` for so many of its pixels,
- * at the size that fills that room in the fewest whole steps that still fit
- * the box. A phone's pixels are too small to see: there a dot takes 2 × 2.
+ * and inside the canvas that will show it, where that is the smaller one. A
+ * dot takes a pixel of the page there, or on a phone, whose canvas would
+ * leave too few of them, as many of the screen's as fill it within the box.
  */
 export function openingScale(
   { width, height }: Size,
-  room: Size | null = null,
+  canvas?: Size & { density: number },
 ): number {
-  let box: Size = OPENING_BOX;
-  if (room) {
-    const steps = Math.ceil(
-      Math.max(room.width / box.width, room.height / box.height),
-    );
-    box = {
-      width: (room.width * SHARE) / steps,
-      height: (room.height * SHARE) / steps,
-    };
-  }
-  return Math.min(1, box.width / width, box.height / height);
+  const box = Math.min(OPENING_BOX.width / width, OPENING_BOX.height / height);
+  if (!canvas) return Math.min(1, box);
+  const { density } = canvas;
+  // As large as the canvas, a dot to each of the screen's own pixels.
+  const full =
+    Math.min(canvas.width / width, canvas.height / height) * density * SHARE;
+  const dot = Math.min(Math.ceil(full / box), Math.max(1, Math.floor(density)));
+  return Math.min(1, box, full / dot);
 }
