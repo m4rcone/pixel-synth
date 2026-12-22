@@ -9,7 +9,7 @@ Run these in order from the repository root and stop at the first failure, repor
 3. `npm run typecheck`
 4. `npm run test:unit`
 5. `npm run build`
-6. `npm run perf:bundles` — include the table in the report
+6. `npm run perf:bundles -- --check` — include the table in the report
 7. `npm run test:e2e`
 
 Summarize: which steps passed, bundle sizes per route, and any failures with file:line.

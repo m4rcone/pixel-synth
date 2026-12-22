@@ -7,7 +7,7 @@ A free dithering editor that runs in the browser. Turn a photo or a GIF into hal
 **Live:** https://pixelsynth.art
 
 <p align="center">
-  <a href="https://pixelsynth.art/gallery/free-flight"><img src="public/gallery/free-flight-card.png" width="286" height="288" alt="An astronaut adrift over a planet, in large orange halftone dots on navy"></a>
+  <a href="https://pixelsynth.art/gallery/free-flight"><img src="public/gallery/free-flight-card.png" width="286" height="288" alt="An astronaut adrift over a planet, in large halftone dots of orange and navy"></a>
   <a href="https://pixelsynth.art/gallery/gazanias"><img src="public/gallery/gazanias-card.png" width="230" height="288" alt="Orange gazania flowers scattered over dark leaves, dithered with Atkinson in four colors"></a>
   <a href="https://pixelsynth.art/gallery/ameyoko"><img src="public/gallery/ameyoko-card.png" width="230" height="288" alt="The neon arch of Ameyoko market in Tokyo, at night, in the PICO-8 palette"></a>
 </p>
@@ -33,8 +33,8 @@ A free dithering editor that runs in the browser. Turn a photo or a GIF into hal
 ### Print
 
 - **Plates**: a ZIP with one file per ink (the four process inks, each color of a palette, each dot color of a 1-bit look) and the image they print, all in register; black for film positives and riso masters, or each in its ink's color; PNGs or SVGs.
-- **SVG**: a halftone's dots, lines and cross-hatches as smooth outlines, sharp at any size, with a layer per ink; any other look as the outline of its pixels.
-- **Print size**: a printed width in millimeters, centimeters or inches. The editor shows the size of one pixel and a halftone's ruling in LPI, suggests the enlargement that reaches 300 DPI, warns about marks under 0.5 mm, and every file saved carries the size.
+- **SVG**: a layer per ink, sharp at any size. A halftone in one dot color, CMYK or RGB comes out as smooth outlines of its dots or lines; any other look as the outline of its pixels.
+- **Print size**: a printed width in millimeters, centimeters or inches. The editor shows the size of one pixel and a halftone's ruling in LPI, suggests the enlargement that reaches 300 DPI, warns about marks under 0.5 mm, and PNGs, plates and SVGs are saved at that size.
 - **Misregistration**: each ink up to 8 px off its place, the way plates land on a risograph.
 - **Knock out a color**: leave a shirt's color out of the print; where it fades into the others the cut thins out into dots, with no soft edges.
 - **Seamless tile**: a result that repeats side by side without a seam, as it is or mirrored.
@@ -51,9 +51,9 @@ A free dithering editor that runs in the browser. Turn a photo or a GIF into hal
 
 ### Private, fast and accessible
 
-- **100% client-side**: every pixel is computed on your device; nothing is uploaded. Analytics count page views only.
+- **100% client-side**: every pixel is computed on your device; nothing is uploaded. Visits are counted without cookies. Only if you accept, Google Analytics also counts which tools are used (a file saved, a look applied), never the image.
 - **Fast**: a 4-megapixel image dithers in roughly 0.1–0.35 s on a recent laptop.
-- **Accessible**: works on desktop and mobile, fully keyboard-operable, respects reduced motion, axe-tested on every route.
+- **Accessible**: works on desktop and mobile, fully keyboard-operable, respects reduced motion, every kind of page tested with axe.
 
 ## Pages and links
 
@@ -62,7 +62,7 @@ A free dithering editor that runs in the browser. Turn a photo or a GIF into hal
 | `/`                  | The home: one picture drawn five ways, with the editor's own controls to try on it         |
 | `/editor`            | The editor                                                                                 |
 | `/effects`           | The effects: halftone, risograph, CMYK, 1-bit, pixel art, ASCII art, engraving, GIF        |
-| `/effects/<slug>`    | One effect: recipes to start from, how to make it, which file to save                      |
+| `/effects/<slug>`    | One effect: how to make it, settings to start from, which file to save                     |
 | `/algorithms`        | The 25 algorithms on one portrait, by family (`#algorithm-<slug>` anchors)                 |
 | `/algorithms/<slug>` | One guide per algorithm: its kernel or threshold matrix, where it does well                |
 | `/palettes`          | The palettes (`#palette-<id>` anchors)                                                     |
@@ -75,7 +75,7 @@ The editor accepts deep links, which can be combined:
 
 - `/editor?algorithm=<slug>` preselects an algorithm (e.g. `?algorithm=atkinson`)
 - `/editor?palette=<id>` switches to palette mode with that palette (e.g. `?palette=gameboy`)
-- `/editor?preset=pixel-art` applies the pixel art preset to the next image you load; `?preset=<id>` a curated look (e.g. `?preset=game-boy`)
+- `/editor?preset=pixel-art` applies the pixel art preset to the open image, or to the next one; `?preset=<id>` a curated look (e.g. `?preset=game-boy`)
 - `/editor?work=<slug>` opens a gallery work with its recipe (e.g. `?work=watermelon`)
 - `/editor?sample=1` opens the editor on the sample image; `?sample=animated` on the animated sample
 - `/editor?s=<code>` reopens the editor with shared settings (Share, in the top bar, copies one)
@@ -84,10 +84,10 @@ Every page has its own metadata, Open Graph image and structured data; `/sitemap
 
 ## How it works
 
-An image is decoded in the browser, scaled down to the processing size and handed to a Web Worker, which runs the pipeline on plain RGBA buffers:
+An image is decoded in the browser, at most 2000 px a side, and handed to a Web Worker, which runs the pipeline on plain RGBA buffers:
 
-1. **Downscale** by area averaging (alpha-aware, so cutouts keep clean edges).
-2. **Filters**: levels, contrast, saturation, sharpen, blur, noise, edges; then the negative and the color knockout.
+1. **Downscale** to the processing size by area averaging (alpha-aware, so cutouts keep clean edges).
+2. **Filters**: levels, sharpen, contrast, brightness, saturation, noise, blur, edges; then the negative and the color knockout.
 3. **Dither**: 1-bit with tone mapping, to a palette, per CMYK ink or per RGB light.
 
 The result stays at the processing resolution; the viewport and the export enlarge it nearest-neighbor, so every pixel remains a sharp block. The pipeline has no dependencies (typed arrays only) and lives in [`src/lib/editor/`](src/lib/editor/); the GIF and indexed-PNG encoders and the SVG and ZIP writers are written from scratch there too.
@@ -133,13 +133,23 @@ Then open http://localhost:3000.
 | `npm run test:e2e`                   | End-to-end, accessibility and SEO tests (Playwright). Starts a dev server on `PORT` (3000), or set `BASE_URL` to reuse a running one |
 | `npm run test:a11y`                  | Only the accessibility tests                                                                                                         |
 | `npm run perf:bundles`               | Per-route JavaScript size table (after `npm run build`)                                                                              |
-| `node scripts/generate-previews.mjs` | Regenerate the sample images and every preview with the current engine                                                               |
+| `node scripts/generate-previews.mjs` | Regenerate every derived image (gallery, figures, home, specimens, 404, icons) with the current engine                               |
+| `node scripts/editor-shot.mjs`       | Photograph the editor for the home, from a running site (`BASE_URL`)                                                                 |
+
+## Deployments
+
+Vercel builds every pushed branch as a preview, and `main` as the live site. A preview, or a staging domain pointed at a branch of the same Vercel project, is the same site with two differences:
+
+- It asks search engines to leave it out (`X-Robots-Tag: noindex`, in `next.config.ts`).
+- It has no Google Analytics and no cookie banner (`src/lib/analytics.ts`). To see the banner, build with `VERCEL_ENV=production npm run build`, then `npm start`; accepting it there counts your visit.
+
+Keep staging in the same Vercel project. In one of its own the branch would be the production, indexed and counted like the live site.
 
 ## Contributing
 
 Bug reports and ideas are welcome through the links above. For code changes:
 
-- Run the whole gate before opening a pull request: `lint:eslint`, `format:check`, `typecheck`, `test:unit`, `build` and `test:e2e`. CI runs the same steps on every pull request.
+- Run the whole gate before opening a pull request: `lint:eslint`, `format:check`, `typecheck`, `test:unit`, `build`, `perf:bundles -- --check` and `test:e2e`. CI runs the same steps on every pull request and on `main`, not on a pushed branch alone.
 - After changing the engine or a palette, run `node scripts/generate-previews.mjs` and commit the regenerated images; never edit them by hand.
 - After replacing a picture in `public/` by hand, run `node scripts/picture-versions.mjs`: it renews the version in the pictures' addresses, so browsers that saw the old one ask for the new.
 - Keep it light: ask before adding a runtime dependency, and prefer platform APIs (Canvas 2D, Workers).
@@ -150,5 +160,5 @@ Bug reports and ideas are welcome through the links above. For code changes:
 
 - Fonts: [Geist](https://github.com/vercel/geist-font), Geist Mono and Geist Pixel by Vercel, under the SIL Open Font License.
 - Pictures: scenes made for PixelSynth, many with CC0 models from [Poly Haven](https://polyhaven.com), and photographs and artworks in the public domain or under CC0. Each page of the gallery credits its own and links to the original.
-- Palette colors follow each system's reference (Pan Docs, NESdev, the PICO-8 manual, IBM's CGA and EGA documentation); imported palettes read Lospec's formats.
+- Palette colors follow the best-known reference for each: Lospec (Game Boy), Wikipedia's lists of hardware palettes (Game Boy Pocket, NES, Apple II, MSX), Philip "Pepto" Timmermann (Commodore 64), stencil.wiki (riso inks), the PICO-8 manual and IBM's CGA and EGA documentation. Imported palettes read Lospec's formats.
 - The dithering algorithms are credited to their authors on each algorithm page.
