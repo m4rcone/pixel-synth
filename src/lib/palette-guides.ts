@@ -1172,17 +1172,9 @@ export function getPaletteGuide(slug: string) {
   return bySlug.get(slug);
 }
 
-/** The guide page covering a preset, if it has one. */
-export function guideForPalette(id: string) {
-  return byPalette.get(id);
-}
-
 /** The id of the /palettes section that holds a group: "consoles-computers". */
 export const paletteGroupId = (group: PaletteGroup) =>
   group.toLowerCase().replace(/[^a-z]+/g, "-");
-
-export const paletteGroupHref = (group: PaletteGroup) =>
-  `/palettes#group-${paletteGroupId(group)}`;
 
 /** Where to link a palette: its guide page, or its card on /palettes. */
 export function paletteHref(id: string) {

@@ -14,15 +14,13 @@ const FEW_SWATCHES = 6;
 export function RecipePanel({
   settings,
   size,
-  className,
 }: {
   settings: EditorSettings;
   /** The size it is dithered at. */
   size: { width: number; height: number };
-  className?: string;
 }) {
   return (
-    <div className={cn("divide-line border-line divide-y border-y", className)}>
+    <div className="divide-line border-line divide-y border-y">
       {recipeSections(settings, size).map(({ name, rows }) => (
         <div
           key={name}

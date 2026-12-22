@@ -7,7 +7,6 @@ import {
   SCREEN_LIMITS,
 } from "@/lib/editor/settings";
 import { decodeSettings, SHARE_PARAM } from "@/lib/editor/share";
-import { getEffect } from "@/lib/effects";
 import {
   isStart,
   STAGE_LOOKS,
@@ -83,7 +82,6 @@ describe.each(STAGE_LOOKS)("the stage's $id", (look) => {
     const { scale } = stageSettings(look, stageStart(look));
     expect(width).toBe(STAGE_PHOTO.width * scale!);
     expect(height).toBe(STAGE_PHOTO.height * scale!);
-    expect(getEffect(look.effect)).toBeDefined();
   });
 });
 

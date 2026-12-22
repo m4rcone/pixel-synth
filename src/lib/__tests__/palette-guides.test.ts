@@ -4,11 +4,10 @@ import { faqAnswerText, faqStructuredData } from "@/lib/faq";
 import {
   getPaletteGuide,
   gplFile,
-  guideForPalette,
   hexCodes,
   hexFile,
   PALETTE_GUIDES,
-  paletteGroupHref,
+  paletteGroupId,
   paletteGuideTitle,
   paletteHref,
 } from "@/lib/palette-guides";
@@ -81,27 +80,24 @@ describe("palette guide links", () => {
   });
 
   it("links presets to their guide, others to their card", () => {
-    expect(guideForPalette("gameboy-pocket")?.slug).toBe("game-boy");
     expect(paletteHref("gameboy")).toBe("/palettes/game-boy");
+    expect(paletteHref("gameboy-pocket")).toBe("/palettes/game-boy");
     expect(paletteHref("grayscale-4")).toBe("/palettes#palette-grayscale-4");
   });
 
   it("gives the hex codes of every preset, on its page or on its card", () => {
     for (const { id, colors } of PALETTE_PRESETS) {
-      if (guideForPalette(id)) continue;
+      if (!paletteHref(id).includes("#")) continue;
       for (const color of colors) {
         expect(paletteDescription(id)).toContain(color.toUpperCase());
       }
     }
   });
 
-  it("links groups to their section of /palettes", () => {
-    expect(paletteGroupHref("Consoles & computers")).toBe(
-      "/palettes#group-consoles-computers",
-    );
-    expect(paletteGroupHref("Print & photo")).toBe(
-      "/palettes#group-print-photo",
-    );
-    expect(paletteGroupHref("Dynamic")).toBe("/palettes#group-dynamic");
+  // #group-<id>, public.
+  it("keeps the anchors of the sections of /palettes", () => {
+    expect(paletteGroupId("Consoles & computers")).toBe("consoles-computers");
+    expect(paletteGroupId("Print & photo")).toBe("print-photo");
+    expect(paletteGroupId("Dynamic")).toBe("dynamic");
   });
 });

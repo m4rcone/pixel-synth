@@ -13,7 +13,6 @@ const twMerge = extendTailwindMerge({
         "text-readout",
         "text-ui",
         "text-eyebrow",
-        "text-hero",
         "text-display",
         "text-title",
         "text-heading",

@@ -20,15 +20,9 @@ export function LogoMark({ className }: { className?: string }) {
 }
 
 /** Mark + wordmark. The visible name doubles as the link's accessible name. */
-export function Logo({
-  className,
-  wordmarkClassName,
-}: {
-  className?: string;
-  wordmarkClassName?: string;
-}) {
+export function Logo({ wordmarkClassName }: { wordmarkClassName?: string }) {
   return (
-    <span className={cn("flex items-center gap-2.5", className)}>
+    <span className="flex items-center gap-2.5">
       <LogoMark className="max-md:size-4.5" />
       <span
         className={cn(

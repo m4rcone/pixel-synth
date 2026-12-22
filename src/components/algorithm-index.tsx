@@ -35,7 +35,6 @@ export function AlgorithmIndex({
   families,
   size,
   swatches,
-  heading: Heading = "h3",
   children,
 }: {
   families: IndexFamily[];
@@ -43,7 +42,6 @@ export function AlgorithmIndex({
   size: { width: number; height: number };
   /** The sprite of gray ramps, one per algorithm. */
   swatches: { src: string; width: number; height: number };
-  heading?: "h2" | "h3";
   /** The title, above the portrait. */
   children?: ReactNode;
 }) {
@@ -117,12 +115,12 @@ export function AlgorithmIndex({
       <div ref={list} className="flex flex-col gap-9 lg:col-span-6">
         {families.map((family) => (
           <section key={family.id} aria-labelledby={`family-${family.id}`}>
-            <Heading
+            <h3
               id={`family-${family.id}`}
               className="text-section text-fg-muted pb-2.5"
             >
               {family.name}
-            </Heading>
+            </h3>
             <ul className="border-line border-b">
               {family.entries.map((entry) => (
                 <li

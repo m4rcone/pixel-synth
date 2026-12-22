@@ -89,7 +89,7 @@ export function PaletteCell({
 }
 
 /** Every palette, edge to edge. */
-export function PaletteWall({ heading = "h3" }: { heading?: "h2" | "h3" }) {
+export function PaletteWall() {
   return (
     <ul className="grid grid-cols-2 md:grid-cols-4">
       {PALETTE_PRESETS.map(({ id, name, colors }) => (
@@ -100,7 +100,7 @@ export function PaletteWall({ heading = "h3" }: { heading?: "h2" | "h3" }) {
           href={paletteHref(id)}
           picture={{ ...pictureOf(id), alt: paletteAlt(id, name) }}
           colors={colors}
-          heading={heading}
+          heading="h3"
         />
       ))}
     </ul>

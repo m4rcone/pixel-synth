@@ -48,7 +48,6 @@ export type AlgorithmInfo = {
   /** Compact name for tight UI (selects, steppers, footer). */
   shortName: string;
   category: AlgorithmCategory;
-  era: "classic" | "modern";
   description: string;
   /**
    * How involved the method is, not its speed: "low" for a fixed threshold
@@ -92,7 +91,6 @@ export const ALGORITHMS = [
     name: "Floyd–Steinberg",
     shortName: "Floyd–Steinberg",
     category: "error-diffusion",
-    era: "classic",
     description:
       "Diffuses the quantization error across 4 neighboring pixels. Produces smooth and detailed results with an excellent balance between quality and performance.",
     complexity: "medium",
@@ -104,7 +102,6 @@ export const ALGORITHMS = [
     name: "Jarvis, Judice, and Ninke (JJN)",
     shortName: "Jarvis–Judice–Ninke",
     category: "error-diffusion",
-    era: "classic",
     description:
       "Spreads the error over 12 neighbors for smoother, more natural textures, at a slower speed.",
     complexity: "medium",
@@ -116,7 +113,6 @@ export const ALGORITHMS = [
     name: "Stucki",
     shortName: "Stucki",
     category: "error-diffusion",
-    era: "classic",
     description:
       "The reach of JJN with weights that are powers of two. Produces sharper results with excellent detail preservation.",
     complexity: "medium",
@@ -128,7 +124,6 @@ export const ALGORITHMS = [
     name: "Burkes",
     shortName: "Burkes",
     category: "error-diffusion",
-    era: "classic",
     description:
       "A faster variant of Stucki with comparable quality. Uses diffusion across two lines for efficient processing.",
     complexity: "medium",
@@ -140,7 +135,6 @@ export const ALGORITHMS = [
     name: "Sierra",
     shortName: "Sierra",
     category: "error-diffusion",
-    era: "classic",
     description:
       "Balances quality and performance with a three-line diffusion. Produces natural and crisp textures.",
     complexity: "medium",
@@ -152,7 +146,6 @@ export const ALGORITHMS = [
     name: "Two-Row Sierra",
     shortName: "Two-Row Sierra",
     category: "error-diffusion",
-    era: "classic",
     description:
       "Reduced version of Sierra using two diffusion rows. Faster execution with slight quality loss.",
     complexity: "medium",
@@ -164,7 +157,6 @@ export const ALGORITHMS = [
     name: "Sierra Lite",
     shortName: "Sierra Lite",
     category: "error-diffusion",
-    era: "classic",
     description:
       "Lightweight and fast variant of Sierra, ideal for real-time applications or previews.",
     complexity: "medium",
@@ -176,7 +168,6 @@ export const ALGORITHMS = [
     name: "Atkinson",
     shortName: "Atkinson",
     category: "error-diffusion",
-    era: "classic",
     description:
       "Passes on only 3/4 of the error, so highlights and shadows clip to clean white and black. The crisp, stippled look of the early Macintosh.",
     complexity: "medium",
@@ -188,7 +179,6 @@ export const ALGORITHMS = [
     name: "Dot Diffusion",
     shortName: "Dot Diffusion",
     category: "error-diffusion",
-    era: "classic",
     description:
       "Settles pixels in the order of an 8×8 class matrix and hands each error to the neighbors still to come. An even, worm-free texture whose changes stay local.",
     complexity: "medium",
@@ -200,7 +190,6 @@ export const ALGORITHMS = [
     name: "Riemersma",
     shortName: "Riemersma",
     category: "error-diffusion",
-    era: "modern",
     description:
       "Walks the image along a Hilbert curve and corrects each pixel by the error of the last 16. No row streaks: an organic, slightly clumpy grain.",
     complexity: "medium",
@@ -212,7 +201,6 @@ export const ALGORITHMS = [
     name: "Ostromoukhov",
     shortName: "Ostromoukhov",
     category: "error-diffusion",
-    era: "modern",
     description:
       "Error diffusion with weights that change with the gray level, tuned so every tone comes out as blue noise. Floyd–Steinberg's detail without its worms.",
     complexity: "medium",
@@ -224,7 +212,6 @@ export const ALGORITHMS = [
     name: "Bayer 2×2",
     shortName: "Bayer 2×2",
     category: "ordered",
-    era: "classic",
     description:
       "Smallest Bayer matrix. Produces visible patterns and a distinct pixelated look.",
     complexity: "low",
@@ -236,7 +223,6 @@ export const ALGORITHMS = [
     name: "Bayer 4×4",
     shortName: "Bayer 4×4",
     category: "ordered",
-    era: "classic",
     description:
       "Common Bayer matrix. Strikes a balance between smoothness and perceptible patterning.",
     complexity: "low",
@@ -248,7 +234,6 @@ export const ALGORITHMS = [
     name: "Bayer 8×8",
     shortName: "Bayer 8×8",
     category: "ordered",
-    era: "classic",
     description:
       "Larger Bayer matrix that minimizes visible patterns, resulting in smoother gradients.",
     complexity: "low",
@@ -260,7 +245,6 @@ export const ALGORITHMS = [
     name: "Clustered Dot (Halftone Ordered)",
     shortName: "Clustered Dot",
     category: "ordered",
-    era: "classic",
     description:
       "Groups pixels to simulate offset printing. Ideal for ink-dot or halftone-style appearances.",
     complexity: "low",
@@ -272,7 +256,6 @@ export const ALGORITHMS = [
     name: "Blue Noise",
     shortName: "Blue Noise",
     category: "ordered",
-    era: "modern",
     description:
       "Compares each pixel with a tiled blue-noise threshold matrix. Dots spread evenly with no visible grid, for a fine, natural grain.",
     complexity: "high",
@@ -284,7 +267,6 @@ export const ALGORITHMS = [
     name: "Knoll Pattern Dither",
     shortName: "Knoll",
     category: "ordered",
-    era: "modern",
     description:
       "For palettes: mixes 16 palette colors that average to each pixel and lets a Bayer matrix pick one. Ordered dithering that keeps colors true; in 1-bit it is Bayer 4×4.",
     complexity: "high",
@@ -298,7 +280,6 @@ export const ALGORITHMS = [
     name: "Yliluoma Ordered Dither",
     shortName: "Yliluoma",
     category: "ordered",
-    era: "modern",
     description:
       "For palettes: finds the two colors and the mix that best match each pixel, then an 8×8 Bayer matrix lays them out. Clean, low-noise patterns; in 1-bit it is Bayer 8×8.",
     complexity: "high",
@@ -312,7 +293,6 @@ export const ALGORITHMS = [
     name: "Random Dither",
     shortName: "Random",
     category: "noise",
-    era: "modern",
     description:
       "Compares each pixel with a random threshold, for a coarse, grainy texture.",
     complexity: "low",
@@ -324,7 +304,6 @@ export const ALGORITHMS = [
     name: "Void-and-Cluster",
     shortName: "Void-and-Cluster",
     category: "noise",
-    era: "modern",
     description:
       "Generates a procedurally balanced distribution of dots and voids. Produces a smooth, organic texture.",
     complexity: "high",
@@ -336,7 +315,6 @@ export const ALGORITHMS = [
     name: "Halftone",
     shortName: "Halftone",
     category: "screen",
-    era: "classic",
     description:
       "Round, elliptical, square, diamond or cross-shaped dots on an angled grid that grow with the shadows, like newsprint. Set the screen size and angle.",
     complexity: "medium",
@@ -348,7 +326,6 @@ export const ALGORITHMS = [
     name: "Line Screen",
     shortName: "Line Screen",
     category: "screen",
-    era: "classic",
     description:
       "Parallel lines whose thickness follows the tone, like an engraving or a banknote. Set the line spacing and angle, let the light lift the lines like an oscilloscope, or make them wave.",
     complexity: "medium",
@@ -360,7 +337,6 @@ export const ALGORITHMS = [
     name: "Cross-Hatch",
     shortName: "Cross-Hatch",
     category: "screen",
-    era: "classic",
     description:
       "Parallel lines that thicken with the tone, crossed by a second set in the shadows, like a pen drawing or an etching. Set the line spacing and angle.",
     complexity: "medium",
@@ -372,7 +348,6 @@ export const ALGORITHMS = [
     name: "ASCII",
     shortName: "ASCII",
     category: "ascii",
-    era: "classic",
     description:
       "Turns the image into characters: each cell takes the one whose ink matches its tone, from a ramp like .:-=+*#%@, block shades, digits, your own characters or your text.",
     complexity: "low",
@@ -384,7 +359,6 @@ export const ALGORITHMS = [
     name: "Edge ASCII",
     shortName: "Edge ASCII",
     category: "ascii",
-    era: "modern",
     description:
       "ASCII with drawn outlines: cells an edge crosses take the line character that follows it (| / - \\), the rest shade by tone.",
     complexity: "medium",
@@ -429,10 +403,6 @@ export function unmixedAlgorithm(algorithm: AlgorithmInfo): Algorithm | null {
 /** Name before the word "dithering": "Random Dither" reads "Random". */
 export function ditheringName(algorithm: Pick<AlgorithmInfo, "name">) {
   return algorithm.name.replace(/ Dither$/, "");
-}
-
-export function getCategoryName(category: AlgorithmCategory) {
-  return getCategory(category).name;
 }
 
 export function algorithmsByCategory() {

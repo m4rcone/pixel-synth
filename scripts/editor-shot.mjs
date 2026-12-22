@@ -37,9 +37,10 @@ async function shoot(name, viewport, density, prepare) {
   await page.goto(base + LINK);
   await page.getByRole("button", { name: "Export", exact: true }).waitFor();
   await prepare?.(page);
-  // The link's toast, and the badge of a development server.
+  // The toast that says the work opened, and the badge of a development
+  // server.
   await page.addStyleTag({
-    content: "nextjs-portal, [data-sonner-toaster] { display: none }",
+    content: 'nextjs-portal, [role="status"].fixed { display: none }',
   });
   await page.waitForTimeout(1500);
   const file = `${name}${density > 1 ? `@${density}x` : ""}.webp`;

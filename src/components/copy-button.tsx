@@ -8,13 +8,11 @@ import { Button } from "@/components/ui/button";
 export function CopyButton({
   text,
   copied,
-  className,
   children,
 }: {
   text: string;
   /** Announced once copied: "4 hex codes copied". */
   copied: string;
-  className?: string;
   children: ReactNode;
 }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -31,7 +29,6 @@ export function CopyButton({
         type="button"
         variant="quiet"
         size="sm"
-        className={className}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(text);

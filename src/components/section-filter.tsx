@@ -14,7 +14,6 @@ import {
 import { flushSync } from "react-dom";
 import { Chip } from "@/components/ui/chip";
 import { hashTarget } from "@/lib/hash-target";
-import { cn } from "@/lib/utils";
 
 type FilterOption = {
   /** The `value` of the section it shows. */
@@ -74,15 +73,12 @@ export function SectionFilterBar({
   label,
   options,
   total,
-  note,
 }: {
   /** Accessible name of the toggles: "Show algorithms". */
   label: string;
   options: FilterOption[];
   /** Shown beside All. */
   total?: number;
-  /** A remark at the end of the bar, from lg. */
-  note?: ReactNode;
 }) {
   const [selected, setSelected] = useContext(FilterContext);
   const shown = options.find((option) => option.id === selected);
@@ -107,10 +103,7 @@ export function SectionFilterBar({
         role="group"
         aria-label={label}
         // Scrolls sideways on phones, edge to edge.
-        className={cn(
-          "pl-page pr-page flex min-w-0 flex-1 gap-2 overflow-x-auto py-4",
-          note && "lg:pr-6",
-        )}
+        className="pl-page pr-page flex min-w-0 flex-1 gap-2 overflow-x-auto py-4"
       >
         <Chip pressed={!selected} onClick={() => pick(null)}>
           All {total !== undefined && <Count>{total}</Count>}
@@ -125,11 +118,6 @@ export function SectionFilterBar({
           </Chip>
         ))}
       </div>
-      {note && (
-        <p className="text-readout text-fg-muted pr-page shrink-0 max-lg:hidden">
-          {note}
-        </p>
-      )}
       <p role="status" className="sr-only">
         {shown?.status}
       </p>

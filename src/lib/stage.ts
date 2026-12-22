@@ -16,7 +16,6 @@ import {
   PIXELS,
   type Readout,
 } from "@/lib/editor/readouts";
-import type { EffectId } from "@/lib/effects";
 import type { PaletteId } from "@/lib/palettes";
 
 /**
@@ -66,8 +65,6 @@ const OUTPUT_SIZE: Readout = {
 
 export type StageLook = {
   id: "ink" | "dots" | "lines" | "letters" | "pixels";
-  /** The effect it is a look of, for its page. */
-  effect: EffectId;
   /** What it does, under the headline. */
   line: string;
   sliders: readonly StageSlider[];
@@ -80,7 +77,6 @@ export type StageLook = {
 export const STAGE_LOOKS: readonly StageLook[] = [
   {
     id: "ink",
-    effect: "risograph",
     line: "Riso blue, pink and black, dithered with Floyd–Steinberg.",
     sliders: [
       {
@@ -105,7 +101,6 @@ export const STAGE_LOOKS: readonly StageLook[] = [
   },
   {
     id: "dots",
-    effect: "halftone",
     line: "A halftone screen of round dots, in navy and orange.",
     sliders: [
       {
@@ -130,7 +125,6 @@ export const STAGE_LOOKS: readonly StageLook[] = [
   },
   {
     id: "lines",
-    effect: "engraving",
     line: "A line screen whose lines rise where the picture is brighter.",
     sliders: [
       {
@@ -155,7 +149,6 @@ export const STAGE_LOOKS: readonly StageLook[] = [
   },
   {
     id: "letters",
-    effect: "ascii-art",
     line: "ASCII characters picked by tone. Type your own words and it draws with those.",
     sliders: [
       {
@@ -172,7 +165,6 @@ export const STAGE_LOOKS: readonly StageLook[] = [
   },
   {
     id: "pixels",
-    effect: "pixel-art",
     line: "Four colors on a Bayer 4×4 grid, at a quarter of the size.",
     sliders: [
       {
