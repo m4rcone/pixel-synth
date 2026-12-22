@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
   type CSSProperties,
   type Dispatch,
@@ -12,6 +13,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Chip } from "@/components/ui/chip";
+import { hashTarget } from "@/lib/hash-target";
 import { cn } from "@/lib/utils";
 
 type FilterOption = {
@@ -37,21 +39,37 @@ export function SectionFilter({ children }: { children: ReactNode }) {
 
   // A link to something the filter hides shows every section again.
   useEffect(() => {
-    const reveal = () => {
-      const id = decodeURIComponent(window.location.hash.slice(1));
-      const target = id && document.getElementById(id);
-      if (!target || !target.closest("section[hidden]")) return;
+    const reveal = (hash: string) => {
+      const target = hashTarget(hash);
+      if (!target?.closest("section[hidden]")) return;
       flushSync(() => setSelected(null));
       target.scrollIntoView();
     };
-    window.addEventListener("hashchange", reveal);
-    return () => window.removeEventListener("hashchange", reveal);
+    const onHashChange = () => reveal(window.location.hash);
+    // Next follows the site's own links, without a hashchange.
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element).closest("a");
+      if (event.defaultPrevented && link?.pathname === window.location.pathname)
+        reveal(link.hash);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("click", onClick);
+    };
   }, [setSelected]);
 
   return <FilterContext value={state}>{children}</FilterContext>;
 }
 
-/** One toggle per section, plus All; the sections stay in the page. */
+/** Where a page's entry in the browser's history keeps the option picked. */
+const KEPT = "sectionFilter";
+
+/**
+ * One toggle per section, plus All; the sections stay in the page. Back on
+ * it, or after a reload, the one picked still is.
+ */
 export function SectionFilterBar({
   label,
   options,
@@ -69,6 +87,20 @@ export function SectionFilterBar({
   const [selected, setSelected] = useContext(FilterContext);
   const shown = options.find((option) => option.id === selected);
 
+  // Before the browser goes back to the place one left: the page has to be
+  // as long as it was.
+  useLayoutEffect(() => {
+    const kept = window.history.state?.[KEPT];
+    if (options.some(({ id }) => id === kept)) setSelected(kept);
+    // Only as the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function pick(id: string | null) {
+    setSelected(id);
+    window.history.replaceState({ ...window.history.state, [KEPT]: id }, "");
+  }
+
   return (
     <div className="border-line flex items-center border-y">
       <div
@@ -80,14 +112,14 @@ export function SectionFilterBar({
           note && "lg:pr-6",
         )}
       >
-        <Chip pressed={!selected} onClick={() => setSelected(null)}>
+        <Chip pressed={!selected} onClick={() => pick(null)}>
           All {total !== undefined && <Count>{total}</Count>}
         </Chip>
         {options.map((option) => (
           <Chip
             key={option.id}
             pressed={selected === option.id}
-            onClick={() => setSelected(option.id)}
+            onClick={() => pick(option.id)}
           >
             {option.name} <Count>{option.count}</Count>
           </Chip>
