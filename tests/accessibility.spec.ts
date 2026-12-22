@@ -367,8 +367,10 @@ test.describe("accessibility", () => {
 
     await page
       .getByRole("button", { name: "Reset contrast to default" })
-      .click();
+      .press("Enter");
     await expect(contrast).toHaveAttribute("aria-valuetext", "0.00");
+    // The button went; the focus didn't.
+    await expect(contrast).toBeFocused();
   });
 
   test("landing instrument and GIFs are operable without a pointer", async ({

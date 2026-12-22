@@ -54,6 +54,7 @@ export function SliderField({
   // double-click on the line has already moved the knob, a step the reset
   // takes the place of.
   const beforePress = useRef([committed, committed]);
+  const slot = useRef<HTMLSpanElement>(null);
 
   const header = (
     <div className="flex h-6 items-center justify-between gap-2">
@@ -67,7 +68,13 @@ export function SliderField({
         {!disabled && !locked && !isDefault && (
           <button
             type="button"
-            onClick={() => onCommit(defaultValue)}
+            onClick={() => {
+              onCommit(defaultValue);
+              // The button goes with the change: the knob takes its focus.
+              slot.current
+                ?.querySelector<HTMLElement>('[role="slider"]')
+                ?.focus();
+            }}
             aria-label={`Reset ${label.toLowerCase()} to default`}
             // Above the slider's target, which reaches over this row.
             className="text-fg-muted hover:text-fg-strong hover:bg-hover focus-visible:outline-focus relative z-1 grid size-6 place-items-center rounded-md transition-colors focus-visible:outline-2"
@@ -97,6 +104,7 @@ export function SliderField({
 
   const slider = (
     <Slider
+      ref={slot}
       id={id}
       aria-labelledby={labelId}
       aria-valuetext={format(value)}

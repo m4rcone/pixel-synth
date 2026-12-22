@@ -78,8 +78,6 @@ export function OutputControls() {
 
       {source && size && (
         <WidthField
-          // Remount when the size changes elsewhere so the draft resyncs.
-          key={`${source.pixels.width}-${size.width}-${size.height}`}
           width={size.width}
           height={size.height}
           minWidth={sized(0).width}
@@ -189,7 +187,6 @@ function PrintControls() {
               Width
             </Label>
             <PrintWidthField
-              key={`${print.width}-${print.unit}`}
               print={print}
               onCommit={(width) => setPrint({ ...print, width })}
             />
@@ -225,6 +222,17 @@ function PrintControls() {
   );
 }
 
+/**
+ * What is typed in a number field until it is submitted. A value that
+ * changes elsewhere takes its place: in the same field, as a new one would
+ * lose the focus of whoever submits with Enter.
+ */
+function useDraft(value: number) {
+  const [draft, setDraft] = useState({ value, text: String(value) });
+  if (draft.value !== value) setDraft({ value, text: String(value) });
+  return [draft.text, (text: string) => setDraft({ value, text })] as const;
+}
+
 /** The print width, typed; the unit beside it. */
 function PrintWidthField({
   print,
@@ -233,7 +241,7 @@ function PrintWidthField({
   print: PrintSize;
   onCommit: (width: number) => void;
 }) {
-  const [draft, setDraft] = useState(String(print.width));
+  const [draft, setDraft] = useDraft(print.width);
 
   function submit() {
     const width = clampPrintWidth(Number.parseFloat(draft), print.unit);
@@ -283,7 +291,7 @@ function WidthField({
   sized: (width: number) => { scale: number; width: number };
   onCommit: (scale: number) => void;
 }) {
-  const [draft, setDraft] = useState(String(width));
+  const [draft, setDraft] = useDraft(width);
 
   function submit() {
     const value = Number.parseInt(draft, 10);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { DEFAULT_SETTINGS, type ColorSettings } from "@/lib/editor/settings";
@@ -121,6 +121,9 @@ function PaletteControls({
   const { color } = settings;
   // Announces the last import; cleared once the colors are edited.
   const [imported, setImported] = useState("");
+  // Extract and Edit go once pressed: the focus moves to the palette they
+  // set, just before the controls that come with it.
+  const select = useRef<HTMLButtonElement>(null);
 
   // Colors to show: the preset, the custom list, or what the last render
   // extracted from the image.
@@ -146,7 +149,7 @@ function PaletteControls({
           }}
           disabled={disabled}
         >
-          <SelectTrigger id="palette" className="w-full">
+          <SelectTrigger ref={select} id="palette" className="w-full">
             <SelectValue placeholder="Choose a palette" />
           </SelectTrigger>
           <SelectContent>
@@ -250,6 +253,7 @@ function PaletteControls({
               onClick={() => {
                 setImported("");
                 setColor({ palette: "extracted", match: "color" });
+                select.current?.focus({ preventScroll: true });
               }}
             >
               Extract from image
@@ -260,12 +264,13 @@ function PaletteControls({
               variant="outline"
               size="sm"
               disabled={disabled || shown.length < MIN_PALETTE_COLORS}
-              onClick={() =>
+              onClick={() => {
                 setColor({
                   palette: "custom",
                   custom: shown.slice(0, MAX_PALETTE_COLORS),
-                })
-              }
+                });
+                select.current?.focus({ preventScroll: true });
+              }}
             >
               Edit colors
             </Button>
@@ -315,11 +320,17 @@ function CustomPaletteEditor({
   const settle = useDebouncedCallback(() => render?.(), 150, {
     flushOnExit: true,
   });
+  const list = useRef<HTMLUListElement>(null);
+  /** For a button that goes with its own change, once it is in. */
+  const focusColor = (index: number) =>
+    requestAnimationFrame(() =>
+      list.current?.querySelectorAll("input")[index]?.focus(),
+    );
 
   return (
     <fieldset className="flex flex-col gap-2" disabled={disabled}>
       <legend className="text-label text-fg-muted mb-2">Custom colors</legend>
-      <ul className="flex flex-wrap gap-2">
+      <ul ref={list} className="flex flex-wrap gap-2">
         {colors.map((color, index) => (
           <li key={index} className="group relative">
             <label className="sr-only" htmlFor={`custom-color-${index}`}>
@@ -338,7 +349,17 @@ function CustomPaletteEditor({
             {colors.length > MIN_PALETTE_COLORS && (
               <button
                 type="button"
-                onClick={() => onCommit(colors.filter((_, i) => i !== index))}
+                onClick={() => {
+                  const rest = colors.filter((_, i) => i !== index);
+                  onCommit(rest);
+                  // The next color takes over the button, but for the last
+                  // one, or at the fewest colors, which have none.
+                  if (
+                    index === rest.length ||
+                    rest.length <= MIN_PALETTE_COLORS
+                  )
+                    focusColor(Math.min(index, rest.length - 1));
+                }}
                 aria-label={`Remove color ${index + 1}`}
                 // 20px, with a 24px hit area (WCAG 2.5.8); always shown on
                 // touch screens, where there is no hover to reveal it.
@@ -353,7 +374,11 @@ function CustomPaletteEditor({
           <li>
             <button
               type="button"
-              onClick={() => onCommit([...colors, colors.at(-1) ?? "#ffffff"])}
+              onClick={() => {
+                onCommit([...colors, colors.at(-1) ?? "#ffffff"]);
+                if (colors.length + 1 >= MAX_PALETTE_COLORS)
+                  focusColor(colors.length);
+              }}
               aria-label="Add color"
               className="border-input text-fg-muted hover:text-fg-strong hover:border-fg-muted focus-visible:ring-focus grid size-8 place-items-center rounded-md border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed"
             >

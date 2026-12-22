@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { MAX_PALETTE_COLORS, MIN_PALETTE_COLORS } from "../src/lib/palettes";
 
-/** How the inspector's controls answer to the mouse. */
+/** How the inspector's controls answer to the mouse and the keyboard. */
 
 const live = (page: Page) => page.locator('[aria-live="polite"]');
 const slider = (page: Page, name: string) =>
@@ -103,4 +104,80 @@ test("a double-click on a slider resets it in one step", async ({ page }) => {
   await undo(page).click();
   await expect(diffusion).toHaveAttribute("aria-valuenow", "1");
   await expect(undo(page)).toBeDisabled();
+});
+
+test("a button that goes with its own change hands the focus on", async ({
+  page,
+}) => {
+  await openSample(page, "&palette=pico8");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+
+  const palette = page.getByRole("combobox", { name: "Palette" });
+  await button("Extract from image").press("Enter");
+  await expect(palette).toHaveText("From image");
+  await expect(palette).toBeFocused();
+  await expect(live(page)).toContainText("Rendered image is ready");
+  await button("Edit colors").press("Enter");
+  await expect(palette).toHaveText("Custom");
+  await expect(palette).toBeFocused();
+
+  const color = (n: number) => page.getByLabel(`Color ${n}`, { exact: true });
+  const importColors = async (count: number) => {
+    await button("Import").click();
+    const dialog = page.getByRole("dialog", { name: "Import a palette" });
+    const colors = Array.from({ length: count }, (_, n) => `#2040${n + 10}`);
+    await dialog.getByLabel("Colors").fill(colors.join(" "));
+    await dialog.getByRole("button", { name: "Import colors" }).click();
+    await expect(color(count)).toBeVisible();
+    await expect(color(count + 1)).toHaveCount(0);
+  };
+  await importColors(MAX_PALETTE_COLORS - 1);
+  await button("Add color").press("Enter");
+  await expect(button("Add color")).toHaveCount(0);
+  await expect(color(MAX_PALETTE_COLORS)).toBeFocused();
+
+  await importColors(MIN_PALETTE_COLORS + 2);
+  // The next color takes the button over, but there is none after the last.
+  await button("Remove color 2").press("Enter");
+  await expect(color(MIN_PALETTE_COLORS + 2)).toHaveCount(0);
+  await expect(button("Remove color 2")).toBeFocused();
+  await importColors(MIN_PALETTE_COLORS + 2);
+  await button(`Remove color ${MIN_PALETTE_COLORS + 2}`).press("Enter");
+  await expect(color(MIN_PALETTE_COLORS + 1)).toBeFocused();
+  // At the fewest colors, no button is left.
+  await button("Remove color 1").press("Enter");
+  await expect(button("Remove color 1")).toHaveCount(0);
+  await expect(color(1)).toBeFocused();
+});
+
+test("a typed size is submitted with Enter, and typed again", async ({
+  page,
+}) => {
+  await openSample(page);
+  const size = page.getByLabel("Output size");
+  await size.fill("900");
+  await size.press("Enter");
+  await expect(page.locator("#output-height")).toHaveText("× 600 px");
+  await expect(size).toBeFocused();
+  // What can't be asked for comes back to what is.
+  await size.fill("");
+  await size.press("Enter");
+  await expect(size).toHaveValue("900");
+  await size.fill("99999");
+  await size.press("Enter");
+  await expect(size).toHaveValue("1800");
+  await expect(size).toBeFocused();
+  // It follows the size when that changes elsewhere.
+  await undo(page).click();
+  await expect(size).toHaveValue("900");
+
+  await page.getByRole("checkbox", { name: "Print size" }).click();
+  const width = page.getByRole("spinbutton", { name: "Width" });
+  await width.fill("6");
+  await width.press("Enter");
+  await expect(page.locator("#print-readout")).toContainText("6 × 4 in");
+  await expect(width).toBeFocused();
+  await page.getByRole("button", { name: "cm", exact: true }).click();
+  await expect(width).toHaveValue("15.2");
 });
