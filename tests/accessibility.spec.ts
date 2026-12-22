@@ -310,6 +310,18 @@ test.describe("accessibility", () => {
     await expectNoAccessibilityViolations(page);
   });
 
+  test("the question before leaving has no axe violations", async ({
+    page,
+  }) => {
+    await page.goto("/editor");
+    await uploadTinyImage(page);
+    await page.getByRole("link", { name: "PixelSynth home" }).click();
+    await expect(
+      page.getByRole("alertdialog", { name: "Leave without saving?" }),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+
   test("CMYK controls have no axe violations", async ({ page }) => {
     await page.goto("/editor?algorithm=halftone");
     await uploadTinyImage(page);

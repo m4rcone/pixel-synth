@@ -7,3 +7,14 @@ export const NAV_ITEMS = [
 ] as const;
 
 export type NavId = (typeof NAV_ITEMS)[number]["id"];
+
+/**
+ * Whether a path is one of the four places, or a page of one. They share the
+ * editor's state (the `(studio)` route group), so an open image stays open
+ * between them; any other page drops it.
+ */
+export function inStudio(pathname: string) {
+  return NAV_ITEMS.some(
+    ({ href }) => pathname === href || pathname.startsWith(`${href}/`),
+  );
+}

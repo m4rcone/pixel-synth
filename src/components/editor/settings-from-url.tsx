@@ -31,6 +31,24 @@ function linkedPreset(id: string | null): NextLoadSettings | null {
     : null;
 }
 
+/** Where a history entry keeps which page load applied its link. */
+const APPLIED = "pixelsynthLink";
+
+/**
+ * Whether this page load already applied the link of the history entry shown
+ * (the visitor went on and came back to it), marking it as applied. A reload
+ * starts over, so the link counts again there.
+ */
+function appliedBefore(): boolean {
+  const { state } = window.history;
+  if (state?.[APPLIED] === performance.timeOrigin) return true;
+  window.history.replaceState(
+    { ...state, [APPLIED]: performance.timeOrigin },
+    "",
+  );
+  return false;
+}
+
 /**
  * Applies deep links from the catalog and the palette page:
  * `/editor?algorithm=<slug>` and `/editor?palette=<id>` (either or both)
@@ -47,6 +65,9 @@ function linkedPreset(id: string | null): NextLoadSettings | null {
  * address: going back to it must not open the work over later edits. With
  * settings of its own in the link (the landing's instrument), the work
  * opens with those instead.
+ *
+ * A link applies once: going back to its address (the browser's Back) keeps
+ * the image and the settings as the visitor left them.
  */
 export function SettingsFromUrl() {
   const params = useSearchParams();
@@ -74,11 +95,21 @@ export function SettingsFromUrl() {
   const router = useRouter();
   const sampleRequested = useRef(false);
 
+  // Known before the effects below, which run in this order. The link is
+  // looked up once: in development React runs every effect twice, and the
+  // second run would find the first one's mark.
+  const query = params.toString();
+  const link = useRef<{ query: string; again: boolean } | null>(null);
+  useLayoutEffect(() => {
+    if (!query || link.current?.query === query) return;
+    link.current = { query, again: appliedBefore() };
+  }, [query]);
+
   // A look is sized for the image: apply it now, or with the next one in
   // the same step as loading it, so that image renders once.
   useEffect(() => {
     const look = linkedPreset(preset);
-    if (!look) return;
+    if (!look || link.current?.again) return;
     if (source) {
       const size = { width: source.pixels.width, height: source.pixels.height };
       commit((settings) => look.settings(settings, size));
@@ -94,6 +125,7 @@ export function SettingsFromUrl() {
 
   useEffect(() => {
     if (!sample || sampleRequested.current || status !== "empty") return;
+    if (link.current?.again) return;
     sampleRequested.current = true;
     void loadSample(sample);
     // Only on arrival: a later "close image" must not reload the sample.
@@ -123,7 +155,7 @@ export function SettingsFromUrl() {
   // passive effects can be applied after the load of the image the same
   // link opens (`?work=`), whose first render would then miss it.
   useLayoutEffect(() => {
-    if (!shared) return;
+    if (!shared || link.current?.again) return;
     const decoded = decodeSettings(shared);
     if (!decoded) {
       setError(
@@ -145,7 +177,7 @@ export function SettingsFromUrl() {
   }, [shared]);
 
   useLayoutEffect(() => {
-    if (!algorithm && !palette) return;
+    if ((!algorithm && !palette) || link.current?.again) return;
 
     const apply = status === "ready" ? commit : update;
     apply(
