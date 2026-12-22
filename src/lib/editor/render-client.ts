@@ -304,6 +304,24 @@ export class RenderClient {
   }
 
   /**
+   * The ids of the inks of a frame that print anything, in printing order:
+   * the ones {@link exportPlates} writes a plate for.
+   */
+  plateInks(
+    settings: EditorSettings,
+    frame: number,
+    paperless: boolean,
+  ): Promise<string[]> {
+    return this.run((id) => ({
+      type: "plate-inks",
+      id,
+      settings,
+      frame,
+      paperless,
+    }));
+  }
+
+  /**
    * A frame as an SVG, a layer per ink: the dots of a screen as smooth
    * outlines, any other look as the outline of its pixels.
    */
@@ -457,6 +475,8 @@ export class RenderClient {
             return request.resolve(data.bytes as never);
           case "exported":
             return request.resolve(data.blob as never);
+          case "inks":
+            return request.resolve(data.inks as never);
           case "cancelled":
             return request.reject(new RenderCancelledError("Render replaced"));
           case "error":

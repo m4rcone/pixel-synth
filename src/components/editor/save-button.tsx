@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Copy, Download } from "lucide-react";
 import { useCanvasContext } from "@/contexts/canvas-context";
 import {
@@ -108,13 +108,14 @@ export function SaveButton() {
     exportPlates,
     exportSvg,
     exportText,
+    plateInks,
     markSaved,
   } = useEditorActions();
-  const { frame } = useCanvasContext();
+  const { frame, playing } = useCanvasContext();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [format, setFormat] = useState<Format>("png");
-  const [factor, setFactor] = useState(1);
+  const [chosen, setChosen] = useState(1);
   // Plates: black for film and masters, or each in its ink's color; and, in
   // a palette, one for the paper color too.
   const [plateColors, setPlateColors] = useState<"black" | "ink">("black");
@@ -125,6 +126,8 @@ export function SaveButton() {
   const [progress, setProgress] = useState<number | null>(null);
   // Known only in the browser, once the dialog has opened.
   const [copyable, setCopyable] = useState(false);
+  // The inks that print anything in the frame shown, once counted.
+  const [used, setUsed] = useState<{ of: string; inks: string[] } | null>(null);
   // The file name the visitor typed; null follows the suggested one.
   const [typedName, setTypedName] = useState<string | null>(null);
   const nameId = useId();
@@ -194,6 +197,13 @@ export function SaveButton() {
     return { choices, suggested };
   };
   const { choices, suggested } = sizes(kind);
+  // The settings can change behind the dialog (undo): a size that is gone,
+  // or too large now, gives way to the suggested one.
+  const factor = choices.some(
+    (choice) => choice.factor === chosen && choice.fits,
+  )
+    ? chosen
+    : suggested;
   // Vectors have no pixels to enlarge: they take any size. Neither has text.
   const vector = kind === "svg" || (kind === "plates" && plateFiles === "svg");
   const text = kind === "txt";
@@ -216,12 +226,39 @@ export function SaveButton() {
         -extension.length - 1,
       )
     : "";
-  // What a plates export writes: known from the settings, and for a palette
-  // from the colors the render resolved.
-  const inks =
+  // What a plates export writes: known from the settings, but for a palette,
+  // whose colors the render resolves and may not all use.
+  const listed =
     kind === "plates"
-      ? inkList(settings, state.resultPalette, paperless)
+      ? inkList(settings, state.resultPalette, paperless).inks
       : null;
+  // (Not while an animation plays: the frame saved is the one it stops at.)
+  const counting =
+    open &&
+    listed &&
+    settings.color.mode === "palette" &&
+    stillReady &&
+    !(animation && playing)
+      ? `${frame} ${paperless} ${JSON.stringify(settings)}`
+      : null;
+  useEffect(() => {
+    if (!counting) return;
+    let stale = false;
+    plateInks(settings, animation ? frame : 0, paperless).then(
+      (inks) => !stale && setUsed({ of: counting, inks }),
+      // Then every color stays listed.
+      (error: unknown) => console.warn(error),
+    );
+    return () => {
+      stale = true;
+    };
+    // `counting` holds everything the count depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [counting, plateInks]);
+  const inks =
+    listed && used && used.of === counting
+      ? listed.filter((ink) => used.inks.includes(ink.id))
+      : listed;
   const paperColor =
     settings.color.mode === "palette"
       ? inkList(settings, state.resultPalette).paper
@@ -383,7 +420,7 @@ export function SaveButton() {
     setFormat(next);
     setError(null);
     setTypedName(null);
-    setFactor(sizes(next === "gif" && !gifFrames ? "png" : next).suggested);
+    setChosen(sizes(next === "gif" && !gifFrames ? "png" : next).suggested);
   }
 
   const pixels = `${width * scale} × ${height * scale}`;
@@ -399,7 +436,7 @@ export function SaveButton() {
           setCopyable(canCopyImages());
           const first: Format = gifFrames ? "gif" : "png";
           setFormat(first);
-          setFactor(sizes(first).suggested);
+          setChosen(sizes(first).suggested);
           setError(null);
           setTypedName(null);
         }
@@ -513,7 +550,7 @@ export function SaveButton() {
               aria-label="Plates"
               className="flex flex-wrap gap-x-3 gap-y-1.5"
             >
-              {inks.inks.slice(0, INKS_SHOWN).map((ink) => (
+              {inks.slice(0, INKS_SHOWN).map((ink) => (
                 <li
                   key={ink.id}
                   className="text-readout text-fg flex items-center gap-1.5"
@@ -526,9 +563,9 @@ export function SaveButton() {
                   {ink.name}
                 </li>
               ))}
-              {inks.inks.length > INKS_SHOWN && (
+              {inks.length > INKS_SHOWN && (
                 <li className="text-readout text-fg-muted">
-                  +{inks.inks.length - INKS_SHOWN} more
+                  +{inks.length - INKS_SHOWN} more
                 </li>
               )}
             </ul>
@@ -591,7 +628,7 @@ export function SaveButton() {
                   aria-label={`${k}x, ${width * k} by ${height * k} pixels${at ? `, ${Math.round(at)} dots per inch` : ""}${k === suggested ? ", suggested" : ""}`}
                   disabled={!fits}
                   onClick={() => {
-                    setFactor(k);
+                    setChosen(k);
                     setError(null);
                   }}
                   className={cn(

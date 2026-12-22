@@ -61,6 +61,14 @@ export type WorkerRequest =
       factor: number;
       options: PlatesOptions;
     }
+  /** Which inks of a frame print anything: the plates an export writes. */
+  | {
+      type: "plate-inks";
+      id: number;
+      settings: EditorSettings;
+      frame: number;
+      paperless: boolean;
+    }
   /**
    * A frame as an SVG: a layer per ink, the dots of a screen as smooth
    * outlines, any other look as the outline of its pixels.
@@ -113,6 +121,8 @@ export type WorkerResponse =
   | { type: "decoded"; id: number; animation: Animation | null }
   | { type: "progress"; id: number; done: number; total: number }
   | { type: "exported"; id: number; blob: Blob }
+  /** The ids of the inks (see `Ink`), in printing order. */
+  | { type: "inks"; id: number; inks: string[] }
   | { type: "encoded"; id: number; bytes: Uint8Array<ArrayBuffer> }
   | { type: "error"; id: number; message: string; error: WorkerError };
 
@@ -328,6 +338,35 @@ export function createRenderCore(
     post({ type: "exported", id, blob });
   }
 
+  /**
+   * A frame as its plates, with the image the dither saw. The less common
+   * exports load when one is asked for: the render as plates and its writer.
+   */
+  async function separate(
+    settings: EditorSettings,
+    frame: number,
+    paperless = false,
+  ) {
+    const { renderSeparation } = await import("./separation");
+    if (!frames[frame]) throw new Error("No source image");
+    const cache = stagesFor(settings);
+    return renderSeparation(frames[frame], settings, {
+      palette: sharedPalette(settings, cache),
+      stages: cache,
+      paperless,
+    });
+  }
+
+  async function plateInks({
+    id,
+    settings,
+    frame,
+    paperless,
+  }: Extract<WorkerRequest, { type: "plate-inks" }>) {
+    const { separation } = await separate(settings, frame, paperless);
+    post({ type: "inks", id, inks: separation.inks.map((ink) => ink.id) });
+  }
+
   async function exportPlates({
     id,
     settings,
@@ -339,19 +378,10 @@ export function createRenderCore(
     if (options.files === "png" && typeof CompressionStream === "undefined") {
       throw new ExportUnsupportedError("No CompressionStream");
     }
-    // The less common exports load when one is asked for: the render as
-    // plates and its writer.
-    const [{ renderSeparation }, { platesZip }] = await Promise.all([
-      import("./separation"),
+    const [{ separation, pixels }, { platesZip }] = await Promise.all([
+      separate(settings, frame, options.paperless),
       import("./export-plates"),
     ]);
-    if (!frames[frame]) throw new Error("No source image");
-    const cache = stagesFor(settings);
-    const { separation, pixels } = renderSeparation(frames[frame], settings, {
-      palette: sharedPalette(settings, cache),
-      stages: cache,
-      paperless: options.paperless,
-    });
     post({
       type: "exported",
       id,
@@ -365,14 +395,8 @@ export function createRenderCore(
     frame,
     options,
   }: Extract<WorkerRequest, { type: "export-svg" }>) {
-    const [{ renderSeparation }, { inkShapes, separationSvg, SVG_TYPE }] =
-      await Promise.all([import("./separation"), import("./export-svg")]);
-    if (!frames[frame]) throw new Error("No source image");
-    const cache = stagesFor(settings);
-    const { separation, pixels } = renderSeparation(frames[frame], settings, {
-      palette: sharedPalette(settings, cache),
-      stages: cache,
-    });
+    const [{ separation, pixels }, { inkShapes, separationSvg, SVG_TYPE }] =
+      await Promise.all([separate(settings, frame), import("./export-svg")]);
     const pieces = separationSvg(
       separation,
       inkShapes(pixels, settings, separation),
@@ -486,6 +510,8 @@ export function createRenderCore(
           return await exportPng(message);
         case "export-plates":
           return await exportPlates(message);
+        case "plate-inks":
+          return await plateInks(message);
         case "export-svg":
           return await exportSvg(message);
         case "export-text":

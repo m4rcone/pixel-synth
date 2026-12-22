@@ -41,7 +41,9 @@ function engine() {
     responses.find(
       (r) =>
         r.id === id &&
-        ["done", "cancelled", "error", "exported", "encoded"].includes(r.type),
+        ["done", "cancelled", "error", "exported", "encoded", "inks"].includes(
+          r.type,
+        ),
     );
   return {
     responses,
@@ -186,6 +188,54 @@ describe("render engine", () => {
       frame: 0,
     });
     expect(e.settled(2)?.type).toBe("error");
+  });
+
+  it("counts the inks a frame's plates export writes a file for", async () => {
+    // Two frames, each using some of PICO-8's colors.
+    const gray = createPixels(24, 24);
+    for (let i = 0; i < gray.data.length; i++) {
+      gray.data[i] = i % 4 === 3 ? 255 : (i >> 4) % 256;
+    }
+    const settings: EditorSettings = {
+      ...DEFAULT_SETTINGS,
+      color: { ...DEFAULT_SETTINGS.color, mode: "palette", palette: "pico8" },
+    };
+    const e = engine();
+    const frames = [gray, gradient(24, 24)];
+    await e.send({ type: "source", source: 1, frames: copy(frames) });
+    const counts: number[] = [];
+    let id = 0;
+    for (const frame of [0, 1]) {
+      for (const paperless of [false, true]) {
+        await e.send({
+          type: "plate-inks",
+          id: ++id,
+          settings,
+          frame,
+          paperless,
+        });
+        const counted = e.settled(id);
+        const inks = counted?.type === "inks" ? counted.inks : [];
+        await e.send({
+          type: "export-plates",
+          id: ++id,
+          settings,
+          frame,
+          factor: 1,
+          options: { name: "x", files: "svg", colors: "ink", paperless },
+        });
+        const exported = e.settled(id);
+        const zip =
+          exported?.type === "exported" ? await exported.blob.text() : "";
+        const files = new Set(zip.match(/x-\d+-[0-9a-f]{6}\.svg/g));
+        expect([...files].map((name) => name.slice(-10, -4))).toEqual(inks);
+        counts.push(inks.length);
+      }
+    }
+    // Fewer than the palette has, by a count of each frame's own.
+    expect(Math.min(...counts)).toBeGreaterThan(0);
+    expect(Math.max(...counts)).toBeLessThan(15);
+    expect(counts[0]).not.toBe(counts[2]);
   });
 
   it("saves the GIF the frames make, with progress", async () => {

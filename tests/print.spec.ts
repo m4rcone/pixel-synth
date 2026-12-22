@@ -105,6 +105,63 @@ test("a palette's plates leave the lightest color to the paper, or not", async (
   expect(names[4]).toBe("Shirt-4-9bbc0f.png");
 });
 
+test("the plates listed are the ones the ZIP has", async ({ page }) => {
+  // A gray sphere: it uses a few of PICO-8's colors.
+  await page.goto("/editor?palette=pico8");
+  await page
+    .locator("#image-upload")
+    .setInputFiles("tests/fixtures/sphere-250.png");
+  await expect(live(page)).toContainText("Rendered image is ready");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  await dialog.getByRole("button", { name: "Plates", exact: true }).click();
+  /** The colors listed by name, and those counted ("+4 more"). */
+  const listed = async () => {
+    const items = await dialog
+      .getByRole("list", { name: "Plates" })
+      .getByRole("listitem")
+      .allTextContents();
+    const more = /^\+(\d+) more$/.exec(items.at(-1)!);
+    return more ? items.length - 1 + Number(more[1]) : items.length;
+  };
+  // The palette's 16 colors, but the paper's: until the used ones are known.
+  await expect.poll(listed).toBeLessThan(15);
+
+  await dialog.getByRole("button", { name: /^1x,/ }).click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save plates" }).click();
+  const names = zipNames(readFileSync(await (await download).path()));
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "Plates", exact: true }).click();
+  await expect.poll(listed).toBe(names.length - 1);
+});
+
+test("an export size that no longer fits gives way to one that does", async ({
+  page,
+}) => {
+  await openSample(page);
+  await page.getByRole("button", { name: "Pixel art", exact: true }).click();
+  await expect(page.getByLabel("Output size")).toHaveValue("136");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const largest = dialog.getByRole("button", { name: /^8x,/ });
+  await largest.click();
+  await expect(largest).toHaveAttribute("aria-pressed", "true");
+
+  // Undone with the dialog open, the image is 1800 × 1200 again: eight times
+  // that is past what browsers draw.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(largest).toBeDisabled();
+  await expect(largest).toHaveAttribute("aria-pressed", "false");
+  await expect(
+    dialog.getByRole("button", { name: /^1x, 1800 by 1200 pixels/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: /^Save PNG/ }).click();
+  const png = readFileSync(await (await download).path());
+  expect(png.readUInt32BE(16)).toBe(1800);
+});
+
 test("a print size gives exports their density", async ({ page }) => {
   await openSample(page);
   await page.getByRole("checkbox", { name: "Print size" }).click();

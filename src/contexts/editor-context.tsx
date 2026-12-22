@@ -117,6 +117,15 @@ type EditorActions = {
     options: PlatesOptions,
   ) => Promise<Blob>;
   /**
+   * The ids of the inks a frame's plates export has a file for: a palette's
+   * colors that nothing uses get none.
+   */
+  plateInks: (
+    settings: EditorSettings,
+    frame: number,
+    paperless: boolean,
+  ) => Promise<string[]>;
+  /**
    * A frame rendered with `settings` as an SVG, a layer per ink: a screen's
    * dots as smooth outlines, any other look as the outline of its pixels.
    */
@@ -341,6 +350,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         getRenderer().exportPng(settings, frame, factor, pixelsPerMeter),
       exportPlates: (settings, frame, factor, options) =>
         getRenderer().exportPlates(settings, frame, factor, options),
+      plateInks: (settings, frame, paperless) =>
+        getRenderer().plateInks(settings, frame, paperless),
       exportSvg: (settings, frame, options) =>
         getRenderer().exportSvg(settings, frame, options),
       exportText: (settings, frame) =>
