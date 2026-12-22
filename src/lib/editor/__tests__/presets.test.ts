@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decodeSettings, encodeSettings } from "@/lib/editor/share";
 import {
+  MAX_SAVED_PRESETS,
   parseSavedPresets,
   presetCode,
   presetResolution,
@@ -136,6 +137,15 @@ describe("saved presets", () => {
     });
   });
 
+  it("are all read back, however many", () => {
+    const many = Array.from({ length: MAX_SAVED_PRESETS + 1 }, (_, i) => ({
+      id: `${i}`,
+      name: `Look ${i}`,
+      code: "x",
+    }));
+    expect(parseSavedPresets(JSON.stringify(many))).toEqual(many);
+  });
+
   it("drop what they can't read", () => {
     expect(parseSavedPresets(null)).toEqual([]);
     expect(parseSavedPresets("not json")).toEqual([]);
@@ -150,6 +160,7 @@ describe("saved presets", () => {
           { id: "d", name: "Full", code: "x", resolution: "full" },
           { id: "e", name: "Odd size", code: "x", resolution: "big" },
           { id: "f", name: "No size", code: "x", resolution: 0 },
+          { id: "g", name: "Z", code: "x" },
         ]),
       ),
     ).toEqual([
@@ -158,6 +169,7 @@ describe("saved presets", () => {
       { id: "d", name: "Full", code: "x", resolution: "full" },
       { id: "e", name: "Odd size", code: "x" },
       { id: "f", name: "No size", code: "x" },
+      { id: "g", name: "Z", code: "x" },
     ]);
     expect(
       savedPresetSettings(

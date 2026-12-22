@@ -7,6 +7,7 @@ import { useSavedPresets } from "@/hooks/use-saved-presets";
 import { sameValue } from "@/lib/editor/history";
 import {
   MAX_PRESET_NAME,
+  MAX_SAVED_PRESETS,
   presetCode,
   presetResolution,
   PRESETS,
@@ -43,8 +44,23 @@ type Look = {
   /** For analytics: the curated look's id, or "saved". */
   kind: string;
   /** A look of the visitor's own, which they can delete. */
-  saved?: { preset: SavedPreset; index: number };
+  saved?: SavedPreset;
 };
+
+/** Deletes a look of the visitor's own, with Undo in the toast. */
+function useDeleteLook() {
+  const { presets, remove, restore } = useSavedPresets();
+  const toast = useToast();
+
+  return (preset: SavedPreset) => {
+    const index = presets.indexOf(preset);
+    remove(preset.id);
+    toast({
+      message: `${preset.name} deleted.`,
+      action: { label: "Undo", onClick: () => restore(preset, index) },
+    });
+  };
+}
 
 /**
  * The looks as a grid of thumbnails: the curated ones (the sample in each
@@ -55,19 +71,14 @@ type Look = {
 export function LooksStrip({ onStatusChange }: StatusProps) {
   const { status, committed, source } = useEditorState();
   const { commit } = useEditorActions();
-  const { presets: saved, remove, restore } = useSavedPresets();
+  const { presets: saved } = useSavedPresets();
+  const deletePreset = useDeleteLook();
   const toast = useToast();
   const descriptionId = useId();
   const list = useRef<HTMLUListElement>(null);
 
-  const deleteLook = (look: Look, position: number) => {
-    if (!look.saved) return;
-    const { preset, index } = look.saved;
-    remove(preset.id);
-    toast({
-      message: `${preset.name} deleted.`,
-      action: { label: "Undo", onClick: () => restore(preset, index) },
-    });
+  const deleteLook = (preset: SavedPreset, position: number) => {
+    deletePreset(preset);
     // Focus stays in the grid: on the look that took its place, or the one
     // before when it was the last.
     requestAnimationFrame(() => {
@@ -93,7 +104,7 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
           presetSettings(preset, current, size),
         kind: preset.id,
       })),
-      ...saved.map((preset, index) => ({
+      ...saved.map((preset) => ({
         id: preset.id,
         name: preset.name,
         description: "Saved in this browser",
@@ -101,7 +112,7 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
         apply: (current: EditorSettings) =>
           savedPresetSettings(preset, current, size),
         kind: "saved",
-        saved: { preset, index },
+        saved: preset,
       })),
     ];
   }, [saved, source]);
@@ -175,7 +186,7 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
                 type="button"
                 disabled={status === "empty"}
                 aria-label={`Delete ${look.name}`}
-                onClick={() => deleteLook(look, index)}
+                onClick={() => look.saved && deleteLook(look.saved, index)}
                 className={cn(
                   "bg-surface border-line text-fg-muted hover:text-fg absolute top-1 right-1 grid size-6 place-items-center rounded-full border transition-colors disabled:opacity-40",
                   focusRing,
@@ -229,10 +240,26 @@ export function PresetsMenu() {
 /** Rendered only while the menu is open. */
 function SaveLookForm() {
   const { settings, source } = useEditorState();
-  const { presets: saved, save, remove } = useSavedPresets();
+  const { presets: saved, save } = useSavedPresets();
+  const deletePreset = useDeleteLook();
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const nameId = useId();
+  const nameField = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+
+  const deleteLook = (preset: SavedPreset, position: number) => {
+    deletePreset(preset);
+    // The toast says so.
+    setMessage("");
+    // Focus stays in the menu: on the button that took this one's place, or
+    // on the name when no look is left.
+    requestAnimationFrame(() => {
+      const buttons = list.current?.querySelectorAll("button");
+      const next = buttons?.[Math.min(position, buttons.length - 1)];
+      (next ?? nameField.current)?.focus();
+    });
+  };
 
   return (
     <>
@@ -248,11 +275,16 @@ function SaveLookForm() {
               height: source.pixels.height,
             };
             const resolution = presetResolution(settings, size);
-            if (save(trimmed, presetCode(settings), resolution)) {
+            const outcome = save(trimmed, presetCode(settings), resolution);
+            if (outcome === "saved") {
               setName("");
               setMessage(`${trimmed} saved.`);
             } else {
-              setMessage("This browser won’t store looks right now.");
+              setMessage(
+                outcome === "full"
+                  ? `${MAX_SAVED_PRESETS} looks is the most this browser keeps. Delete one to save another.`
+                  : "This browser won’t store looks right now.",
+              );
             }
           }}
         >
@@ -261,6 +293,7 @@ function SaveLookForm() {
               Look name
             </label>
             <input
+              ref={nameField}
               id={nameId}
               value={name}
               maxLength={MAX_PRESET_NAME}
@@ -282,8 +315,8 @@ function SaveLookForm() {
       <div className="border-line flex flex-col gap-1 border-t pt-3">
         <p className="text-section text-fg">Saved in this browser</p>
         {saved.length > 0 ? (
-          <ul>
-            {saved.map((preset) => (
+          <ul ref={list}>
+            {saved.map((preset, index) => (
               <li
                 key={preset.id}
                 className="text-ui flex items-center justify-between gap-2"
@@ -292,10 +325,7 @@ function SaveLookForm() {
                 <button
                   type="button"
                   aria-label={`Delete ${preset.name}`}
-                  onClick={() => {
-                    remove(preset.id);
-                    setMessage(`${preset.name} deleted.`);
-                  }}
+                  onClick={() => deleteLook(preset, index)}
                   className={cn(
                     "text-fg-muted hover:text-fg-strong hover:bg-hover grid size-8 shrink-0 place-items-center rounded-full transition-colors",
                     focusRing,

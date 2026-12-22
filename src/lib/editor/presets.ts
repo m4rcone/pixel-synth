@@ -182,6 +182,7 @@ export type SavedPreset = {
 };
 
 export const MAX_PRESET_NAME = 40;
+/** Looks a browser keeps: past it, saving one asks to delete another. */
 export const MAX_SAVED_PRESETS = 24;
 
 /** The share code a saved preset keeps: the look, not the image's scale. */
@@ -233,7 +234,10 @@ function readResolution(value: unknown): LookResolution | undefined {
     : undefined;
 }
 
-/** Saved presets read back from storage, anything malformed dropped. */
+/**
+ * Saved presets read back from storage, anything malformed dropped. All of
+ * them, even past {@link MAX_SAVED_PRESETS}: an Undo can bring back one more.
+ */
 export function parseSavedPresets(json: string | null): SavedPreset[] {
   if (!json) return [];
   try {
@@ -249,7 +253,6 @@ export function parseSavedPresets(json: string | null): SavedPreset[] {
           typeof item.code === "string" &&
           item.name.trim().length > 0,
       )
-      .slice(0, MAX_SAVED_PRESETS)
       .map(({ id, name, code, resolution }) => {
         const kept = readResolution(resolution);
         return {

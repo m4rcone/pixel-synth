@@ -49,22 +49,28 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** How a save went: `full` with as many looks as are kept already. */
+type Saved = "saved" | "full" | "refused";
+
 /**
  * The looks the visitor saved, kept in this browser's storage (never sent
- * anywhere). `save` returns false when storage refuses (full or blocked).
+ * anywhere). None makes room for another by itself: `save` says when there
+ * is none left, or when the storage refuses (blocked, or out of space).
  */
 export function useSavedPresets() {
   const presets = useSyncExternalStore(subscribe, read, () => NONE);
 
   const save = useCallback(
-    (name: string, code: string, resolution?: LookResolution) => {
+    (name: string, code: string, resolution?: LookResolution): Saved => {
+      const others = read();
+      if (others.length >= MAX_SAVED_PRESETS) return "full";
       const preset: SavedPreset = {
         id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
         name: name.trim().slice(0, MAX_PRESET_NAME),
         code,
         ...(resolution !== undefined && { resolution }),
       };
-      return write([preset, ...read()].slice(0, MAX_SAVED_PRESETS));
+      return write([preset, ...others]) ? "saved" : "refused";
     },
     [],
   );
@@ -73,11 +79,11 @@ export function useSavedPresets() {
     write(read().filter((preset) => preset.id !== id));
   }, []);
 
-  /** Puts a deleted preset back where it was (Undo). */
+  /** Puts a deleted preset back where it was (Undo), beside all others. */
   const restore = useCallback((preset: SavedPreset, index: number) => {
     const presets = read().filter((other) => other.id !== preset.id);
     presets.splice(Math.min(index, presets.length), 0, preset);
-    return write(presets.slice(0, MAX_SAVED_PRESETS));
+    return write(presets);
   }, []);
 
   return { presets, save, remove, restore };
