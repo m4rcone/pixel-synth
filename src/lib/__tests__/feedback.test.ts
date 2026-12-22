@@ -59,7 +59,7 @@ describe("bug report link", () => {
     const text = bugReportContext(context);
     expect(text).toContain("Algorithm: atkinson");
     expect(text).toContain("Color: palette custom (match by color)");
-    expect(text).toContain("Processing scale: 35%");
+    expect(text).toContain("\nScale: 35%");
     expect(text).toContain("Image: 1800 × 1200 px");
     expect(text).toContain("Output: 630 × 420 px");
     expect(text).toContain("Browser: Mozilla/5.0 (Test)");

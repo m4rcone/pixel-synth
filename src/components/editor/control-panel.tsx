@@ -5,20 +5,22 @@ import { cn } from "@/lib/utils";
 import { ColorControls } from "./color-controls";
 import { DitherControls } from "./dither-controls";
 import { FilterControls } from "./filter-controls";
-import { OutputControls } from "./output-controls";
 import { LooksStrip, PresetsMenu } from "./presets-menu";
-import { ResetButton } from "./reset-button";
+import { SizeControls } from "./size-controls";
 
 type StatusProps = {
   /** Announces what a control did (a look, an undo) through the page. */
   onStatusChange?: (message: string) => void;
 };
 
+/**
+ * In the order a look is made: the pattern, then the contrast and brightness
+ * that shape it the most, then its colors and its size.
+ */
 const SECTIONS: {
-  id: "looks" | "dither" | "color" | "output" | "adjust";
+  id: "looks" | "dither" | "adjust" | "color" | "size";
+  /** Its name, short enough for a phone's tab. */
   title: string;
-  /** The tab's name on phones, where room is short. */
-  tab: string;
   Controls: (props: StatusProps) => ReactNode;
   /** Beside the section's title. */
   Aside?: (props: StatusProps) => ReactNode;
@@ -26,38 +28,25 @@ const SECTIONS: {
   {
     id: "looks",
     title: "Looks",
-    tab: "Looks",
     Controls: LooksStrip,
     Aside: PresetsMenu,
   },
-  { id: "dither", title: "Dither", tab: "Dither", Controls: DitherControls },
-  // Color shapes the look most, so it comes before size and the filters.
-  { id: "color", title: "Color", tab: "Color", Controls: ColorControls },
-  {
-    id: "output",
-    title: "Resolution",
-    tab: "Size",
-    Controls: OutputControls,
-  },
-  {
-    id: "adjust",
-    title: "Adjust",
-    tab: "Adjust",
-    Controls: FilterControls,
-    Aside: ResetButton,
-  },
+  { id: "dither", title: "Dither", Controls: DitherControls },
+  { id: "adjust", title: "Adjust", Controls: FilterControls },
+  { id: "color", title: "Color", Controls: ColorControls },
+  { id: "size", title: "Size", Controls: SizeControls },
 ];
 
 type SectionId = (typeof SECTIONS)[number]["id"];
+
+/** The control panel, which the bar's toggle hides from lg. */
+export const CONTROL_PANEL_ID = "control-panel";
 
 /**
  * The editor's inspector, rendered once and laid out by CSS: a column beside
  * the image from lg, every section in a list that scrolls; below lg, under
  * the image, one section at a time behind tabs, so the image stays in view.
  */
-/** The control panel, which the bar's toggle hides from lg. */
-export const CONTROL_PANEL_ID = "control-panel";
-
 export function ControlPanel({
   className,
   onStatusChange,
@@ -163,7 +152,7 @@ function SectionTabs({
       aria-label="Control panel sections"
       className="border-line grid grid-cols-5 border-b lg:hidden"
     >
-      {SECTIONS.map(({ id, tab }, index) => {
+      {SECTIONS.map(({ id, title }, index) => {
         const selected = id === shown;
         return (
           <button
@@ -187,7 +176,7 @@ function SectionTabs({
                 : "text-fg-muted hover:text-fg border-transparent",
             )}
           >
-            {tab}
+            {title}
           </button>
         );
       })}

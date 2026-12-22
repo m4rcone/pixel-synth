@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { pressFold } from "./helpers";
 
 const TINY_PNG = Buffer.from(
   // 4×4 RGB gradient
@@ -136,17 +137,26 @@ test.describe("accessibility", () => {
     await expect(page.locator("#main-content")).toBeFocused();
   });
 
-  test("help popover opens from the keyboard", async ({ page }) => {
+  test("the help opens from the keyboard, on the shortcuts", async ({
+    page,
+  }) => {
     await page.goto("/editor");
     await page.waitForLoadState("networkidle");
 
     await page.getByRole("button", { name: "Editor help" }).focus();
     await page.keyboard.press("Enter");
 
-    await expect(
-      page.getByRole("dialog", { name: "Editor help" }),
-    ).toContainText("Processing scale");
+    const help = page.getByRole("dialog", { name: "Editor help" });
+    const first = help.getByRole("heading").first();
+    await expect(first).toHaveText("Shortcuts");
+    await expect(first).toBeInViewport();
+    await expect(help.getByText("Output size")).toBeAttached();
     await expectNoAccessibilityViolations(page);
+
+    // A phone has no keys to press: it opens on the topics.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(first).toBeHidden();
+    await expect(help.getByText("Output size")).toBeInViewport();
   });
 
   test("the empty editor's upload button shows keyboard focus", async ({
@@ -234,26 +244,20 @@ test.describe("accessibility", () => {
     await expect(page.locator('[aria-live="polite"]')).toContainText(
       "Rendered image is ready",
     );
-    await page.getByText("More filters").click();
+    for (const title of [
+      "More options for the dither",
+      "More filters",
+      "More options for color",
+      "Tile and print size",
+    ]) {
+      await pressFold(page, title);
+    }
     // The ones that wait for a choice elsewhere.
-    await page.getByRole("combobox", { name: "Dot colors" }).click();
-    await page.getByRole("option", { name: "3 colors" }).click();
+    await page.getByRole("button", { name: "3 colors" }).click();
     await page.getByRole("checkbox", { name: "Knock out a color" }).click();
     await page.getByRole("checkbox", { name: "Print size" }).click();
-    const fixed = await page
-      .getByRole("region", { name: "Control panel" })
-      .getByRole("slider", { disabled: true })
-      .evaluateAll((sliders) =>
-        sliders.map((slider) =>
-          slider
-            .getAttribute("aria-labelledby")!
-            .split(" ")
-            .map((id) => document.getElementById(id)!.textContent)
-            .join(" "),
-        ),
-      );
-    // The highlights always reach white.
-    expect(fixed).toEqual(["Highlights"]);
+    const panel = page.getByRole("region", { name: "Control panel" });
+    await expect(panel.getByRole("slider", { disabled: true })).toHaveCount(0);
 
     await expectNoAccessibilityViolations(page);
   });
@@ -268,9 +272,7 @@ test.describe("accessibility", () => {
     await expectNoAccessibilityViolations(page);
 
     await page.getByRole("button", { name: "Export", exact: true }).click();
-    await expect(
-      page.getByRole("dialog", { name: "Save image" }),
-    ).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Export" })).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 
@@ -280,6 +282,7 @@ test.describe("accessibility", () => {
     await page.goto("/editor?algorithm=random-dither");
     await uploadTinyImage(page);
     await expect(page.getByRole("button", { name: "Reroll" })).toBeVisible();
+    await pressFold(page, "More options for the dither");
     await page.getByRole("checkbox", { name: "Linear light" }).check();
     await expectNoAccessibilityViolations(page);
   });
@@ -321,7 +324,7 @@ test.describe("accessibility", () => {
     ).toBeVisible();
     await expectNoAccessibilityViolations(page);
     await page.getByRole("button", { name: "Export", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Save image" });
+    const dialog = page.getByRole("dialog", { name: "Export" });
     await dialog.getByRole("button", { name: "Text", exact: true }).click();
     await expect(
       dialog.getByRole("button", { name: "Save text" }),

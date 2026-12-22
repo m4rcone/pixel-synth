@@ -13,6 +13,7 @@ import {
   type PrintSize,
   type PrintUnit,
 } from "@/lib/editor/print";
+import { PERCENT } from "@/lib/editor/readouts";
 import {
   DEFAULT_SETTINGS,
   MIN_SCALE,
@@ -25,6 +26,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
+import { Fold } from "./fold";
 import { InfoTip } from "./info-tip";
 import { SliderField } from "./slider-field";
 
@@ -41,9 +43,12 @@ const TILES: { value: TileMode; label: string }[] = [
   { value: "mirror", label: "Mirror" },
 ];
 
-/** The Output section: the size the image is dithered at. */
-export function OutputControls() {
-  const { status, source, settings } = useEditorState();
+/**
+ * The Size section: the pixels the image is dithered at, typed or slid, then
+ * the tile and the print size behind a fold.
+ */
+export function SizeControls() {
+  const { status, source, settings, print } = useEditorState();
   const { update, commit } = useEditorActions();
   const disabled = status === "empty";
   // Before an image loads, settings are stored and rendered on arrival.
@@ -63,34 +68,48 @@ export function OutputControls() {
   return (
     <div className="flex flex-col gap-4">
       <SliderField
-        id="dither-scale"
-        label="Processing scale"
+        id="output-scale"
+        label="Output size"
         value={settings.scale}
         defaultValue={DEFAULT_SETTINGS.scale}
         min={MIN_SCALE}
         max={1}
         step={0.01}
         disabled={disabled}
-        format={(v) => `${Math.round(v * 100)}%`}
+        readout={PERCENT}
         onChange={(scale) => update({ scale })}
         onCommit={(scale) => apply({ scale })}
+        field={
+          size
+            ? {
+                id: "output-width",
+                sliderName: "Scale",
+                input: (
+                  <WidthField
+                    width={size.width}
+                    height={size.height}
+                    minWidth={sized(0).width}
+                    maxWidth={sized(Infinity).width}
+                    disabled={disabled}
+                    sized={sized}
+                    onCommit={(scale) => apply({ scale })}
+                  />
+                ),
+              }
+            : undefined
+        }
       />
 
-      {source && size && (
-        <WidthField
-          width={size.width}
-          height={size.height}
-          minWidth={sized(0).width}
-          maxWidth={sized(Infinity).width}
+      <Fold
+        title="Tile and print size"
+        changed={Number(settings.tile !== "off") + Number(print !== null)}
+      >
+        <TileControls
           disabled={disabled}
-          sized={sized}
-          onCommit={(scale) => apply({ scale })}
+          onChange={(tile) => apply({ tile })}
         />
-      )}
-
-      <TileControls disabled={disabled} onChange={(tile) => apply({ tile })} />
-
-      <PrintControls />
+        <PrintControls />
+      </Fold>
     </div>
   );
 }
@@ -116,7 +135,7 @@ function TileControls({
   const period = tilePeriod(settings);
 
   return (
-    <div className="border-line flex flex-col gap-2 border-t pt-4">
+    <div className="flex flex-col gap-2">
       <div className="flex h-6 items-center gap-1.5">
         <span className="text-label text-fg-muted">Seamless tile</span>
         <InfoTip label="Seamless tile">
@@ -159,7 +178,7 @@ function PrintControls() {
   const dot = size && print ? pixelMm(size.width, print) : null;
 
   return (
-    <div className="border-line flex flex-col gap-3 border-t pt-4">
+    <div className="flex flex-col gap-3">
       <div className="flex h-6 items-center gap-2">
         <Checkbox
           id="print-size"
@@ -216,7 +235,7 @@ function PrintControls() {
           {dot !== null && dot < MIN_DOT_MM && (
             <p className="text-hint text-fg-muted">
               Fine on paper. On film, mesh or a transfer, marks under{" "}
-              {formatMm(MIN_DOT_MM)} may not hold: lower the processing scale or
+              {formatMm(MIN_DOT_MM)} may not hold: lower the output size or
               print larger.
             </p>
           )}
@@ -279,7 +298,7 @@ function PrintWidthField({
   );
 }
 
-/** Output size in pixels; typing a width sets the processing scale. */
+/** The output size in pixels: its width, typed, sets the scale. */
 function WidthField({
   width,
   height,
@@ -313,12 +332,6 @@ function WidthField({
 
   return (
     <div className="flex items-center gap-2">
-      <Label
-        htmlFor="output-width"
-        className="text-label text-fg-muted mr-auto"
-      >
-        Output size
-      </Label>
       <input
         id="output-width"
         type="number"
@@ -333,7 +346,8 @@ function WidthField({
           if (event.key === "Enter") submit();
         }}
         aria-describedby="output-height"
-        className="border-input bg-raised text-readout focus-visible:outline-focus h-8 w-20 rounded-md border px-2 text-right outline-none focus-visible:outline-2"
+        // Above the slider's target, which reaches over this row.
+        className="border-input bg-raised text-readout focus-visible:outline-focus relative z-1 h-8 w-20 rounded-md border px-2 text-right outline-none focus-visible:outline-2"
       />
       <span id="output-height" className="text-readout text-fg-muted">
         × {height} px

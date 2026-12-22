@@ -2,6 +2,7 @@
 
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { inkList } from "@/lib/editor/inks";
+import { PIXELS } from "@/lib/editor/readouts";
 import { DEFAULT_SETTINGS, MISREGISTER_LIMITS } from "@/lib/editor/settings";
 import { getPalettePreset } from "@/lib/palettes";
 import { SeedField } from "./seed-field";
@@ -32,7 +33,7 @@ export function MisregisterControls() {
   if (inkList(settings, palette).inks.length < 2) return null;
 
   return (
-    <div className="border-line flex flex-col gap-4 border-t pt-4">
+    <div className="flex flex-col gap-4">
       <SliderField
         id="misregister"
         label="Misregistration"
@@ -42,7 +43,7 @@ export function MisregisterControls() {
         max={MISREGISTER_LIMITS.max}
         step={1}
         disabled={disabled}
-        format={(v) => `${v} px`}
+        readout={PIXELS}
         onChange={(misregister) => update({ misregister })}
         onCommit={(misregister) => apply({ misregister })}
         info="Prints each ink this far off its place, each in a direction of its own, the way plates land on a risograph or a screen press. Plates and SVG exports stay in register."

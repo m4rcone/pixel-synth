@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { ALGORITHMS } from "../src/lib/algorithms";
 import { PALETTE_PRESETS } from "../src/lib/palettes";
 import { siteConfig } from "../src/lib/site";
+import { pressFold } from "./helpers";
 
 /** Where "previous" from the first algorithm lands: the catalog's last. */
 const LAST = ALGORITHMS[ALGORITHMS.length - 1];
@@ -103,7 +104,9 @@ test("the pixel art button waits for the visitor's own image", async ({
 
   // Their image gets the preset, sized for it: 250×250 → 111×111.
   await input.setInputFiles("tests/fixtures/sphere-250.png");
-  await expect(page.getByLabel("Output size")).toHaveValue("111");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("111");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Bayer 2×2",
   );
@@ -160,7 +163,9 @@ test("the hero's look opens Irises in the editor", async ({ page }) => {
   await expect(page).toHaveURL(
     new RegExp(`/editor\\?algorithm=${LAST.slug}&palette=gameboy$`),
   );
-  await expect(page.getByLabel("Output size")).toHaveValue("757");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("757");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     LAST.shortName,
   );
@@ -218,11 +223,14 @@ test("the instrument's controls dither the picture again on the page", async ({
   // In the editor: Irises with those settings, at the work's own size.
   await link.click();
   await expect(page).toHaveURL(/\/editor\?s=[\w-]+$/);
-  await expect(page.getByLabel("Output size")).toHaveValue("757");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("757");
   await expect(page.getByRole("slider", { name: "Contrast" })).toHaveAttribute(
     "aria-valuetext",
     "1.00",
   );
+  await pressFold(page, "More filters");
   await expect(page.getByRole("checkbox", { name: "Invert" })).toBeChecked();
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Floyd–Steinberg",
@@ -289,6 +297,7 @@ test("a print figure opens in the editor the way it is shown", async ({
   await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
     "NES",
   );
+  await pressFold(page, "More options for color");
   await expect(
     page.getByRole("checkbox", { name: "Knock out a color" }),
   ).toBeChecked();
@@ -306,7 +315,9 @@ test("a slice of the strip opens the sample in its look", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/editor\?sample=1&preset=game-boy$/);
   // The Game Boy's 160 × 144 pixels' worth, in the sample's shape.
-  await expect(page.getByLabel("Output size")).toHaveValue("186");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("186");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Bayer 4×4",
   );

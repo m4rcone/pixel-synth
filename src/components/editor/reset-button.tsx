@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { RotateCcw } from "lucide-react";
 import {
   resetSettings,
   useEditorActions,
@@ -8,12 +9,13 @@ import {
 } from "@/contexts/editor-context";
 import { sameValue } from "@/lib/editor/history";
 import type { EditorSettings } from "@/lib/editor/settings";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { iconButton } from "./history-buttons";
 
 /**
- * Returns every adjustment to its default at once and offers Undo (the
- * custom palette is kept, like a document).
+ * Returns every setting to its default at once and offers Undo (the custom
+ * palette is kept, like a document). With nothing to reset it stays
+ * focusable (aria-disabled), as undo and redo beside it do.
  */
 export function ResetButton({
   onStatusChange,
@@ -38,19 +40,17 @@ export function ResetButton({
     }
   }, [committed, status]);
 
-  if (status === "empty") return null;
+  const after = resetSettings(settings);
+  const canReset = status === "ready" && !sameValue(settings, after);
 
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="text-fg-muted -mr-2 px-2"
+    <button
+      type="button"
+      aria-label="Reset"
+      title="Reset all adjustments"
+      aria-disabled={!canReset}
       onClick={() => {
-        const after = resetSettings(settings);
-        if (sameValue(settings, after)) {
-          toast({ message: "Adjustments are already at their defaults." });
-          return;
-        }
+        if (!canReset) return;
         reset();
         const shown = {
           after,
@@ -70,8 +70,9 @@ export function ResetButton({
         };
         resetToast.current = shown;
       }}
+      className={iconButton}
     >
-      Reset
-    </Button>
+      <RotateCcw className="size-4.5" aria-hidden="true" />
+    </button>
   );
 }

@@ -8,6 +8,7 @@ import {
 } from "@/lib/algorithms";
 import { isPaletteId } from "@/lib/palettes";
 import { screenLpi } from "@/lib/editor/print";
+import { DEGREES, LINES, PERCENT, PIXELS, WHOLE } from "@/lib/editor/readouts";
 import {
   DEFAULT_SETTINGS,
   effectiveScan,
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { AlgorithmPicker } from "./algorithm-picker";
 import { AsciiControls } from "./ascii-controls";
+import { Fold } from "./fold";
 import { InfoTip } from "./info-tip";
 import { SeedField } from "./seed-field";
 import { SliderField } from "./slider-field";
@@ -50,9 +52,6 @@ const SHAPES: { value: ScreenShape; label: string }[] = [
 ];
 const isShape = (value: string): value is ScreenShape =>
   SHAPES.some((shape) => shape.value === value);
-/** Line Screen distances are in line spacings, so they scale with the screen. */
-const lines = (value: number) =>
-  `${Number.isInteger(value) ? value : value.toFixed(2)} ${value === 1 ? "line" : "lines"}`;
 /** Why an algorithm that mixes palette colors has none to mix here. */
 const UNMIXED_WHY = {
   mono: "in 1-bit it gives",
@@ -168,30 +167,10 @@ export function DitherControls() {
           max={1}
           step={0.01}
           disabled={disabled}
-          format={(v) => `${Math.round(v * 100)}%`}
+          readout={PERCENT}
           onChange={(diffusion) => update({ diffusion })}
           onCommit={(diffusion) => apply({ diffusion })}
         />
-      )}
-
-      {scan && (
-        <div className="flex flex-col gap-2">
-          <span className="text-label text-fg-muted">Scan order</span>
-          <Segmented
-            label="Scan order"
-            options={SCANS}
-            value={scan}
-            // The algorithm's own order stays "auto", so it follows the
-            // algorithm when another one is picked.
-            onChange={(order) =>
-              apply({
-                scan:
-                  order === SCAN_DEFAULTS[settings.algorithm] ? "auto" : order,
-              })
-            }
-            disabled={disabled}
-          />
-        </div>
       )}
 
       {settings.algorithm === "random-dither" && <SeedField id="dither-seed" />}
@@ -207,7 +186,7 @@ export function DitherControls() {
             max={THRESHOLD_LIMITS.max}
             step={1}
             disabled={disabled}
-            format={String}
+            readout={WHOLE}
             onChange={(threshold) => update({ threshold })}
             onCommit={(threshold) => apply({ threshold })}
           />
@@ -232,7 +211,7 @@ export function DitherControls() {
             max={SCREEN_LIMITS.size.max}
             step={1}
             disabled={disabled}
-            format={(v) => `${v} px`}
+            readout={PIXELS}
             onChange={(size) => setScreen(update, { size })}
             onCommit={(size) => setScreen(apply, { size })}
             hint={
@@ -251,7 +230,7 @@ export function DitherControls() {
             // Steps of 7.5° reach the classic angles: 0, 15, 22.5, 45, 75.
             step={7.5}
             disabled={disabled}
-            format={(v) => `${v}°`}
+            readout={DEGREES}
             onChange={(angle) => setScreen(update, { angle })}
             onCommit={(angle) => setScreen(apply, { angle })}
           />
@@ -266,9 +245,10 @@ export function DitherControls() {
                 max={SCREEN_LIMITS.displace.max}
                 step={0.05}
                 disabled={disabled}
-                format={lines}
+                readout={LINES}
                 onChange={(displace) => setScreen(update, { displace })}
                 onCommit={(displace) => setScreen(apply, { displace })}
+                info="Lifts the lines where the image is bright, like an oscilloscope or an old TV. Measured in line spacings."
               />
               <SliderField
                 id="dither-screen-wave"
@@ -279,7 +259,7 @@ export function DitherControls() {
                 max={SCREEN_LIMITS.wave.max}
                 step={0.05}
                 disabled={disabled}
-                format={lines}
+                readout={LINES}
                 onChange={(wave) => setScreen(update, { wave })}
                 onCommit={(wave) => setScreen(apply, { wave })}
               />
@@ -293,7 +273,7 @@ export function DitherControls() {
                   max={SCREEN_LIMITS.wavelength.max}
                   step={1}
                   disabled={disabled}
-                  format={lines}
+                  readout={LINES}
                   onChange={(wavelength) => setScreen(update, { wavelength })}
                   onCommit={(wavelength) => setScreen(apply, { wavelength })}
                 />
@@ -335,22 +315,53 @@ export function DitherControls() {
         <AsciiControls outline={settings.algorithm === "edge-ascii"} />
       )}
 
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id="dither-linear"
-          checked={settings.linear}
-          onCheckedChange={(checked) => apply({ linear: checked === true })}
-          disabled={disabled}
-          aria-describedby="dither-linear-hint"
-        />
-        <Label htmlFor="dither-linear" className="text-label">
-          Linear light
-        </Label>
-        <InfoTip label="Linear light">{LINEAR_HINT}</InfoTip>
-        <p id="dither-linear-hint" className="sr-only">
-          {LINEAR_HINT}
-        </p>
-      </div>
+      <Fold
+        title="More options"
+        about="the dither"
+        changed={
+          Number(scan !== null && settings.scan !== "auto") +
+          Number(settings.linear)
+        }
+      >
+        {scan && (
+          <div className="flex flex-col gap-2">
+            <span className="text-label text-fg-muted">Scan order</span>
+            <Segmented
+              label="Scan order"
+              options={SCANS}
+              value={scan}
+              // The algorithm's own order stays "auto", so it follows the
+              // algorithm when another one is picked.
+              onChange={(order) =>
+                apply({
+                  scan:
+                    order === SCAN_DEFAULTS[settings.algorithm]
+                      ? "auto"
+                      : order,
+                })
+              }
+              disabled={disabled}
+            />
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="dither-linear"
+            checked={settings.linear}
+            onCheckedChange={(checked) => apply({ linear: checked === true })}
+            disabled={disabled}
+            aria-describedby="dither-linear-hint"
+          />
+          <Label htmlFor="dither-linear" className="text-label">
+            Linear light
+          </Label>
+          <InfoTip label="Linear light">{LINEAR_HINT}</InfoTip>
+          <p id="dither-linear-hint" className="sr-only">
+            {LINEAR_HINT}
+          </p>
+        </div>
+      </Fold>
     </div>
   );
 }

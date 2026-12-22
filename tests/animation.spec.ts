@@ -118,7 +118,7 @@ test("every frame renders on arrival, then saves as an animated GIF", async ({
   await openSample(page, "&palette=gameboy");
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save animation" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await expect(
     dialog.getByRole("button", { name: "Animated GIF" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -237,7 +237,9 @@ test("the animated sample takes a pending pixel art preset", async ({
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Animation ready.",
   );
-  await expect(page.getByLabel("Output size")).toHaveValue("136");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("136");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Bayer 2×2",
   );

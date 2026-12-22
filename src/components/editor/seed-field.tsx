@@ -1,19 +1,25 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { Dices } from "lucide-react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { typedValue, WHOLE } from "@/lib/editor/readouts";
 import { MAX_SEED } from "@/lib/editor/settings";
 import { Button } from "@/components/ui/button";
+import { TypedValue, type Draft } from "./typed-value";
 
 /**
- * The seed of the random dither and the noise filter, with a button that
- * draws a new one. `id` keeps the copies in different sections apart.
+ * The seed of the random dither and the noise filter: typed to have a grain
+ * again, or drawn anew with the button. `id` keeps the copies in different
+ * sections apart.
  */
 export function SeedField({ id }: { id: string }) {
   const { status, settings } = useEditorState();
   const { update, commit } = useEditorActions();
   const disabled = status === "empty";
   const apply = status === "ready" ? commit : update;
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const reroll = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="flex h-8 items-center justify-between gap-2">
@@ -25,12 +31,27 @@ export function SeedField({ id }: { id: string }) {
           aria-labelledby={`${id}-label`}
           className="text-readout text-fg-muted"
         >
-          {settings.seed}
+          {disabled ? (
+            settings.seed
+          ) : (
+            <TypedValue
+              shown={String(settings.seed)}
+              draft={draft}
+              onDraft={setDraft}
+              onType={(text) => {
+                const seed = typedValue(text, WHOLE, { min: 0, max: MAX_SEED });
+                if (seed !== null && seed !== settings.seed) apply({ seed });
+              }}
+              onDone={() => reroll.current?.focus()}
+              labelledBy={`${id}-label`}
+            />
+          )}
         </output>
         <Button
-          variant="outline"
+          ref={reroll}
+          variant="quiet"
           size="sm"
-          className="h-7 gap-1.5 px-2 text-xs"
+          className="h-7 gap-1.5 px-2.5 text-xs"
           disabled={disabled}
           onClick={() => {
             let seed = settings.seed;

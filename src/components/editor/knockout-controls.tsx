@@ -2,6 +2,7 @@
 
 import { useDebouncedCallback } from "use-debounce";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { WHOLE_PERCENT } from "@/lib/editor/readouts";
 import {
   DEFAULT_SETTINGS,
   KNOCKOUT_LIMITS,
@@ -39,7 +40,7 @@ export function KnockoutControls() {
   });
 
   return (
-    <div className="border-line flex flex-col gap-4 border-t pt-4">
+    <div className="flex flex-col gap-4">
       <div className="flex min-h-8 items-center gap-2">
         <Checkbox
           id="knockout"
@@ -86,7 +87,7 @@ export function KnockoutControls() {
             max={KNOCKOUT_LIMITS.tolerance.max}
             step={1}
             disabled={disabled}
-            format={(v) => `${v}%`}
+            readout={WHOLE_PERCENT}
             onChange={(tolerance) => update(set({ tolerance }))}
             onCommit={(tolerance) => apply(set({ tolerance }))}
             info="How close to the color a pixel has to be to go altogether. 0% takes only the color itself."
@@ -100,7 +101,7 @@ export function KnockoutControls() {
             max={KNOCKOUT_LIMITS.feather.max}
             step={1}
             disabled={disabled}
-            format={(v) => `${v}%`}
+            readout={WHOLE_PERCENT}
             onChange={(feather) => update(set({ feather }))}
             onCommit={(feather) => apply(set({ feather }))}
             info="How much further the cut fades out. Pixels there thin out into dots, brighter the fewer they are, so over the color they still add up to the image. 0% cuts a hard edge."

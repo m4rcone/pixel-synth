@@ -6,6 +6,7 @@ import { CONTROL_PANEL_ID } from "./control-panel";
 import { HelpPopover } from "./help-popover";
 import { HistoryButtons, iconButton } from "./history-buttons";
 import { ImageMenu } from "./image-menu";
+import { ResetButton } from "./reset-button";
 import { SaveButton } from "./save-button";
 import { ShareSettings } from "./share-settings";
 
@@ -14,8 +15,9 @@ export const PANEL_TOGGLE_ID = "control-panel-toggle";
 
 /**
  * The editor's part of the top bar: the image's file pill (its name, its
- * size as opened and as processed, and its menu), history, sharing, help
- * and Export, then from lg the toggle that hides the control panel.
+ * size as opened and as processed, and its menu), history and Reset,
+ * sharing, help and Export, then from lg the toggle that hides the control
+ * panel. All of it fits a phone 320 px wide.
  */
 export function EditorBar({
   onStatusChange,
@@ -31,7 +33,11 @@ export function EditorBar({
     <>
       <ImageMenu />
       <HistoryButtons onStatusChange={onStatusChange} />
-      <span aria-hidden="true" className="bg-line mx-1 h-5 w-px" />
+      <ResetButton onStatusChange={onStatusChange} />
+      <span
+        aria-hidden="true"
+        className="bg-line mx-1 h-5 w-px max-sm:hidden"
+      />
       <ShareSettings />
       <HelpPopover />
       <SaveButton />

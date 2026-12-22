@@ -2,7 +2,9 @@
 
 import { useRef } from "react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { multipleOf, WHOLE } from "@/lib/editor/readouts";
 import {
+  ASCII_CELL,
   ASCII_LIMITS,
   asciiCharacters,
   characterCount,
@@ -31,6 +33,8 @@ const SETS: { value: AsciiSet; label: string; sample: string }[] = [
   { value: "custom", label: "Custom", sample: "yours" },
   { value: "text", label: "Your text", sample: "in order" },
 ];
+/** A character size reads as the height of its cells. */
+const HEIGHT = multipleOf(ASCII_CELL.height);
 const isSet = (value: string): value is AsciiSet =>
   SETS.some((set) => set.value === value);
 
@@ -124,7 +128,7 @@ export function AsciiControls({ outline }: { outline: boolean }) {
         max={ASCII_LIMITS.size.max}
         step={1}
         disabled={disabled}
-        format={(v) => `${v * 8} px`}
+        readout={HEIGHT}
         onChange={(size) => set(update, { size })}
         onCommit={(size) => set(apply, { size })}
         hint={grid ? `${grid.columns} × ${grid.rows} characters` : undefined}
@@ -140,7 +144,7 @@ export function AsciiControls({ outline }: { outline: boolean }) {
           max={ASCII_LIMITS.edges.max}
           step={1}
           disabled={disabled}
-          format={String}
+          readout={WHOLE}
           onChange={(edges) => set(update, { edges })}
           onCommit={(edges) => set(apply, { edges })}
           info="How faint an edge can be and still get a line character. Low traces only the hardest contours."

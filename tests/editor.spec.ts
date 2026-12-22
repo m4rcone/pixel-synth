@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { canvasColors, canvasPrint } from "./helpers";
+import { canvasColors, canvasPrint, pressFold } from "./helpers";
 
 // 4×4 RGB gradient
 const PNG_BASE64 =
@@ -24,7 +24,7 @@ test("renders a dithered image and offers a download", async ({ page }) => {
   );
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   // A tiny 4×4 result defaults to the largest factor.
   await expect(dialog.getByRole("button", { name: /^8x,/ })).toHaveAttribute(
     "aria-pressed",
@@ -209,7 +209,7 @@ test("palette mode dithers to a preset and names the export", async ({
   await expect(page.getByText("4 colors")).toBeVisible();
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
@@ -245,7 +245,7 @@ test("CMYK mode screens each ink at its angle and names the export", async ({
   );
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
@@ -266,7 +266,9 @@ test("pixel art preset targets ~12k pixels with PICO-8 and Bayer 2×2", async ({
   await expect(
     page.getByRole("button", { name: "Reset", exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("Output size")).toHaveValue("111");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("111");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Bayer 2×2",
   );
@@ -281,7 +283,7 @@ test("each look sets its own resolution, and saved looks keep theirs", async ({
   await page.goto("/editor");
   await page.waitForLoadState("networkidle");
   await page.getByLabel(/drop an image/i).setInputFiles(SPHERE);
-  const width = page.getByLabel("Output size");
+  const width = page.getByRole("spinbutton", { name: "Output size" });
   const look = (name: string) =>
     page.getByRole("button", { name, exact: true });
 
@@ -308,16 +310,16 @@ test("each look sets its own resolution, and saved looks keep theirs", async ({
   await expect(look("Tiny")).toHaveAttribute("aria-pressed", "true");
 });
 
-test("output width field sets the processing scale", async ({ page }) => {
+test("a typed output size sets the scale", async ({ page }) => {
   await page.goto("/editor");
   await page.waitForLoadState("networkidle");
   await page.getByLabel(/drop an image/i).setInputFiles(SPHERE);
 
-  const width = page.getByLabel("Output size");
+  const width = page.getByRole("spinbutton", { name: "Output size" });
   await width.fill("100");
   await width.press("Enter");
   await expect(
-    page.getByRole("slider", { name: "Processing scale" }),
+    page.getByRole("slider", { name: "Scale", exact: true }),
   ).toHaveAttribute("aria-valuetext", "40%");
 });
 
@@ -400,7 +402,9 @@ test("the empty editor starts from a work, with its settings", async ({
   await expect(
     page.getByRole("application", { name: "Processed image canvas" }),
   ).toBeVisible();
-  await expect(page.getByLabel("Output size")).toHaveValue("800");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("800");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Halftone",
   );
@@ -527,7 +531,9 @@ test("the palettes page link applies the full pixel art preset", async ({
   await page.getByRole("button", { name: /^Earthrise/ }).click();
 
   // Earthrise 800×600 → 128×96, rendered on arrival.
-  await expect(page.getByLabel("Output size")).toHaveValue("128");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("128");
   await expect(
     page.getByRole("button", { name: "Reset", exact: true }),
   ).toBeVisible();
@@ -539,25 +545,58 @@ test("the palettes page link applies the full pixel art preset", async ({
   );
 });
 
-test("1-bit mode names its dot colors", async ({ page }) => {
+test("1-bit mode shows the dot colors in use, and only those", async ({
+  page,
+}) => {
   await page.goto("/editor");
   await upload(page);
 
   await expect(
     page.getByRole("button", { name: "1-bit", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  const dotColors = page.getByRole("combobox", { name: "Dot colors" });
-  await expect(dotColors).toBeEnabled();
-  await expect(dotColors).toHaveText("1 color");
-  const midtones = page.getByLabel("Midtones color", { exact: true });
-  const shadows = page.getByLabel("Shadows color", { exact: true });
-  await expect(midtones).toBeDisabled();
-  await expect(shadows).toBeDisabled();
-  await dotColors.click();
-  await page.getByRole("option", { name: "3 colors" }).click();
-  await expect(dotColors).toHaveText("3 colors");
-  await expect(midtones).toBeEnabled();
-  await expect(shadows).toBeEnabled();
+  const color = page.locator("#panel-color");
+  const counts = color.getByRole("group", { name: "Dot colors" });
+  await expect(counts.getByRole("button", { name: "1 color" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const swatches = () =>
+    color
+      .locator('input[type="color"]')
+      .evaluateAll((inputs) =>
+        inputs.map((input) =>
+          (input as HTMLInputElement).labels![0].textContent!.trim(),
+        ),
+      );
+  const sliderNames = () =>
+    color
+      .getByRole("slider")
+      .evaluateAll((sliders) =>
+        sliders.map(
+          (slider) =>
+            document.getElementById(slider.getAttribute("aria-labelledby")!)!
+              .innerText,
+        ),
+      );
+  // One color is the dots' own. Bands come with a second and a third, and
+  // the lightest has no bound to move: it goes up to white.
+  for (const [count, colors, sliders] of [
+    [
+      "2 colors",
+      ["Highlights color", "Midtones color", "Background"],
+      ["Midtones", "Misregistration"],
+    ],
+    [
+      "3 colors",
+      ["Highlights color", "Midtones color", "Shadows color", "Background"],
+      ["Midtones", "Shadows", "Misregistration"],
+    ],
+    ["1 color", ["Dots", "Background"], []],
+  ] as const) {
+    await counts.getByRole("button", { name: count }).click();
+    await expect.poll(swatches, { message: count }).toEqual(colors);
+    await expect.poll(sliderNames, { message: count }).toEqual(sliders);
+  }
 });
 
 test("?sample=1 opens the editor on the sample image", async ({ page }) => {
@@ -566,7 +605,9 @@ test("?sample=1 opens the editor on the sample image", async ({ page }) => {
   await expect(
     page.getByRole("application", { name: "Processed image canvas" }),
   ).toBeVisible();
-  await expect(page.getByLabel("Output size")).toHaveValue("1800");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("1800");
 });
 
 test("?sample=1&preset=pixel-art opens on the pixelated sample", async ({
@@ -578,7 +619,9 @@ test("?sample=1&preset=pixel-art opens on the pixelated sample", async ({
   await expect(
     page.getByRole("button", { name: "Reset", exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("Output size")).toHaveValue("136");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("136");
   await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
     "PICO-8",
   );
@@ -704,7 +747,7 @@ test("error diffusion strength shows only for diffusion algorithms", async ({
   await page.getByRole("option", { name: "Bayer 4×4" }).click();
   await expect(diffusion).toHaveCount(0);
 
-  await page.getByText("More filters").click();
+  await pressFold(page, "More filters");
   const saturation = page.getByRole("slider", { name: "Saturation" });
   await saturation.focus();
   await page.keyboard.press("Home");
@@ -766,7 +809,7 @@ test("ASCII takes a character set, a size and a text, and saves as text", async 
   await expect(text).toHaveValue("Ola, mundo ");
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: "Text", exact: true }).click();
   await expect(dialog).toContainText("150 to a line and 75 lines");
   await expect(dialog.getByRole("group", { name: "Size" })).toHaveCount(0);
@@ -918,6 +961,7 @@ test("threshold, scan order, seed and linear light change the image", async ({
 
   // Floyd–Steinberg scans serpentine; raster moves the dots, and going
   // back restores them.
+  await pressFold(page, "More options for the dither");
   const scan = page.getByRole("group", { name: "Scan order" });
   await expect(
     scan.getByRole("button", { name: "Serpentine" }),
@@ -960,10 +1004,23 @@ test("threshold, scan order, seed and linear light change the image", async ({
     "Rendered image is ready",
   );
   const grain = await canvasPrint(page);
-  await page.getByRole("button", { name: "Reroll" }).click();
+  const seed = page.getByRole("status", { name: "Seed" });
+  const first = await seed.innerText();
+  const reroll = page.getByRole("button", { name: "Reroll" });
+  await reroll.click();
   await expect
     .poll(() => canvasPrint(page), { message: "a new seed, a new grain" })
     .not.toBe(grain);
+  // Typed again, the first seed gives its grain again.
+  await expect(seed).not.toHaveText(first);
+  await seed.getByRole("button").click();
+  await page.keyboard.type(first);
+  await page.keyboard.press("Enter");
+  await expect(seed).toHaveText(first);
+  await expect(reroll).toBeFocused();
+  await expect
+    .poll(() => canvasPrint(page), { message: "the same seed and grain" })
+    .toBe(grain);
 
   // Palettes pick the nearest color: no threshold.
   await page.getByRole("button", { name: "Palette", exact: true }).click();
@@ -979,7 +1036,7 @@ test("editing the NES palette keeps all 54 colors", async ({ page }) => {
 test("the save dialog blocks sizes browsers can't draw", async ({ page }) => {
   await page.goto("/editor?sample=1");
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
 
   // 1800 × 1200 at ×8 is 14400 × 9600, past Firefox's canvas area limit.
   await expect(dialog.getByRole("button", { name: /^8x,/ })).toBeDisabled();
@@ -1025,7 +1082,7 @@ test("where the worker can't encode a PNG, the canvas saves it", async ({
     "Rendered image is ready",
   );
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
@@ -1050,7 +1107,7 @@ test("a failed export says so and keeps the dialog open", async ({ page }) => {
     "Rendered image is ready",
   );
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: "Save PNG" }).click();
 
   await expect(dialog.getByRole("alert")).toContainText(
@@ -1065,7 +1122,7 @@ test("exports are indexed PNGs at the smallest bit depth", async ({ page }) => {
   await page.goto("/editor?sample=1&palette=gameboy");
   const header = async (factor: string) => {
     await page.getByRole("button", { name: "Export", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Save image" });
+    const dialog = page.getByRole("dialog", { name: "Export" });
     await dialog
       .getByRole("button", { name: new RegExp(`^${factor}x,`) })
       .click();
@@ -1102,7 +1159,7 @@ test("a transparent 1-bit background saves as a PNG with transparency", async ({
   );
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
@@ -1144,7 +1201,7 @@ test("levels points can't cross and gamma sits in the middle", async ({
 }) => {
   await page.goto("/editor?sample=1");
   await expect(page.getByRole("application")).toBeVisible();
-  await page.getByText("More filters").click();
+  await pressFold(page, "More filters");
   const black = page.getByRole("slider", { name: "Black point" });
   const white = page.getByRole("slider", { name: "White point" });
   const gamma = page.getByRole("slider", { name: "Gamma" });
@@ -1202,7 +1259,7 @@ test("every filter changes the image, and its reset restores it exactly", async 
     "Rendered image is ready",
   );
   const original = await canvasPrint(page);
-  await page.getByText("More filters").click();
+  await pressFold(page, "More filters");
 
   // Keys that move each slider off its default; blur needs a few steps
   // before it is visible at all.
@@ -1265,6 +1322,7 @@ test("Invert gives the negative, and Reset takes it back", async ({ page }) => {
   expect(lit).toBeLessThan(0.45);
   const original = await canvasPrint(page);
 
+  await pressFold(page, "More filters");
   const invert = page.getByRole("checkbox", { name: "Invert" });
   await expect(invert).not.toBeChecked();
   await invert.click();
@@ -1307,10 +1365,14 @@ test("a settings link opens the negative, the edges, RGB and the knockout", asyn
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
-  await expect(page.getByRole("checkbox", { name: "Invert" })).toBeChecked();
   await expect(
     page.getByRole("button", { name: "RGB", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+  // What a fold hides, it still tells.
+  await expect(
+    page.locator("summary", { hasText: "More options for color" }),
+  ).toContainText("1 changed");
+  await pressFold(page, "More options for color");
   await expect(
     page.getByRole("checkbox", { name: "Knock out a color" }),
   ).toBeChecked();
@@ -1323,11 +1385,11 @@ test("a settings link opens the negative, the edges, RGB and the knockout", asyn
     "aria-valuetext",
     "35%",
   );
-  // A changed filter behind the fold says so.
   await expect(
     page.locator("summary", { hasText: "More filters" }),
-  ).toContainText("1 changed");
-  await page.getByText("More filters").click();
+  ).toContainText("2 changed");
+  await pressFold(page, "More filters");
+  await expect(page.getByRole("checkbox", { name: "Invert" })).toBeChecked();
   await expect(page.getByRole("slider", { name: "Edges" })).toHaveAttribute(
     "aria-valuetext",
     "0.60",
@@ -1353,13 +1415,19 @@ test("every dot color control changes the image, and bands can't cross", async (
   };
   const pickColor = (label: string, color: string) =>
     page.getByLabel(label, { exact: true }).fill(color);
-  const chooseCount = async (count: string) => {
-    await page.getByRole("combobox", { name: "Dot colors" }).click();
-    await page.getByRole("option", { name: count }).click();
-  };
+  const chooseCount = (count: string) =>
+    page
+      .getByRole("group", { name: "Dot colors" })
+      .getByRole("button", { name: count })
+      .click();
 
-  await changes(() => pickColor("Highlights color", "#ffd54f"), "Highlights");
+  await changes(() => pickColor("Dots", "#ffd54f"), "Dots");
   await changes(() => chooseCount("3 colors"), "3 colors");
+  // The one color there was is the lightest of the three.
+  await expect(
+    page.getByLabel("Highlights color", { exact: true }),
+  ).toHaveValue("#ffd54f");
+  await changes(() => pickColor("Highlights color", "#ffb300"), "Highlights");
   await changes(async () => {
     await midtones.focus();
     await page.keyboard.press("PageUp");
@@ -1433,14 +1501,14 @@ test("on a phone the canvas stays in view while the controls scroll", async ({
   expect(await position()).toBe("sticky");
   // One section at a time on a phone: the filters are under Adjust.
   await page.getByRole("tab", { name: "Adjust" }).click();
-  await page.getByText("More filters").click();
+  await pressFold(page, "More filters");
   await page.getByRole("slider", { name: "Blur" }).scrollIntoViewIfNeeded();
   await expect(
     page.getByRole("application", { name: "Processed image canvas" }),
   ).toBeInViewport();
 });
 
-test("the less used filters fold away and say when they're changed", async ({
+test("the less used controls fold away and say how many are changed", async ({
   page,
 }) => {
   await page.goto("/editor?sample=1");
@@ -1448,18 +1516,66 @@ test("the less used filters fold away and say when they're changed", async ({
     "Rendered image is ready",
   );
   await expect(page.getByRole("slider", { name: "Contrast" })).toBeVisible();
-  const blur = page.getByRole("slider", { name: "Blur" });
-  await expect(blur).toBeHidden();
+  const fold = (title: string) => page.locator("summary", { hasText: title });
+  const control = {
+    blur: page.getByRole("slider", { name: "Blur" }),
+    invert: page.getByRole("checkbox", { name: "Invert" }),
+    raster: page.getByRole("button", { name: "Raster" }),
+    linear: page.getByRole("checkbox", { name: "Linear light" }),
+    knockout: page.getByRole("checkbox", { name: "Knock out a color" }),
+    mirror: page.getByRole("button", { name: "Mirror" }),
+    print: page.getByRole("checkbox", { name: "Print size" }),
+  };
+  const folds = [
+    ["More filters", [control.blur, control.invert]],
+    ["More options for the dither", [control.raster, control.linear]],
+    ["More options for color", [control.knockout]],
+    ["Tile and print size", [control.mirror, control.print]],
+  ] as const;
 
-  const more = page.getByText("More filters");
-  await more.click();
-  await blur.focus();
-  await page.keyboard.press("PageUp");
-  await more.click();
-  await expect(blur).toBeHidden();
-  await expect(
-    page.locator("summary", { hasText: "More filters" }),
-  ).toContainText("1 changed");
+  for (const [title, controls] of folds) {
+    await expect(fold(title)).not.toContainText("changed");
+    for (const hidden of controls) await expect(hidden).toBeHidden();
+    // Opened from the keyboard as well as with a click.
+    await fold(title).focus();
+    await page.keyboard.press("Enter");
+    for (const [index, shown] of controls.entries()) {
+      await expect(shown).toBeVisible();
+      if (shown === control.blur) {
+        await shown.focus();
+        await page.keyboard.press("PageUp");
+      } else await shown.click();
+      await expect(fold(title)).toContainText(`${index + 1} changed`);
+    }
+    await fold(title).click();
+    for (const hidden of controls) await expect(hidden).toBeHidden();
+    await expect(fold(title)).toContainText(`${controls.length} changed`);
+  }
+
+  // Reset takes the settings back; the print size belongs to the document.
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  for (const [title] of folds.slice(0, 3)) {
+    await expect(fold(title)).not.toContainText("changed");
+  }
+  await expect(fold("Tile and print size")).toContainText("1 changed");
+});
+
+test("a phone's tab has the name of the section it shows", async ({ page }) => {
+  await page.goto("/editor?sample=1");
+  const panel = page.getByRole("region", { name: "Control panel" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const headings = await panel
+    .getByRole("heading", { level: 3 })
+    .allInnerTexts();
+  expect(headings).toEqual(["Looks", "Dither", "Adjust", "Color", "Size"]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel.getByRole("tab")).toHaveText(headings);
+  for (const name of headings) {
+    await panel.getByRole("tab", { name }).click();
+    await expect(panel.getByRole("tabpanel")).toHaveCount(1);
+    await expect(panel.getByRole("tabpanel", { name })).toBeVisible();
+  }
 });
 
 test("an image dropped anywhere on the empty canvas area loads", async ({
@@ -1509,7 +1625,9 @@ test("an image loaded with a pending preset renders once", async ({ page }) => {
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
-  await expect(page.getByLabel("Output size")).toHaveValue("128");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("128");
   expect(
     await page.evaluate(
       () => (window as unknown as { renders: number }).renders,
@@ -1627,7 +1745,7 @@ test("saving waits for the render of the latest settings", async ({ page }) => {
   await page.getByRole("slider", { name: "Error diffusion" }).focus();
   await page.keyboard.press("ArrowLeft");
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await expect(
     dialog.getByRole("button", { name: "Rendering…" }),
   ).toBeDisabled();
@@ -1676,7 +1794,7 @@ test("a failed render leaves nothing to save", async ({ page }) => {
     page.getByRole("alert").filter({ hasText: "Rendering failed" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await expect(
     dialog.getByRole("button", { name: "Render failed" }),
   ).toBeDisabled();
@@ -1713,7 +1831,7 @@ test("a slider dragged back where it started leaves the result current", async (
   await expect(slider).toHaveAttribute("aria-valuenow", "1");
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await expect(dialog.getByRole("button", { name: "Save PNG" })).toBeEnabled();
   expect(await asksBeforeLeaving(page)).toBe(false);
 });
@@ -1739,7 +1857,7 @@ test("asks before leaving only with unsaved work", async ({ page }) => {
   await page.keyboard.press("ArrowLeft");
   await expect.poll(() => asksBeforeLeaving(page)).toBe(true);
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
@@ -1966,6 +2084,7 @@ test("the control panel takes its open menu along", async ({ page }) => {
 
   // The menus are drawn apart from the panel: left open, one would hang at
   // the edge of the screen.
+  await pressFold(page, "More options for the dither");
   for (const [button, menu] of [
     ["Save look", "Save look"],
     ["About linear light", "Linear light"],

@@ -95,31 +95,84 @@ test("settings changes undo and redo, from the keyboard and the panel", async ({
   await page.getByRole("button", { name: "Export", exact: true }).click();
   await expect(
     page
-      .getByRole("dialog", { name: "Save image" })
+      .getByRole("dialog", { name: "Export" })
       .getByRole("button", { name: "Save PNG" }),
   ).toBeEnabled();
 });
 
 test("Reset acts at once and offers Undo", async ({ page }) => {
   await openSample(page);
+  const reset = page.getByRole("button", { name: "Reset", exact: true });
+  const toast = page.getByRole("status").filter({ hasText: "reset" });
+  // It stands beside undo and redo, and like them it waits for its turn.
+  await expect(
+    page.getByRole("banner").getByRole("button", { name: "Reset" }),
+  ).toBeVisible();
+  await expect(reset).toHaveAttribute("aria-disabled", "true");
+  await reset.focus();
+  await page.keyboard.press("Enter");
+  await expect(toast).toHaveCount(0);
+
   await diffusion(page).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
-
-  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(reset).toHaveAttribute("aria-disabled", "false");
+  await reset.focus();
+  await page.keyboard.press("Enter");
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "1");
-  const toast = page.getByRole("status").filter({ hasText: "reset" });
   await expect(toast).toContainText("Adjustments reset.");
+  // Done, it has nothing left to reset, and keeps the focus.
+  await expect(reset).toHaveAttribute("aria-disabled", "true");
+  await expect(reset).toBeFocused();
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
   await expect(toast).toBeHidden();
+  await expect(reset).toHaveAttribute("aria-disabled", "false");
+});
 
-  // Nothing to reset says so, with nothing to undo.
-  await page.keyboard.press("ControlOrMeta+z");
-  await page.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "already at their defaults" }),
-  ).toBeVisible();
+test("the top bar's tools fit side by side on every screen", async ({
+  page,
+}) => {
+  await page.goto("/editor");
+  await page
+    .locator("#image-upload")
+    .setInputFiles(
+      await imageFile(`${"long-".repeat(12)}name.png`, 40, 30, () => [9, 9, 9]),
+    );
+  await expect(live(page)).toContainText("Rendered image is ready");
+  const tools = page.getByRole("banner").locator("a:visible, button:visible");
+  for (const width of [
+    320, 360, 375, 390, 412, 639, 640, 768, 820, 1023, 1024, 1152, 1280, 1366,
+    1440, 1536, 1920,
+  ]) {
+    await page.setViewportSize({ width, height: 800 });
+    const boxes = await tools.evaluateAll((elements) =>
+      elements
+        .map((element) => {
+          const { left, right } = element.getBoundingClientRect();
+          return {
+            name: element.getAttribute("aria-label") ?? element.textContent!,
+            left,
+            right,
+          };
+        })
+        .sort((a, b) => a.left - b.left),
+    );
+    expect(boxes.length, `${width} px`).toBeGreaterThan(7);
+    expect(boxes[0].left, `${width} px`).toBeGreaterThanOrEqual(0);
+    expect(boxes.at(-1)!.right, `${width} px`).toBeLessThanOrEqual(width);
+    for (const [index, box] of boxes.slice(1).entries()) {
+      const before = boxes[index];
+      expect(
+        box.left - before.right,
+        `${width} px: ${before.name}, then ${box.name}`,
+      ).toBeGreaterThanOrEqual(0);
+    }
+  }
+  // With no room for its label, Export keeps its name.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Export" })).toBeVisible();
 });
 
 test("Cmd/Ctrl+S opens the save dialog, and saves from it", async ({
@@ -127,7 +180,7 @@ test("Cmd/Ctrl+S opens the save dialog, and saves from it", async ({
 }) => {
   await openSample(page);
   await page.keyboard.press("ControlOrMeta+s");
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
@@ -145,7 +198,9 @@ test("Cmd/Ctrl+O opens an image, and replaces a loaded one", async ({
   await page.waitForLoadState("networkidle");
   await (await pressOpen(page)).setFiles(SPHERE);
   await expect(live(page)).toContainText("Rendered image is ready");
-  await expect(page.getByLabel("Output size")).toHaveValue("250");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("250");
 
   // Settings stay with the next image.
   await diffusion(page).focus();
@@ -157,7 +212,9 @@ test("Cmd/Ctrl+O opens an image, and replaces a loaded one", async ({
     mimeType: "image/png",
     buffer: Buffer.from(PNG_BASE64, "base64"),
   });
-  await expect(page.getByLabel("Output size")).toHaveValue("4");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("4");
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
 });
 
@@ -169,7 +226,9 @@ test("a pasted or dropped image replaces the loaded one, keeping the settings", 
   await page.keyboard.press("ArrowLeft");
 
   await pasteImage(page, "pasted.png");
-  await expect(page.getByLabel("Output size")).toHaveValue("4");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("4");
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
 
   // Dropped over the canvas: it shows where the drop goes first.
@@ -187,7 +246,9 @@ test("a pasted or dropped image replaces the loaded one, keeping the settings", 
     page.getByText("Drop to replace the image. The settings stay."),
   ).toBeVisible();
   await canvas.dispatchEvent("drop", { dataTransfer });
-  await expect(page.getByLabel("Output size")).toHaveValue("1800");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("1800");
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
 });
 
@@ -196,7 +257,7 @@ test("a file dropped beside the canvas opens here, not in the browser", async ({
   context,
 }) => {
   await openSample(page);
-  const size = page.getByLabel("Output size");
+  const size = page.getByRole("spinbutton", { name: "Output size" });
   const panel = page.getByRole("region", { name: "Control panel" });
   await dropFile(page, SPHERE, panel);
   await expect(size).toHaveValue("250");
@@ -238,7 +299,9 @@ test("a file dropped behind a question opens nowhere", async ({
   await expect(question).toBeVisible();
   await question.getByRole("button", { name: "Cancel" }).click();
   await expect(question).toBeHidden();
-  await expect(page.getByLabel("Output size")).toHaveValue("1800");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("1800");
   expect(context.pages()).toHaveLength(1);
 });
 
@@ -277,12 +340,14 @@ test("the page takes the drags from outside, not its own", async ({ page }) => {
   await page.locator("#image-upload").setInputFiles(SPHERE);
   await expect(live(page)).toContainText("Rendered image is ready");
   expect(await takesOver(page.getByRole("application"))).toBe(true);
-  expect(await takesOver(page.getByLabel("Output size"))).toBe(false);
+  expect(
+    await takesOver(page.getByRole("spinbutton", { name: "Output size" })),
+  ).toBe(false);
 });
 
 test("a paste into a text field stays there", async ({ page }) => {
   await openSample(page);
-  const size = page.getByLabel("Output size");
+  const size = page.getByRole("spinbutton", { name: "Output size" });
   await size.focus();
   expect(await pasteImage(page, "pasted.png")).toBe(false);
   // The same paste anywhere else opens the image.
@@ -370,7 +435,7 @@ test("the shown frame copies to the clipboard as a PNG", async ({
   await page.locator("#image-upload").setInputFiles(SPHERE);
   await expect(live(page)).toContainText("Rendered image is ready");
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: /^2x,/ }).click();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
@@ -413,7 +478,7 @@ test("an ASCII render copies and saves the same characters", async ({
   await page.goto("/editor?algorithm=ascii");
   await page.locator("#image-upload").setInputFiles(SPHERE);
   await expect(live(page)).toContainText("Rendered image is ready");
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   const openText = async () => {
     await page.getByRole("button", { name: "Export", exact: true }).click();
     await dialog.getByRole("button", { name: "Text", exact: true }).click();
@@ -448,7 +513,9 @@ test("Replace image… swaps the image and keeps the settings", async ({
   await expect(
     page.getByRole("button", { name: /^Image menu\W+sphere-250\.png/ }),
   ).toBeVisible();
-  await expect(page.getByLabel("Output size")).toHaveValue("250");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("250");
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
 });
 
@@ -462,7 +529,7 @@ test("the file pill tells the size an image is processed at", async ({
   const pill = page.getByRole("button", { name: /^Image menu/ });
   await expect(pill).toContainText("2 × 200");
   await expect(pill).not.toContainText("→");
-  const scale = page.getByRole("slider", { name: "Processing scale" });
+  const scale = page.getByRole("slider", { name: "Scale", exact: true });
   await expect(scale).toHaveAttribute("aria-valuenow", "1");
   await scale.focus();
   // 95% of 2 pixels is still 2: only the height tells.
@@ -542,7 +609,7 @@ test("a failed render offers a smaller scale and a retry", async ({ page }) => {
   await expect(alert).toBeVisible();
   await alert.getByRole("button", { name: "Reduce scale to 50%" }).click();
   await expect(
-    page.getByRole("slider", { name: "Processing scale" }),
+    page.getByRole("slider", { name: "Scale", exact: true }),
   ).toHaveAttribute("aria-valuenow", "0.5");
 
   // An image that then fails to open gets no render actions.
@@ -570,7 +637,7 @@ test("a failed render offers a smaller scale and a retry", async ({ page }) => {
 
 test("Reset's Undo stands for that reset only", async ({ page }) => {
   await openSample(page);
-  const scale = page.getByRole("slider", { name: "Processing scale" });
+  const scale = page.getByRole("slider", { name: "Scale", exact: true });
   await diffusion(page).focus();
   await page.keyboard.press("ArrowLeft");
   await page.getByRole("button", { name: "Reset", exact: true }).click();
@@ -597,13 +664,17 @@ test("a replaced image comes back with Undo", async ({ page }) => {
   await page.getByRole("application").focus();
   await page.keyboard.press("4");
   await pasteImage(page, "pasted.png");
-  await expect(page.getByLabel("Output size")).toHaveValue("4");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("4");
   await expect(page.getByRole("button", { name: /^Zoom: / })).toHaveText(
     /^Zoom: Fit/,
   );
   const toast = page.getByRole("status").filter({ hasText: "Image replaced" });
   await toast.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByLabel("Output size")).toHaveValue("1800");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("1800");
   await expect(live(page)).toContainText("Rendered image is ready");
   await expect(toast).toBeHidden();
 });
@@ -653,7 +724,9 @@ test("shortcuts and pastes wait while the Discard dialog is open", async ({
   await pasteImage(page, "pasted.png");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
-  await expect(page.getByLabel("Output size")).toHaveValue("1800");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("1800");
 });
 
 test("Space still scrolls the page when there is no image to peek at", async ({

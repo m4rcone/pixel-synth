@@ -21,6 +21,14 @@ export async function imageFile(
   return { name, mimeType: "image/png", buffer };
 }
 
+/**
+ * Opens one of the panel's folds, or closes it, by its title as it is read
+ * ("More options for color").
+ */
+export function pressFold(page: Page, title: string) {
+  return page.locator("summary", { hasText: title }).click();
+}
+
 /** A hash of what the editor's canvas shows. */
 export function canvasPrint(page: Page) {
   return page

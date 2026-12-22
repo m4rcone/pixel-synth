@@ -87,7 +87,7 @@ export function bugReportContext({
     `Status: ${status}`,
     `Algorithm: ${settings.algorithm}`,
     `Color: ${colorLine}`,
-    `Processing scale: ${Math.round(settings.scale * 100)}%`,
+    `Scale: ${Math.round(settings.scale * 100)}%`,
     `Changed settings: ${changed.join(", ") || "none"}`,
     `Image: ${source ? size(source) : "none"}`,
     `Output: ${result ? size(result) : "none"}`,

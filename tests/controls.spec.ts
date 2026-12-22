@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { MAX_PALETTE_COLORS, MIN_PALETTE_COLORS } from "../src/lib/palettes";
+import { canvasPrint, pressFold } from "./helpers";
 
 /** How the inspector's controls answer to the mouse and the keyboard. */
 
@@ -13,6 +14,14 @@ async function openSample(page: Page, query = "") {
   await page.goto(`/editor?sample=1${query}`);
   await expect(live(page)).toContainText("Rendered image is ready");
 }
+
+/** Opens every fold of the panel. */
+const openFolds = (page: Page) =>
+  page
+    .getByRole("region", { name: "Control panel" })
+    .evaluate((panel) =>
+      panel.querySelectorAll("details").forEach((fold) => (fold.open = true)),
+    );
 
 /** The line of a slider, as the page's coordinates. */
 async function lineOf(page: Page, id: string) {
@@ -45,7 +54,7 @@ test("a slider takes the clicks near its line", async ({ page }) => {
 test("a slider's target covers no other control", async ({ page }) => {
   await openSample(page);
   const panel = page.getByRole("region", { name: "Control panel" });
-  await page.getByText("More filters").click();
+  await openFolds(page);
   /** The controls a slider answers for, at the middle or inside an edge. */
   const covered = () =>
     panel.evaluate((element) => {
@@ -75,7 +84,7 @@ test("a slider's target covers no other control", async ({ page }) => {
   for (const mode of ["1-bit", "Palette", "CMYK", "RGB"]) {
     await modes.getByRole("button", { name: mode, exact: true }).click();
     const { controls, wrong } = await covered();
-    expect(controls, mode).toBeGreaterThan(20);
+    expect(controls, mode).toBeGreaterThan(35);
     expect(wrong, mode).toEqual([]);
   }
 });
@@ -155,7 +164,7 @@ test("a typed size is submitted with Enter, and typed again", async ({
   page,
 }) => {
   await openSample(page);
-  const size = page.getByLabel("Output size");
+  const size = page.getByRole("spinbutton", { name: "Output size" });
   await size.fill("900");
   await size.press("Enter");
   await expect(page.locator("#output-height")).toHaveText("× 600 px");
@@ -171,7 +180,16 @@ test("a typed size is submitted with Enter, and typed again", async ({
   // It follows the size when that changes elsewhere.
   await undo(page).click();
   await expect(size).toHaveValue("900");
+  // It and the slider under it are one setting: they go together.
+  const scale = slider(page, "Scale");
+  await expect(scale).toHaveAttribute("aria-valuetext", "50%");
+  await scale.focus();
+  await page.keyboard.press("Home");
+  await expect(scale).toHaveAttribute("aria-valuetext", "5%");
+  await expect(size).toHaveValue("90");
+  await expect(page.locator("#output-height")).toHaveText("× 60 px");
 
+  await pressFold(page, "Tile and print size");
   await page.getByRole("checkbox", { name: "Print size" }).click();
   const width = page.getByRole("spinbutton", { name: "Width" });
   await width.fill("6");
@@ -180,4 +198,150 @@ test("a typed size is submitted with Enter, and typed again", async ({
   await expect(width).toBeFocused();
   await page.getByRole("button", { name: "cm", exact: true }).click();
   await expect(width).toHaveValue("15.2");
+});
+
+/** Where a slider's value reads, and is typed. */
+const readout = (page: Page, id: string) => page.locator(`output[for="${id}"]`);
+
+test("a slider's value can be typed where it reads", async ({ page }) => {
+  await openSample(page);
+  const contrast = slider(page, "Contrast");
+  const value = readout(page, "filter-contrast");
+  const field = page.getByRole("textbox", { name: "Contrast", exact: true });
+  const before = await canvasPrint(page);
+
+  // Pressed, it opens with what it shows selected: typing takes its place.
+  await value.getByRole("button").click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("0");
+  await page.keyboard.type("0,35");
+  await page.keyboard.press("Enter");
+  await expect(contrast).toHaveAttribute("aria-valuenow", "0.35");
+  await expect(value).toHaveText("0.35");
+  // The knob takes the focus, so the arrows go on from there.
+  await expect(contrast).toBeFocused();
+  await expect
+    .poll(() => canvasPrint(page), { message: "a typed contrast renders" })
+    .not.toBe(before);
+  await page.keyboard.press("ArrowRight");
+  await expect(contrast).toHaveAttribute("aria-valuenow", "0.36");
+
+  // Escape keeps the value there was, and so does a text without a number.
+  const undoOnce = async (to: string) => {
+    await undo(page).click();
+    await expect(contrast).toHaveAttribute("aria-valuenow", to);
+  };
+  await undoOnce("0.35");
+  await value.getByRole("button").click();
+  await page.keyboard.type("0.9");
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect(contrast).toHaveAttribute("aria-valuenow", "0.35");
+  await expect(contrast).toBeFocused();
+  await value.getByRole("button").click();
+  await page.keyboard.type("lots");
+  await page.keyboard.press("Enter");
+  await expect(contrast).toHaveAttribute("aria-valuenow", "0.35");
+
+  // Leaving the field keeps what is typed; past the end, it is the end.
+  await value.getByRole("button").click();
+  await page.keyboard.type("12");
+  await page.getByRole("heading", { name: "Adjust" }).click();
+  await expect(field).toHaveCount(0);
+  await expect(contrast).toHaveAttribute("aria-valuenow", "1");
+
+  // Each typed value is one step, and the ones that changed nothing, none.
+  await undoOnce("0.35");
+  await undoOnce("0");
+  await expect(undo(page)).toBeDisabled();
+  await expect.poll(() => canvasPrint(page)).toBe(before);
+});
+
+test("on a slider's knob, a digit or Enter types its value", async ({
+  page,
+}) => {
+  await openSample(page);
+  const type = async (name: string, keys: string, shown: string) => {
+    await slider(page, name).focus();
+    await page.keyboard.type(keys);
+    await expect(
+      page.getByRole("textbox", { name, exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(slider(page, name)).toHaveAttribute("aria-valuetext", shown);
+    await expect(slider(page, name)).toBeFocused();
+  };
+  await type("Contrast", ".4", "0.40");
+  await type("Brightness", "-0.2", "-0.20");
+  // As it reads: a percentage. And exactly, where the slider's steps skip it.
+  await type("Error diffusion", "55", "55%");
+  await type("Gamma", "2.2", "2.20");
+
+  // Enter opens what is there, to change a part of it.
+  await slider(page, "Gamma").focus();
+  await page.keyboard.press("Enter");
+  const gamma = page.getByRole("textbox", { name: "Gamma", exact: true });
+  await expect(gamma).toHaveValue("2.2");
+  await gamma.press("ArrowRight");
+  await page.keyboard.type("5");
+  await page.keyboard.press("Enter");
+  await expect(slider(page, "Gamma")).toHaveAttribute("aria-valuetext", "2.25");
+  // Shortcuts are not typing: this one undoes.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(slider(page, "Gamma")).toHaveAttribute("aria-valuetext", "2.20");
+  await expect(gamma).toHaveCount(0);
+});
+
+test("a value typed back as it reads changes nothing", async ({ page }) => {
+  await openSample(page, "&algorithm=line-screen");
+  const typed = new Set<string>();
+  for (const mode of ["1-bit", "Palette", "CMYK"]) {
+    await page
+      .getByRole("group", { name: "Color mode" })
+      .getByRole("button", { name: mode, exact: true })
+      .click();
+    if (mode === "1-bit") {
+      await page.getByRole("button", { name: "3 colors" }).click();
+    }
+    await expect(live(page)).toContainText("Rendered image is ready");
+    await openFolds(page);
+    const settings = () =>
+      page
+        .getByRole("region", { name: "Control panel" })
+        .getByRole("slider")
+        .evaluateAll((sliders) =>
+          sliders.map((s) => s.getAttribute("aria-valuenow")).join(),
+        );
+    const before = await settings();
+    const values = page
+      .getByRole("region", { name: "Control panel" })
+      .getByTitle("Type a value");
+    const count = await values.count();
+    expect(count, mode).toBeGreaterThan(8);
+    for (let index = 0; index < count; index++) {
+      const value = values.nth(index);
+      const id = await value.evaluate(
+        (button) => button.closest("output")!.htmlFor.value,
+      );
+      await value.click();
+      await page.keyboard.press("Enter");
+      await expect(values, id).toHaveCount(count);
+      expect(await settings(), id).toBe(before);
+      typed.add(id);
+    }
+  }
+  // Every kind of value was among them.
+  for (const id of [
+    "dither-threshold",
+    "dither-screen-size",
+    "dither-screen-angle",
+    "dither-screen-displace",
+    "filter-gamma",
+    "filter-brightness",
+    "filter-blackPoint",
+    "tone-midtones-range",
+    "cmyk-black",
+  ]) {
+    expect([...typed]).toContain(id);
+  }
 });

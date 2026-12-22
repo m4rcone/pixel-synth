@@ -64,7 +64,7 @@ export function PaletteImport({
       }}
     >
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" disabled={disabled}>
+        <Button variant="quiet" size="sm" disabled={disabled}>
           Import
         </Button>
       </PopoverTrigger>

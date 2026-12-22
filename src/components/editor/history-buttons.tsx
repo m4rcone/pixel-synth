@@ -27,6 +27,7 @@ export function HistoryButtons({
       <button
         type="button"
         aria-label="Undo"
+        title="Undo"
         aria-keyshortcuts="Meta+Z Control+Z"
         aria-disabled={!canUndo}
         onClick={() => {
@@ -41,6 +42,7 @@ export function HistoryButtons({
       <button
         type="button"
         aria-label="Redo"
+        title="Redo"
         aria-keyshortcuts="Shift+Meta+Z Shift+Control+Z Control+Y"
         aria-disabled={!canRedo}
         onClick={() => {

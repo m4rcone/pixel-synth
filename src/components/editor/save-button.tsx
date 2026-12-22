@@ -444,16 +444,18 @@ export function SaveButton() {
       }}
     >
       <PopoverTrigger asChild>
-        {/* The top bar's primary action, with its label even on phones. */}
+        {/* The top bar's primary action, with its label wherever it fits:
+            on all but the narrowest phones. */}
         <Button
           id={SAVE_TRIGGER_ID}
           disabled={!result}
           size="sm"
           aria-keyshortcuts="Meta+S Control+S"
-          className="ml-1 h-9 px-3.5 sm:px-4"
+          title="Export"
+          className="max-xs:size-9 xs:ml-1 xs:px-3.5 h-9 px-0 sm:px-4"
         >
           <Download aria-hidden="true" />
-          Export
+          <span className="max-xs:sr-only">Export</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -466,7 +468,7 @@ export function SaveButton() {
       >
         <div className="flex items-baseline justify-between gap-2">
           <h2 id="save-title" className="text-section text-fg">
-            {animation ? "Save animation" : "Save image"}
+            Export
           </h2>
           {command && (
             <span aria-hidden="true" className="text-readout text-fg-subtle">

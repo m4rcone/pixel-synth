@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { getAlgorithm } from "@/lib/algorithms";
 import { inkAngle, INKS, LIGHTS } from "@/lib/editor/inks";
+import { PERCENT } from "@/lib/editor/readouts";
 import { DEFAULT_SETTINGS, type EditorSettings } from "@/lib/editor/settings";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "./info-tip";
@@ -99,7 +100,7 @@ export function CmykControls() {
         max={1}
         step={0.01}
         disabled={disabled}
-        format={(v) => `${Math.round(v * 100)}%`}
+        readout={PERCENT}
         onChange={(black) => setBlack(update, black)}
         onCommit={(black) => setBlack(apply, black)}
         info="How much of the gray that cyan, magenta and yellow share prints in black instead. 0% prints no black."

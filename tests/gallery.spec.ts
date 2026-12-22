@@ -131,7 +131,9 @@ test("?work= opens a work in the empty editor", async ({ page }) => {
     "Rendered image is ready",
   );
   await expect(page).toHaveURL(/\/editor$/);
-  await expect(page.getByLabel("Output size")).toHaveValue("160");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("160");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Bayer 4×4",
   );
@@ -152,7 +154,9 @@ test("?work= with settings of its own opens the picture with them", async ({
   await expect(page).toHaveURL(
     /\/editor\?algorithm=line-screen&palette=gameboy$/,
   );
-  await expect(page.getByLabel("Output size")).toHaveValue("757");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("757");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Line Screen",
   );

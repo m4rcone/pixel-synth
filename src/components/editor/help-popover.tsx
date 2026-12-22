@@ -3,96 +3,100 @@
 import { CircleHelp } from "lucide-react";
 import { useEditorState } from "@/contexts/editor-context";
 import { MAX_SAVED_PRESETS } from "@/lib/editor/presets";
+import { useCommandKey } from "@/hooks/use-command-key";
 import { bugReportUrl, FEATURE_IDEA_URL } from "@/lib/feedback";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { iconButton } from "./history-buttons";
 
-const TIPS = [
+/** What the controls don't say themselves, or through their info buttons. */
+const TOPICS = [
   {
-    title: "Looks",
-    body: `A look applies a finished style in one step, starting from the defaults, at a resolution of its own. Pixel art and Game Boy shrink the image to about as many pixels as those screens had: export it at ×4 or ×8 to share. Save look keeps your own settings, up to ${MAX_SAVED_PRESETS} looks in this browser, to use on any image; the same menu deletes them.`,
+    title: "Output size",
+    body: "The image is dithered at this size, one dot per pixel. A smaller size gives bigger, blockier dots. Export enlarges the result without blurring it.",
   },
   {
-    title: "Processing scale",
-    body: "Dithers a smaller copy of the image; the canvas and the export enlarge it without smoothing, so every pixel stays a crisp block. Lower values give bigger, chunkier grain.",
+    title: "Looks",
+    body: `One click sets a finished style, at a size of its own. Save look keeps your settings in this browser, up to ${MAX_SAVED_PRESETS} looks. Open, drop or paste another image and the settings stay.`,
   },
   {
     title: "Error diffusion",
-    body: "For error diffusion algorithms: how much of each pixel’s rounding error spreads to its neighbors. Lower values give flatter, cleaner areas with fewer stray dots.",
+    body: "How much of each pixel’s rounding error goes to its neighbors. Lower values give flatter areas with fewer stray dots.",
   },
   {
-    title: "Halftone screens",
-    body: "Halftone, Line Screen and Cross-Hatch draw a grid of dots or lines that grow with the tone; Halftone’s dots take five shapes. Screen size is the distance between dots or lines, in processed pixels; angle turns the grid (45° is the classic for one ink). Big screens read best at full processing scale. On Line Screen, displacement lifts the lines where the image is bright (an oscilloscope or CRT look) and wave ripples them; both are measured in line spacings.",
-  },
-  {
-    title: "ASCII",
-    body: "ASCII and Edge ASCII draw the image with characters. Pick a character set, type your own, or repeat a text of yours across the image. Edge ASCII also traces the contours with lines. Export saves the characters as plain text too.",
-  },
-  {
-    title: "Linear light",
-    body: "Under Dither: dithers the light itself, so the midtones keep their brightness. Off is the classic look, with lighter midtones.",
-  },
-  {
-    title: "Palette",
-    body: "Dithers straight to a set of colors. “Match by color” suits many-hued palettes; “Match by brightness” suits single-hue ones like Game Boy or sepia.",
-  },
-  {
-    title: "CMYK and RGB",
-    body: "CMYK separates the image into cyan, magenta, yellow and black, dithers each ink on its own and overprints them on white paper, like a four-color press. With Halftone, the screens take the classic angles and form rosettes. Black ink sets how much of the shared gray prints in black instead of all three colors. RGB does the same with red, green and blue lights, added up on black like a screen’s.",
-  },
-  {
-    title: "Knock out a color",
-    body: "Under Color: leaves one color of the image transparent, to print on something of that color, such as a black shirt. Tolerance sets how close to it a color must be to go; Feather thins the edge of the cut out into dots.",
-  },
-  {
-    title: "Seamless tile",
-    body: "Under Resolution: makes the result repeat side by side without a seam, for fabric or a background. Repeat suits an image whose edges already meet; Mirror makes any image meet itself.",
+    title: "Contrast and levels",
+    body: "Small changes here reshape a dither the most. Gamma lightens or darkens the midtones. In More filters, Black point and White point pick the tones that turn pure black and pure white.",
   },
   {
     title: "Printing",
-    body: "Print size, under Resolution, gives the image a width in millimeters, centimeters or inches: it shows the size of one pixel and a halftone’s ruling in LPI, and PNGs, plates and SVGs carry that size. Export also saves an SVG (a halftone’s dots as outlines, sharp at any size) and Plates: a ZIP with a file per ink, black for film and masters or each in its ink’s color. Misregistration, under Color, slips the inks apart like plates on a risograph; plates and SVGs stay in register.",
+    body: "Print size, under Size, gives the image a width on paper, and the files carry it. An SVG keeps a halftone’s dots sharp at any size. Plates saves a file per ink, black for film or each in its color.",
   },
   {
-    title: "1-bit dot colors",
-    body: "In 1-bit mode, each dot takes the color of its brightness band (highlights, midtones, shadows); neighboring bands blend where they meet, with no hard edge.",
-  },
-  {
-    title: "Background",
-    body: "The color behind the dots in 1-bit mode. Dots lighter than the background mark the light areas; darker dots mark the shadows, like ink on paper. Make it transparent to save a dither you can lay over other artwork; the canvas shows a checkerboard behind it.",
-  },
-  {
-    title: "Levels",
-    body: "Black point and white point pick the tones that become pure black and pure white; gamma lightens or darkens the midtones. Small changes here reshape a dither more than any other filter. Sharpen brings out fine edges before dithering.",
-  },
-  {
-    title: "Invert and Edges",
-    body: "Under Adjust: Invert dithers the negative of the image. Edges, in More filters, draws the image’s contours over it in black, so shapes hold where the dither alone would lose them.",
-  },
-  {
-    title: "Animated GIF",
-    body: "Plays in the canvas. Every frame shares one palette; save it as an animated GIF, or the shown frame as a PNG. Bayer and Blue Noise stay steady from frame to frame.",
-  },
-  {
-    title: "Restore defaults",
-    body: "Double-click a slider, or use the reset button next to its value. Reset returns every adjustment to its default; undo brings them back.",
-  },
-  {
-    title: "Shortcuts",
-    body: "⌘Z or Ctrl+Z undoes a change, ⇧⌘Z or Ctrl+Y redoes it. ⌘S or Ctrl+S saves, ⌘O or Ctrl+O opens an image. On a wide screen, ⌘\\ or Ctrl+\\ hides or shows the control panel. Hold Space to see the original.",
-  },
-  {
-    title: "Replace the image",
-    body: "Drop or paste another image over the canvas, or use Replace image in the image menu, at the top: the settings stay, so one look can go on many images.",
-  },
-  {
-    title: "Canvas",
-    body: "Drag to pan, scroll or pinch to zoom. 1:1 shows one processed pixel per screen pixel, the dither as it really is. With the canvas focused: arrow keys pan, + and − zoom, 0 fits the image, 1, 2, 4 and 8 pick a zoom. In split view, [ and ] move the divider. In an animation, comma and period step a frame, K plays or pauses.",
+    title: "Animated GIFs",
+    body: "Bayer and Blue Noise hold still from frame to frame, while error diffusion shimmers. Export saves the animation, or the frame on screen as a PNG.",
   },
 ];
+
+/** A shortcut: what it does, its keys, and their names read aloud. */
+type Shortcut = { does: string; keys: string; read?: string; wide?: boolean };
+
+/** The shortcuts, by where they work, with this device's command key. */
+function shortcuts(command: string): { where: string; keys: Shortcut[] }[] {
+  const apple = command === "⌘";
+  const key = apple ? "Command" : "Control";
+  const press = (keys: string) => ({
+    keys: `${command}${keys}`,
+    read: `${key} ${keys === "\\" ? "backslash" : keys}`,
+  });
+  return [
+    {
+      where: "Shortcuts",
+      keys: [
+        { does: "Undo", ...press("Z") },
+        {
+          does: "Redo",
+          ...(apple ? { keys: "⇧⌘Z", read: "Shift Command Z" } : press("Y")),
+        },
+        { does: "Export", ...press("S") },
+        { does: "Open an image", ...press("O") },
+        // Below lg the panel is always there.
+        { does: "Show or hide the panel", ...press("\\"), wide: true },
+        { does: "See the original", keys: "Hold Space" },
+      ],
+    },
+    {
+      where: "On a slider",
+      keys: [
+        { does: "Type a value", keys: "Enter, or a digit" },
+        { does: "Back to its default", keys: "Double-click" },
+      ],
+    },
+    {
+      where: "On the image",
+      keys: [
+        { does: "Move it", keys: "Drag, or arrows" },
+        {
+          does: "Zoom",
+          keys: "Scroll, + or −",
+          read: "Scroll, plus or minus",
+        },
+        { does: "Fit it in the view", keys: "0" },
+        { does: "1:1, 2×, 4×, 8×", keys: "1, 2, 4, 8" },
+        {
+          does: "Move the split",
+          keys: "[ or ]",
+          read: "Left or right square bracket",
+        },
+        { does: "Step a frame", keys: ", or .", read: "Comma or period" },
+        { does: "Play or pause", keys: "K" },
+      ],
+    },
+  ];
+}
 
 const linkClass =
   "text-fg hover:text-fg-strong hover:decoration-fg-strong focus-visible:ring-focus decoration-line-strong  font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none";
@@ -101,7 +105,12 @@ export function HelpPopover() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" aria-label="Editor help" className={iconButton}>
+        <button
+          type="button"
+          aria-label="Editor help"
+          title="Help"
+          className={iconButton}
+        >
           <CircleHelp className="size-4.5" aria-hidden="true" />
         </button>
       </PopoverTrigger>
@@ -110,12 +119,13 @@ export function HelpPopover() {
         aria-label="Editor help"
         className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto text-sm"
       >
+        <Shortcuts />
         <dl className="flex flex-col gap-3">
-          {TIPS.map((tip) => (
-            <div key={tip.title}>
-              <dt className="font-medium">{tip.title}</dt>
+          {TOPICS.map((topic) => (
+            <div key={topic.title}>
+              <dt className="font-medium">{topic.title}</dt>
               <dd className="text-fg-muted mt-0.5 leading-relaxed">
-                {tip.body}
+                {topic.body}
               </dd>
             </div>
           ))}
@@ -123,6 +133,40 @@ export function HelpPopover() {
         <FeedbackLinks />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** The keys, first: what a visitor comes back for. Phones have none. */
+function Shortcuts() {
+  const command = useCommandKey();
+  if (!command) return null;
+  return (
+    <div className="border-line mb-4 flex flex-col gap-3 border-b pb-4 max-md:hidden">
+      {shortcuts(command).map(({ where, keys }) => (
+        <section key={where}>
+          <h3 className="mb-1 font-medium">{where}</h3>
+          <dl>
+            {keys.map(({ does, keys, read, wide }) => (
+              <div
+                key={does}
+                className={cn(
+                  "flex items-baseline justify-between gap-4 py-0.5",
+                  wide && "max-lg:hidden",
+                )}
+              >
+                <dt className="text-fg-muted">{does}</dt>
+                <dd>
+                  <kbd className="text-readout">
+                    <span aria-hidden={read ? true : undefined}>{keys}</span>
+                    {read && <span className="sr-only">{read}</span>}
+                  </kbd>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
   );
 }
 

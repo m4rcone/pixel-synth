@@ -306,7 +306,7 @@ const CARDS: {
     rows: [
       [
         "Where",
-        `Resolution, then Print size: a width in ${list(PRINT_UNITS, "or")}.`,
+        `Size, then Print size: a width in ${list(PRINT_UNITS, "or")}.`,
       ],
       [
         "You read",

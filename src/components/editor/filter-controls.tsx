@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { CENTERED, DECIMALS, WHOLE, type Readout } from "@/lib/editor/readouts";
 import {
   DEFAULT_FILTERS,
   FILTER_LIMITS,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/editor/settings";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Fold } from "./fold";
 import { InfoTip } from "./info-tip";
 import { SeedField } from "./seed-field";
 import { SliderField } from "./slider-field";
@@ -17,8 +18,8 @@ type FilterField = {
   key: keyof Filters;
   label: string;
   step?: number;
-  /** Formats the stored value (brightness is shown centered on 0). */
-  format?: (value: number) => string;
+  /** How the stored value reads (brightness, centered on 0). */
+  readout?: Readout;
   /** Slider position ↔ stored value, for a slider that isn't linear. */
   scale?: {
     toSlider: (value: number) => number;
@@ -33,8 +34,6 @@ type FilterField = {
   /** What the filter does, where its name doesn't say. */
   info?: string;
 };
-
-const decimals = (v: number) => v.toFixed(2);
 
 // Gamma on a log scale, so 1 sits in the middle of 1/3 … 3.
 const LOG_3 = Math.log(3);
@@ -56,31 +55,31 @@ const MAIN_FIELDS: FilterField[] = [
   {
     key: "brightness",
     label: "Brightness",
-    format: (v) => decimals(v - 1),
+    readout: CENTERED,
   },
-  { key: "gamma", label: "Gamma", format: decimals, scale: gammaScale },
+  { key: "gamma", label: "Gamma", scale: gammaScale },
 ];
 
-/** Behind "More filters": levels points, color and texture. */
+/** Behind "More filters", after Invert: levels points, color and texture. */
 const MORE_FIELDS: FilterField[] = [
   {
     key: "blackPoint",
     label: "Black point",
     step: 1,
-    format: String,
+    readout: WHOLE,
     limit: (v, f) => Math.min(v, f.whitePoint - 1),
   },
   {
     key: "whitePoint",
     label: "White point",
     step: 1,
-    format: String,
+    readout: WHOLE,
     limit: (v, f) => Math.max(v, f.blackPoint + 1),
   },
   {
     key: "saturation",
     label: "Saturation",
-    format: (v) => decimals(v - 1),
+    readout: CENTERED,
   },
   { key: "sharpen", label: "Sharpen" },
   { key: "noise", label: "Noise" },
@@ -115,7 +114,7 @@ export function FilterControls() {
     key,
     label,
     step = 0.01,
-    format = decimals,
+    readout = DECIMALS,
     scale = identity,
     limit,
     info,
@@ -130,7 +129,10 @@ export function FilterControls() {
       max={scale.toSlider(FILTER_LIMITS[key].max)}
       step={step}
       disabled={disabled}
-      format={(position) => format(scale.fromSlider(position))}
+      readout={{
+        show: (position) => readout.show(scale.fromSlider(position)),
+        read: (shown) => scale.toSlider(readout.read(shown)),
+      }}
       onChange={(position) =>
         update(setFilter(key, scale.fromSlider(position), limit))
       }
@@ -140,47 +142,35 @@ export function FilterControls() {
       info={info}
     />
   );
-  // Said on the closed disclosure, so hidden changes are never a surprise.
-  const changed = MORE_FIELDS.filter(
-    ({ key }) => settings.filters[key] !== DEFAULT_FILTERS[key],
-  ).length;
+  const changed =
+    MORE_FIELDS.filter(
+      ({ key }) => settings.filters[key] !== DEFAULT_FILTERS[key],
+    ).length + Number(settings.invert);
 
   return (
     <div className="flex flex-col gap-3">
       {MAIN_FIELDS.map(field)}
-      <div className="flex h-8 items-center gap-2">
-        <Checkbox
-          id="filter-invert"
-          checked={settings.invert}
-          onCheckedChange={(checked) => apply({ invert: checked === true })}
-          disabled={disabled}
-          aria-describedby="filter-invert-hint"
-        />
-        <Label htmlFor="filter-invert" className="text-label">
-          Invert
-        </Label>
-        <InfoTip label="Invert">{INVERT_HINT}</InfoTip>
-        <p id="filter-invert-hint" className="sr-only">
-          {INVERT_HINT}
-        </p>
-      </div>
-      <details className="group">
-        <summary className="text-label text-fg-muted hover:text-fg-strong focus-visible:ring-focus flex h-8 cursor-pointer list-none items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:outline-hidden">
-          <ChevronRight
-            aria-hidden="true"
-            className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+      <Fold title="More filters" changed={changed}>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="filter-invert"
+            checked={settings.invert}
+            onCheckedChange={(checked) => apply({ invert: checked === true })}
+            disabled={disabled}
+            aria-describedby="filter-invert-hint"
           />
-          More filters
-          {changed > 0 && (
-            <span className="text-fg ml-auto">{changed} changed</span>
-          )}
-        </summary>
-        <div className="flex flex-col gap-3 pt-2">
-          {MORE_FIELDS.map(field)}
-          {/* The noise is seeded: a new seed, a new grain. */}
-          {settings.filters.noise > 0 && <SeedField id="filter-seed" />}
+          <Label htmlFor="filter-invert" className="text-label">
+            Invert
+          </Label>
+          <InfoTip label="Invert">{INVERT_HINT}</InfoTip>
+          <p id="filter-invert-hint" className="sr-only">
+            {INVERT_HINT}
+          </p>
         </div>
-      </details>
+        {MORE_FIELDS.map(field)}
+        {/* The noise is seeded: a new seed, a new grain. */}
+        {settings.filters.noise > 0 && <SeedField id="filter-seed" />}
+      </Fold>
     </div>
   );
 }

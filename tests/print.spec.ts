@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { canvasPrint } from "./helpers";
+import { canvasPrint, pressFold } from "./helpers";
 
 // What the editor makes for print: a file per ink and exports that carry a
 // physical size.
@@ -51,7 +51,7 @@ test("plates save as a ZIP with a PNG per ink", async ({ page }) => {
   await expect(live(page)).toContainText("Rendered image is ready");
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: "Plates", exact: true }).click();
   await expect(
     dialog.getByRole("list", { name: "Plates" }).getByRole("listitem"),
@@ -80,7 +80,7 @@ test("a palette's plates leave the lightest color to the paper, or not", async (
 }) => {
   await openSample(page, "&palette=gameboy");
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: "Plates", exact: true }).click();
   const plates = dialog.getByRole("list", { name: "Plates" });
   await expect(plates.getByRole("listitem")).toHaveText([
@@ -114,7 +114,7 @@ test("the plates listed are the ones the ZIP has", async ({ page }) => {
     .setInputFiles("tests/fixtures/sphere-250.png");
   await expect(live(page)).toContainText("Rendered image is ready");
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: "Plates", exact: true }).click();
   /** The colors listed by name, and those counted ("+4 more"). */
   const listed = async () => {
@@ -142,9 +142,11 @@ test("an export size that no longer fits gives way to one that does", async ({
 }) => {
   await openSample(page);
   await page.getByRole("button", { name: "Pixel art", exact: true }).click();
-  await expect(page.getByLabel("Output size")).toHaveValue("136");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("136");
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   const largest = dialog.getByRole("button", { name: /^8x,/ });
   await largest.click();
   await expect(largest).toHaveAttribute("aria-pressed", "true");
@@ -165,6 +167,7 @@ test("an export size that no longer fits gives way to one that does", async ({
 
 test("a print size gives exports their density", async ({ page }) => {
   await openSample(page);
+  await pressFold(page, "Tile and print size");
   await page.getByRole("checkbox", { name: "Print size" }).click();
   const width = page.getByRole("spinbutton", { name: "Width" });
   await page.getByRole("button", { name: "in", exact: true }).click();
@@ -180,7 +183,7 @@ test("a print size gives exports their density", async ({ page }) => {
   await expect(width).toHaveValue("254");
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   const sizes = dialog.getByRole("group", { name: "Size" });
   await expect(sizes.getByRole("button")).toHaveCount(4);
   await expect(
@@ -208,7 +211,7 @@ test("a print size gives exports their density", async ({ page }) => {
 test("without a print size a PNG carries no density", async ({ page }) => {
   await openSample(page);
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
@@ -220,6 +223,7 @@ test("a screen's ruling reads in lines per inch at the print size", async ({
   page,
 }) => {
   await openSample(page, "&algorithm=halftone");
+  await pressFold(page, "Tile and print size");
   await page.getByRole("checkbox", { name: "Print size" }).click();
   await page.getByRole("button", { name: "in", exact: true }).click();
   const width = page.getByRole("spinbutton", { name: "Width" });
@@ -256,6 +260,7 @@ test("an SVG has a layer per ink and opens at the print size", async ({
   await openSample(page, "&algorithm=halftone");
   await page.getByRole("button", { name: "CMYK", exact: true }).click();
   await expect(live(page)).toContainText("Rendered image is ready");
+  await pressFold(page, "Tile and print size");
   await page.getByRole("checkbox", { name: "Print size" }).click();
   await page.getByRole("button", { name: "in", exact: true }).click();
   const width = page.getByRole("spinbutton", { name: "Width" });
@@ -263,7 +268,7 @@ test("an SVG has a layer per ink and opens at the print size", async ({
   await width.press("Enter");
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: "SVG", exact: true }).click();
   // A vector has no pixels to enlarge.
   await expect(dialog.getByRole("group", { name: "Size" })).toHaveCount(0);
@@ -319,7 +324,7 @@ test("a dither saves as an SVG of its pixels, and plates as SVGs", async ({
 }) => {
   await openSample(page, "&palette=gameboy");
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: "SVG", exact: true }).click();
   await expect(
     dialog.getByText(/Every pixel is drawn as a square/),
@@ -374,8 +379,10 @@ test("the print size waits for an image, and stays for the next one", async ({
   await page.waitForLoadState("networkidle");
   const print = page.getByRole("checkbox", { name: "Print size" });
   const width = page.getByRole("spinbutton", { name: "Width" });
+  await pressFold(page, "Tile and print size");
   await expect(print).toBeDisabled();
   await openSample(page);
+  await pressFold(page, "Tile and print size");
   await expect(print).toBeEnabled();
   await print.click();
   await expect(width).toBeEnabled();
@@ -400,11 +407,12 @@ test("the print controls and the plates dialog have no axe violations", async ({
   // Popovers appear at rest, so contrast is measured on their final colors.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openSample(page, "&palette=pico8");
+  await pressFold(page, "Tile and print size");
   await page.getByRole("checkbox", { name: "Print size" }).click();
   await expectNoAccessibilityViolations(page);
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: "Plates", exact: true }).click();
   await expect(dialog.getByRole("list", { name: "Plates" })).toBeVisible();
   await expectNoAccessibilityViolations(page);
@@ -472,7 +480,7 @@ test("misregistration prints the inks off their places, where there are several"
 
   // What goes to the press stays in register, and says so.
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await expect(dialog).not.toContainText("misregistration");
   await dialog.getByRole("button", { name: "Plates", exact: true }).click();
   await expect(dialog).toContainText(
@@ -504,12 +512,13 @@ test("a seamless tile comes to whole patterns and repeats across the canvas", as
     .setInputFiles("tests/fixtures/sphere-250.png");
   await expect(live(page)).toContainText("Rendered image is ready");
   const canvas = page.getByRole("application");
-  const width = page.getByLabel("Output size");
+  const width = page.getByRole("spinbutton", { name: "Output size" });
   await expect(width).toHaveValue("250");
   // One image on the mat.
   await expect(canvas).toHaveAccessibleName("Processed image canvas");
   expect(await cornerAlpha(page)).toBe(0);
 
+  await pressFold(page, "Tile and print size");
   const tile = page.getByRole("group", { name: "Seamless tile" });
   await expect(tile.getByRole("button", { name: "Off" })).toHaveAttribute(
     "aria-pressed",
@@ -533,7 +542,7 @@ test("a seamless tile comes to whole patterns and repeats across the canvas", as
   await expect(width).toHaveValue("104");
   await expect(live(page)).toContainText("Rendered image is ready");
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await expect(
     dialog.getByRole("button", { name: /^1x, 104 by 104 pixels/ }),
   ).toBeVisible();
@@ -583,7 +592,7 @@ test("RGB dithers three lights, and saves one plate and one SVG layer each", asy
   await expectNoAccessibilityViolations(page);
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: "Plates", exact: true }).click();
   await expect(
     dialog.getByRole("list", { name: "Plates" }).getByRole("listitem"),
@@ -631,6 +640,7 @@ test("a knocked out color is left out of the image and of its PNG", async ({
   const tolerance = page.getByRole("slider", { name: "Tolerance" });
   const feather = page.getByRole("slider", { name: "Feather" });
   // Nothing to set until it is on.
+  await pressFold(page, "More options for color");
   await expect(knockout).not.toBeChecked();
   await expect(tolerance).toHaveCount(0);
 
@@ -658,7 +668,7 @@ test("a knocked out color is left out of the image and of its PNG", async ({
 
   // The PNG is transparent where the color was.
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: /^1x,/ }).click();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();

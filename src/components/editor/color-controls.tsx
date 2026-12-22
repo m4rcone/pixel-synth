@@ -4,6 +4,7 @@ import { Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { WHOLE } from "@/lib/editor/readouts";
 import { DEFAULT_SETTINGS, type ColorSettings } from "@/lib/editor/settings";
 import {
   DYNAMIC_PALETTES,
@@ -31,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CmykControls, RgbControls } from "./cmyk-controls";
+import { Fold } from "./fold";
 import { InfoTip } from "./info-tip";
 import { KnockoutControls } from "./knockout-controls";
 import { MisregisterControls } from "./misregister-controls";
@@ -104,7 +106,13 @@ export function ColorControls() {
         <PaletteControls disabled={disabled} setColor={setColor} />
       )}
       <MisregisterControls />
-      <KnockoutControls />
+      <Fold
+        title="More options"
+        about="color"
+        changed={Number(settings.knockout.enabled)}
+      >
+        <KnockoutControls />
+      </Fold>
     </div>
   );
 }
@@ -194,7 +202,7 @@ function PaletteControls({
           max={MAX_PALETTE_COLORS}
           step={1}
           disabled={disabled}
-          format={(v) => String(v)}
+          readout={WHOLE}
           onChange={(extractCount) =>
             update(({ color }) => ({ color: { ...color, extractCount } }))
           }
@@ -247,7 +255,7 @@ function PaletteControls({
         <div className="flex flex-wrap gap-2">
           {color.palette !== "extracted" && (
             <Button
-              variant="outline"
+              variant="quiet"
               size="sm"
               disabled={disabled}
               onClick={() => {
@@ -261,7 +269,7 @@ function PaletteControls({
           )}
           {color.palette !== "custom" && (
             <Button
-              variant="outline"
+              variant="quiet"
               size="sm"
               disabled={disabled || shown.length < MIN_PALETTE_COLORS}
               onClick={() => {

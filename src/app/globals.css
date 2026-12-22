@@ -114,6 +114,10 @@
   --color-paper: #151515;
   --color-ink: #f2f2f2;
   --color-mat: #0e0e0e;
+
+  /* Most phones held upright are at least this wide (390px). Under it, the
+     editor's bar drops Export's label. */
+  --breakpoint-xs: 24.375rem;
 }
 
 @theme inline {
