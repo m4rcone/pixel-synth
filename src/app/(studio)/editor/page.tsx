@@ -117,8 +117,13 @@ export default function EditorPage() {
   const [panelHidden, setPanelHidden] = useState(false);
   const togglePanel = () => {
     const panel = document.getElementById(CONTROL_PANEL_ID);
-    // Focus in the panel would fall to the page: it moves to the toggle.
-    if (!panelHidden && panel?.contains(document.activeElement)) {
+    // Focus in the panel would fall to the page: it moves to the toggle, and
+    // from a menu the panel opened too, which closes as the focus leaves it.
+    if (
+      !panelHidden &&
+      (panel?.contains(document.activeElement) ||
+        panel?.querySelector('[aria-haspopup="dialog"][aria-expanded="true"]'))
+    ) {
       document.getElementById(PANEL_TOGGLE_ID)?.focus();
     }
     setPanelHidden(!panelHidden);
@@ -180,6 +185,8 @@ export default function EditorPage() {
     togglePanel: () => {
       // Below lg the panel sits under the image, in tabs, and stays.
       if (!window.matchMedia(WIDE).matches) return;
+      // An open list keeps the keyboard, as the browser's own do.
+      if (document.querySelector('[role="listbox"]')) return;
       togglePanel();
       announce(panelHidden ? "Control panel shown." : "Control panel hidden.");
     },
@@ -249,7 +256,9 @@ export default function EditorPage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="lg:h-below-header flex flex-col focus:outline-hidden lg:flex-row"
+        // Clipped, not hidden: a focus in the panel on its way in must not
+        // scroll it there.
+        className="lg:h-below-header flex flex-col focus:outline-hidden lg:flex-row lg:overflow-x-clip"
       >
         <h1 tabIndex={-1} className="sr-only">
           PixelSynth editor
@@ -332,9 +341,11 @@ export default function EditorPage() {
 
         <ControlPanel
           onStatusChange={announce}
+          // It slides past the right edge as the image takes its room; once
+          // out, nothing in it can be reached.
           className={cn(
-            "border-line lg:w-90 lg:shrink-0 lg:border-l",
-            panelHidden && "lg:hidden",
+            "border-line lg:w-90 lg:shrink-0 lg:border-l lg:transition-[margin,visibility] lg:duration-300 lg:ease-in-out",
+            panelHidden && "lg:invisible lg:-mr-90",
           )}
         />
       </main>

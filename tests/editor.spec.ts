@@ -1950,3 +1950,119 @@ test("the control panel can go for a wider view, on wide screens", async ({
   await expect(toggle).toBeHidden();
   await expect(panel).toBeVisible();
 });
+
+test("the control panel takes its open menu along", async ({ page }) => {
+  await page.goto("/editor?sample=1");
+  const panel = page.getByRole("region", { name: "Control panel" });
+  const toggle = page.locator("#control-panel-toggle");
+
+  // The menus are drawn apart from the panel: left open, one would hang at
+  // the edge of the screen.
+  for (const [button, menu] of [
+    ["Save look", "Save look"],
+    ["About linear light", "Linear light"],
+  ]) {
+    await panel.getByRole("button", { name: button }).click();
+    const dialog = page.getByRole("dialog", { name: menu });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+\\");
+    await expect(panel).toBeHidden();
+    await expect(dialog).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(panel).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+  }
+
+  // A list keeps the keyboard until it closes, as the browser's own do.
+  await panel.getByRole("combobox", { name: "Algorithm" }).click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+\\");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+\\");
+  await expect(panel).toBeHidden();
+});
+
+test("the control panel slides, the image keeping up in every frame", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/editor?sample=1");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Rendered image is ready",
+  );
+
+  /**
+   * Presses the toggle and stops the slide halfway: how long it lasts, how
+   * wide the image's side is then, whether the panel shows, and how many
+   * frames painted the canvas at a size that was not its own (stretched).
+   */
+  const halfway = () =>
+    page.evaluate(async () => {
+      const panel = document.getElementById("control-panel")!;
+      const canvas = document.querySelector<HTMLCanvasElement>(
+        "#editor-canvas canvas",
+      )!;
+      const frame = () => new Promise(requestAnimationFrame);
+      // Told after the editor's own observer, before the browser paints.
+      let sizes = 0;
+      let stretched = 0;
+      const observer = new ResizeObserver(() => {
+        sizes++;
+        if (canvas.width !== canvas.clientWidth) stretched++;
+      });
+      observer.observe(canvas);
+      await frame();
+      await frame();
+      sizes = 0;
+      document.getElementById("control-panel-toggle")!.click();
+      await frame();
+      const slide = panel.getAnimations();
+      for (const animation of slide) {
+        animation.pause();
+        animation.currentTime = 150;
+      }
+      await frame();
+      await frame();
+      const half = {
+        // In ms: with less motion a transition still runs, for no time.
+        lasts: Math.max(
+          0,
+          ...slide.map((animation) =>
+            Number(animation.effect!.getComputedTiming().duration),
+          ),
+        ),
+        width: canvas.clientWidth,
+        visible: getComputedStyle(panel).visibility === "visible",
+      };
+      for (const animation of slide) animation.finish();
+      await frame();
+      await frame();
+      observer.disconnect();
+      return { ...half, resized: sizes > 0, stretched };
+    });
+
+  const moving = { lasts: 300, visible: true, resized: true, stretched: 0 };
+  const out = await halfway();
+  expect(out).toMatchObject(moving);
+  const panel = page.getByRole("region", { name: "Control panel" });
+  await expect(panel).toBeHidden();
+  const back = await halfway();
+  expect(back).toMatchObject(moving);
+  await expect(panel).toBeVisible();
+  // 1280 wide with the panel out, 920 with it in: each way is between them.
+  for (const { width } of [out, back]) {
+    expect(width).toBeGreaterThan(920);
+    expect(width).toBeLessThan(1280);
+  }
+
+  // With less motion, it goes at once.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const cut = await halfway();
+  expect(cut.lasts).toBeLessThan(1);
+  expect(cut).toMatchObject({ width: 1280, stretched: 0 });
+  await expect(panel).toBeHidden();
+});

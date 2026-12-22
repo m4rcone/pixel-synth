@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { useCanvasContext, type Point } from "@/contexts/canvas-context";
 import { shownResult, useEditorState } from "@/contexts/editor-context";
 import {
@@ -195,17 +196,21 @@ export function Canvas({ onStatusChange }: CanvasProps) {
     const canvas = canvasRef.current;
     if (!el || !canvas) return;
     const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.target === canvas) {
-          const box = entry.devicePixelContentBoxSize?.[0];
-          if (box) {
-            setDeviceSize({ width: box.inlineSize, height: box.blockSize });
+      // Drawn at the new size before the browser paints it: a frame late,
+      // the old drawing would show stretched, all along the panel's slide.
+      flushSync(() => {
+        for (const entry of entries) {
+          if (entry.target === canvas) {
+            const box = entry.devicePixelContentBoxSize?.[0];
+            if (box) {
+              setDeviceSize({ width: box.inlineSize, height: box.blockSize });
+            }
+          } else {
+            const { width, height } = entry.contentRect;
+            setView({ width, height });
           }
-        } else {
-          const { width, height } = entry.contentRect;
-          setView({ width, height });
         }
-      }
+      });
     });
     observer.observe(el);
     try {
