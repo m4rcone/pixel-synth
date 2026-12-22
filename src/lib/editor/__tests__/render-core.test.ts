@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { encodeAnimation } from "../animation";
+import { cropPixels } from "../crop";
 import { renderPixels, renderText, resolveAnimationPalette } from "../pipeline";
 import { createPixels, type Pixels } from "../pixels";
 import { encodePng } from "../png";
@@ -355,6 +356,46 @@ describe("render engine", () => {
     await e.send({ type: "drop", source: 1 });
     await e.send({ type: "render", id: 3, settings: PALETTE, order: [0] });
     expect(e.settled(3)).toMatchObject({ type: "error" });
+  });
+
+  it("renders a part of the image, every frame, and keeps all of it", async () => {
+    const source = [gradient(20, 12), gradient(20, 12, 90)];
+    const crop = {
+      turns: 1,
+      mirrored: true,
+      x: 2,
+      y: 3,
+      width: 8,
+      height: 11,
+    };
+    const e = engine();
+    await e.send({ type: "source", source: 1, frames: copy(source), crop });
+    await e.send({ type: "render", id: 1, settings: EXTRACTED, order: [1, 0] });
+    const parts = source.map((frame) => cropPixels(frame, crop));
+    // The palette of the animation is its parts', too.
+    const palette = resolveAnimationPalette(parts, EXTRACTED);
+    const options = { dither: true, palette };
+    expect(e.frames(1)).toEqual(
+      [1, 0].map((index) => ({
+        index,
+        pixels: renderPixels(parts[index], EXTRACTED, options).pixels,
+      })),
+    );
+    expect(e.frames(1)[0].pixels).toMatchObject({ width: 8, height: 11 });
+
+    // Another part, then all of it: from what is kept.
+    const other = { ...crop, turns: 0, mirrored: false, y: 0 };
+    await e.send({ type: "source", source: 1, crop: other });
+    await e.send({ type: "render", id: 2, settings: PALETTE, order: [0] });
+    expect(e.frames(2)[0].pixels).toEqual(
+      renderPixels(cropPixels(source[0], other), PALETTE, { dither: true })
+        .pixels,
+    );
+    await e.send({ type: "source", source: 1 });
+    await e.send({ type: "render", id: 3, settings: PALETTE, order: [0] });
+    expect(e.frames(3)[0].pixels).toEqual(
+      renderPixels(source[0], PALETTE, { dither: true }).pixels,
+    );
   });
 
   it("forgets the old image when a new one arrives", async () => {

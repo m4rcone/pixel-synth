@@ -332,6 +332,19 @@ test.describe("accessibility", () => {
     await expectNoAccessibilityViolations(page);
   });
 
+  test("the crop window has no axe violations", async ({ page }) => {
+    await page.goto("/editor");
+    await uploadTinyImage(page);
+    await page.getByRole("button", { name: /^Image menu/ }).click();
+    await page.getByRole("button", { name: "Crop and rotate…" }).click();
+    const tool = page.getByRole("dialog", { name: "Crop and rotate" });
+    await expect(tool).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    await tool.getByRole("button", { name: "Rotate right" }).click();
+    await expect(tool.getByRole("button", { name: "Reset" })).toBeEnabled();
+    await expectNoAccessibilityViolations(page);
+  });
+
   test("the question before leaving has no axe violations", async ({
     page,
   }) => {

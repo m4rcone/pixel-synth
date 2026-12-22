@@ -2,11 +2,15 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Ellipsis, ImageUp, Trash2 } from "lucide-react";
+import { ChevronDown, Crop, Ellipsis, ImageUp, Trash2 } from "lucide-react";
 import { useCanvasContext } from "@/contexts/canvas-context";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useOpenOwnImage } from "@/hooks/use-image-drop";
-import { SUPPORTED_IMAGE_TYPES } from "@/lib/editor/load-image";
+import {
+  sameImage,
+  SUPPORTED_IMAGE_TYPES,
+  type SourceImage,
+} from "@/lib/editor/load-image";
 import { renderSize } from "@/lib/editor/settings";
 import { NAV_ITEMS } from "@/components/site-header";
 import {
@@ -26,6 +30,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { CropDialog } from "./crop-dialog";
 import { iconButton } from "./history-buttons";
 
 /** The file input behind Replace, which Cmd/Ctrl+O opens too. */
@@ -49,9 +54,9 @@ const pill =
 
 /**
  * The image's menu, behind its file pill (an ellipsis on phones): open or
- * replace it (the settings stay), and discard it, which asks first (undo
- * can't bring an image back). Below lg it also carries the site's places,
- * which the top bar leaves to the editor's tools.
+ * replace it (the settings stay), crop and turn it, and discard it, which
+ * asks first (undo can't bring an image back). Below lg it also carries the
+ * site's places, which the top bar leaves to the editor's tools.
  */
 export function ImageMenu() {
   const { status, source, settings } = useEditorState();
@@ -61,6 +66,10 @@ export function ImageMenu() {
   const openOwn = useOpenOwnImage();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [cropping, setCropping] = useState<SourceImage | null>(null);
+  // Another image took its place meanwhile: the window closes for good, not
+  // until an Undo brings its image back.
+  if (cropping && !sameImage(cropping, source)) setCropping(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const empty = status === "empty";
 
@@ -140,6 +149,19 @@ export function ImageMenu() {
           {!empty && (
             <button
               type="button"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                setCropping(source);
+              }}
+            >
+              <Crop className="size-4" aria-hidden="true" />
+              Crop and rotate…
+            </button>
+          )}
+          {!empty && (
+            <button
+              type="button"
               className={cn(item, "text-danger")}
               onClick={() => {
                 setOpen(false);
@@ -168,6 +190,12 @@ export function ImageMenu() {
           }}
         />
       )}
+
+      <CropDialog
+        open={cropping !== null}
+        onClose={() => setCropping(null)}
+        returnFocus={trigger}
+      />
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent

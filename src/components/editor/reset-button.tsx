@@ -8,6 +8,7 @@ import {
   useEditorState,
 } from "@/contexts/editor-context";
 import { sameValue } from "@/lib/editor/history";
+import type { SourceImage } from "@/lib/editor/load-image";
 import type { EditorSettings } from "@/lib/editor/settings";
 import { useToast } from "@/components/ui/toast";
 import { iconButton } from "./history-buttons";
@@ -22,23 +23,28 @@ export function ResetButton({
 }: {
   onStatusChange?: (message: string) => void;
 }) {
-  const { status, settings, committed } = useEditorState();
+  const { status, source, settings, committed } = useEditorState();
   const { reset, undo } = useEditorActions();
   const toast = useToast();
   // The toast's Undo stands for that reset only: the toast goes once the
-  // settings move on (another change, an undo, the image discarded).
+  // editor moves on (another change, a crop, an undo, the image discarded).
   const resetToast = useRef<{
     after: EditorSettings;
+    on: SourceImage | null;
     dismiss: () => void;
   } | null>(null);
   useEffect(() => {
     const shown = resetToast.current;
     if (!shown) return;
-    if (status !== "ready" || !sameValue(committed, shown.after)) {
+    if (
+      status !== "ready" ||
+      source !== shown.on ||
+      !sameValue(committed, shown.after)
+    ) {
       resetToast.current = null;
       shown.dismiss();
     }
-  }, [committed, status]);
+  }, [committed, source, status]);
 
   const after = resetSettings(settings);
   const canReset = status === "ready" && !sameValue(settings, after);
@@ -54,6 +60,7 @@ export function ResetButton({
         reset();
         const shown = {
           after,
+          on: source,
           dismiss: toast({
             message: "Adjustments reset.",
             action: {

@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import type { Locator, Page } from "@playwright/test";
+import { encodeAnimation } from "../src/lib/editor/animation";
 import { createPixels, type Rgb } from "../src/lib/editor/pixels";
 import { encodePng } from "../src/lib/editor/png";
 
@@ -19,6 +20,27 @@ export async function imageFile(
   const png = await encodePng(pixels);
   const buffer = Buffer.from(await png.arrayBuffer());
   return { name, mimeType: "image/png", buffer };
+}
+
+/** An animated GIF of `count` frames, for a file input. */
+export function gifFile(
+  name: string,
+  width: number,
+  height: number,
+  count: number,
+  color: (x: number, y: number, frame: number) => Rgb,
+) {
+  const frames = Array.from({ length: count }, (_, frame) => {
+    const pixels = createPixels(width, height);
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i += 4) {
+        pixels.data.set([...color(x, y, frame), 255], i);
+      }
+    }
+    return pixels;
+  });
+  const gif = encodeAnimation(frames, Array<number>(count).fill(100), 0);
+  return { name, mimeType: "image/gif", buffer: Buffer.from(gif) };
 }
 
 /**

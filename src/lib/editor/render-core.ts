@@ -1,4 +1,5 @@
 import type { Animation } from "./animation";
+import { cropPixels, type Crop } from "./crop";
 import { GifLimitError, TooManyColorsError } from "./gif/errors";
 import { sameValue } from "./history";
 import {
@@ -27,9 +28,10 @@ export type WorkerRequest =
    * The image to render: one frame for a still image, every frame for an
    * animation. With `frames`, a new image, kept as `source` (sent with its
    * buffers transferred: the engine owns them from then on); without, the
-   * image kept as `source` again (one brought back by Undo).
+   * image kept as `source` again (one brought back by Undo, another part of
+   * it). With `crop`, only that part of it: all of it stays kept.
    */
-  | { type: "source"; source: number; frames?: Pixels[] }
+  | { type: "source"; source: number; frames?: Pixels[]; crop?: Crop }
   /** Forgets the image kept as `source`: it won't come back. */
   | { type: "drop"; source: number }
   /** Renders the frames listed in `order`, one message per frame. */
@@ -491,8 +493,13 @@ export function createRenderCore(
 
   return async function handle(message: WorkerRequest) {
     if (message.type === "source") {
-      if (message.frames) sources.set(message.source, message.frames);
-      return show(message.source, sources.get(message.source) ?? []);
+      const { source, crop } = message;
+      if (message.frames) sources.set(source, message.frames);
+      const kept = sources.get(source) ?? [];
+      return show(
+        source,
+        crop ? kept.map((frame) => cropPixels(frame, crop)) : kept,
+      );
     }
     if (message.type === "drop") {
       sources.delete(message.source);

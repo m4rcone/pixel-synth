@@ -54,8 +54,8 @@ export type EditorState = {
    * runs ahead of it while a control is dragged.
    */
   committed: EditorSettings;
-  /** Committed settings to undo and redo, for the image loaded. */
-  history: History<EditorSettings>;
+  /** Commits to undo and redo, for the image loaded. */
+  history: History<Step>;
   /**
    * The size the image prints at, or null for none: exports carry it. Kept
    * from one image to the next, outside the settings (a look or a settings
@@ -88,16 +88,20 @@ export type EditorState = {
   trying: EditorSettings | null;
   /** An image is being read to load it (upload, paste or sample). */
   opening: boolean;
-  /** Settings as the image loaded or was last saved with. */
+  /** Settings as the image loaded or was last saved with, and its part. */
   savedSettings: EditorSettings | null;
+  savedSource: SourceImage | null;
   /** The user's own image (not a sample), not saved since it loaded. */
   ownUnsaved: boolean;
   /**
-   * Work a reload would lose: the user's own image, or settings that differ
-   * from `savedSettings`. Derived from them by the reducer.
+   * Work a reload would lose: the user's own image, or a crop or settings
+   * that differ from those saved. Derived from them by the reducer.
    */
   unsaved: boolean;
 };
+
+/** What undo steps back to: settings, and the part of the image under them. */
+export type Step = { settings: EditorSettings; source: SourceImage | null };
 
 export type SettingsUpdate =
   | Partial<EditorSettings>
@@ -124,8 +128,12 @@ export type EditorAction =
       next: NextLoadSettings | null;
       /** The user's own image (not a sample): unsaved work from the start. */
       own: boolean;
+      /** What was last saved of an image that comes back, or it opened as. */
+      saved?: SavedWork;
     }
   | { type: "opening"; opening: boolean }
+  /** Another part of the image, or all of it again (see `partOf`). */
+  | { type: "crop"; source: SourceImage }
   | { type: "discard" }
   | { type: "reset" }
   | { type: "update"; update: SettingsUpdate; render: boolean }
@@ -184,11 +192,25 @@ export const initialEditorState: EditorState = {
   trying: null,
   opening: false,
   savedSettings: null,
+  savedSource: null,
   ownUnsaved: false,
   unsaved: false,
 };
 
 const NO_PREVIEW = { preview: null, previewSettings: null } as const;
+
+/** Nothing rendered yet, of an image or of another part of it. */
+const NO_RESULT = {
+  result: null,
+  resultIndex: 0,
+  resultFrames: null,
+  resultPalette: null,
+  resultSettings: null,
+  frameSettings: null,
+  isRendering: false,
+  renderProgress: null,
+  ...NO_PREVIEW,
+} as const;
 
 /** The user's own palette survives resets; it's saved like a document. */
 function keepCustomPalette(
@@ -240,24 +262,57 @@ function commitSettings(
     committed: settings,
     history:
       state.status === "ready" && changed
-        ? pushHistory(state.history, state.committed)
+        ? pushHistory(state.history, presentStep(state))
         : state.history,
   };
 }
 
-/** Settings back or forward one step, rendered. */
+/** Where the editor is: what the next change steps away from. */
+const presentStep = ({ committed, source }: EditorState): Step => ({
+  settings: committed,
+  source,
+});
+
+/**
+ * A history that moves on to another image, from `settings`: its steps
+ * between settings, on that image. A crop was a step on the image before.
+ */
+function moveHistory(
+  { past, future }: History<Step>,
+  settings: EditorSettings,
+  source: SourceImage,
+): History<Step> {
+  /** Steps that lead somewhere, given what each one is next to. */
+  const kept = (
+    steps: readonly Step[],
+    next: (i: number) => Step | undefined,
+  ) =>
+    steps
+      .filter(
+        (step, i) => !sameValue(step.settings, next(i)?.settings ?? settings),
+      )
+      .map((step) => ({ ...step, source }));
+  return {
+    past: kept(past, (i) => past[i + 1]),
+    future: kept(future, (i) => future[i - 1]),
+  };
+}
+
+/** Back or forward one step, rendered. */
 function stepHistory(
   state: EditorState,
-  step: { history: History<EditorSettings>; value: EditorSettings } | null,
+  step: { history: History<Step>; value: Step } | null,
 ): EditorState {
   if (!step || state.status !== "ready") return state;
+  const { settings, source } = step.value;
   return {
     ...state,
-    settings: step.value,
-    committed: step.value,
+    ...(source === state.source ? NO_PREVIEW : NO_RESULT),
+    source,
+    settings,
+    committed: settings,
     history: step.history,
     error: null,
-    ...NO_PREVIEW,
     renderRequest: state.renderRequest + 1,
   };
 }
@@ -274,7 +329,9 @@ export function editorReducer(
   if (
     next === state ||
     (next.settings === state.settings &&
+      next.source === state.source &&
       next.savedSettings === state.savedSettings &&
+      next.savedSource === state.savedSource &&
       next.ownUnsaved === state.ownUnsaved)
   ) {
     return next;
@@ -283,7 +340,8 @@ export function editorReducer(
   const unsaved =
     next.ownUnsaved ||
     (next.savedSettings !== null &&
-      !sameValue(next.settings, next.savedSettings));
+      (next.source !== next.savedSource ||
+        !sameValue(next.settings, next.savedSettings)));
   return unsaved === next.unsaved ? next : { ...next, unsaved };
 }
 
@@ -296,15 +354,18 @@ function transition(state: EditorState, action: EditorAction): EditorState {
         action.source,
         action.next,
       );
+      // Settings and their history carry over to a replacing image; a
+      // preset applied with it is a step to undo.
+      const { history, ...committed } = commitSettings(state, settings);
       return {
         ...initialEditorState,
-        // Settings and their history carry over to a replacing image; a
-        // preset applied with it is a step to undo.
-        ...commitSettings(state, settings),
+        ...committed,
+        history: moveHistory(history, settings, action.source),
         status: "ready",
         source: action.source,
         print: state.print,
-        savedSettings: settings,
+        savedSettings: action.saved?.settings ?? settings,
+        savedSource: action.saved?.source ?? action.source,
         ownUnsaved: action.own,
         unsaved: action.own,
         renderRequest: state.renderRequest + 1,
@@ -313,6 +374,19 @@ function transition(state: EditorState, action: EditorAction): EditorState {
     }
     case "opening":
       return { ...state, opening: action.opening };
+    case "crop":
+      if (state.status !== "ready" || action.source === state.source) {
+        return state;
+      }
+      return {
+        ...state,
+        ...NO_RESULT,
+        source: action.source,
+        history: pushHistory(state.history, presentStep(state)),
+        trying: null,
+        error: null,
+        renderRequest: state.renderRequest + 1,
+      };
     case "discard": {
       const settings = keepCustomPalette(DEFAULT_SETTINGS, state.settings);
       return {
@@ -376,7 +450,9 @@ function transition(state: EditorState, action: EditorAction): EditorState {
       };
     case "joinSteps": {
       const { past } = state.history;
-      const from = past.lastIndexOf(action.from);
+      const from = past
+        .map(({ settings }) => settings)
+        .lastIndexOf(action.from);
       if (from < 0) return state;
       // Back where it started, there is no step at all.
       const kept = sameValue(action.from, state.committed) ? from : from + 1;
@@ -386,15 +462,25 @@ function transition(state: EditorState, action: EditorAction): EditorState {
         history: { ...state.history, past: past.slice(0, kept) },
       };
     }
-    case "undo":
+    case "undo": {
       // An Undo offered for one change (a reset) does nothing once the
       // settings have moved on.
       if (action.expect && !sameValue(state.committed, action.expect)) {
         return state;
       }
-      return stepHistory(state, undoHistory(state.history, state.committed));
+      let step = undoHistory(state.history, presentStep(state));
+      // It is for the settings: a crop made since is stepped over.
+      while (
+        action.expect &&
+        step &&
+        sameValue(step.value.settings, action.expect)
+      ) {
+        step = undoHistory(step.history, step.value);
+      }
+      return stepHistory(state, step);
+    }
     case "redo":
-      return stepHistory(state, redoHistory(state.history, state.committed));
+      return stepHistory(state, redoHistory(state.history, presentStep(state)));
     case "renderStart":
       return { ...state, isRendering: true, renderFailed: false, error: null };
     case "renderDone": {
@@ -474,6 +560,7 @@ function transition(state: EditorState, action: EditorAction): EditorState {
       return {
         ...state,
         savedSettings: action.saved.settings,
+        savedSource: action.saved.source,
         ownUnsaved: false,
       };
   }

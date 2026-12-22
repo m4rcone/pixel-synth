@@ -1,4 +1,5 @@
 import type { Animation } from "./animation";
+import type { Crop } from "./crop";
 import { GifLimitError, TooManyColorsError } from "./gif/errors";
 import type { Pixels } from "./pixels";
 import type { PlatesOptions } from "./export-plates";
@@ -9,7 +10,7 @@ import type {
   WorkerRequest,
   WorkerResponse,
 } from "./render-core";
-import { resolveScale, type EditorSettings } from "./settings";
+import { resolveScale, type EditorSettings, type ImageSize } from "./settings";
 
 /** A render replaced by a newer one (or a new source) before it finished. */
 export class RenderCancelledError extends Error {}
@@ -110,6 +111,14 @@ function readBackPixels(bitmaps: ImageBitmap[]): Pixels[] {
   });
 }
 
+/** The image to render: its frames and their bitmaps, and a part of them. */
+type Source = {
+  frames: Pixels[];
+  bitmaps: ImageBitmap[];
+  /** What to render of every frame, when not all: a crop, and its size. */
+  part?: { crop: Crop; size: ImageSize };
+};
+
 const sameFrames = (a: Pixels[], b: Pixels[]) =>
   a.length === b.length && a.every((frame, i) => frame === b[i]);
 
@@ -127,10 +136,7 @@ const moved = (frames: Pixels[]) =>
 export class RenderClient {
   private port: RenderPort | null;
   private local: Promise<RenderPort> | null = null;
-  private source: { frames: Pixels[]; bitmaps: ImageBitmap[] } = {
-    frames: [],
-    bitmaps: [],
-  };
+  private source: Source = { frames: [], bitmaps: [] };
   /** Images the worker keeps, by their first frame: the id it knows them by. */
   private sent = new WeakMap<Pixels, number>();
   private nextSource = 1;
@@ -177,12 +183,23 @@ export class RenderClient {
    * their pixels move there (up to 100 MB for an animation, never copied),
    * and only their sizes stay readable here. It keeps them until
    * {@link dropSource}, so an image set again (Undo of a replace) costs
-   * nothing; the bitmaps stand in for the pixels if the worker fails.
+   * nothing; the bitmaps stand in for the pixels if the worker fails. With
+   * `part`, it renders only that part of them, and keeps them all.
    */
-  setSource(frames: Pixels[], bitmaps: ImageBitmap[] = []) {
+  setSource(
+    frames: Pixels[],
+    bitmaps: ImageBitmap[] = [],
+    part?: Source["part"],
+  ) {
     // The same frames again (an effect run twice) were already sent.
-    if (sameFrames(frames, this.source.frames)) return;
-    this.source = { frames, bitmaps };
+    if (
+      sameFrames(frames, this.source.frames) &&
+      part?.crop === this.source.part?.crop
+    ) {
+      return;
+    }
+    this.source = { frames, bitmaps, part };
+    const crop = part?.crop;
     if (this.port) {
       if (!frames.length) {
         this.port.postMessage({ type: "source", source: 0, frames }, []);
@@ -190,17 +207,22 @@ export class RenderClient {
       }
       const known = this.sent.get(frames[0]);
       if (known !== undefined) {
-        this.port.postMessage({ type: "source", source: known }, []);
+        this.port.postMessage({ type: "source", source: known, crop }, []);
         return;
       }
       const source = this.nextSource++;
       this.sent.set(frames[0], source);
       const buffers = new Set(frames.map((frame) => frame.data.buffer));
-      this.port.postMessage({ type: "source", source, frames }, [...buffers]);
+      this.port.postMessage({ type: "source", source, frames, crop }, [
+        ...buffers,
+      ]);
     } else if (this.local) {
       const pixels = this.pixelsOf(this.source);
       void this.local.then((port) =>
-        port.postMessage({ type: "source", source: 0, frames: pixels }, []),
+        port.postMessage(
+          { type: "source", source: 0, frames: pixels, crop },
+          [],
+        ),
       );
     }
   }
@@ -222,7 +244,7 @@ export class RenderClient {
   }
 
   /** The pixels of `source`, from its bitmaps once they went to a worker. */
-  private pixelsOf({ frames, bitmaps }: RenderClient["source"]) {
+  private pixelsOf({ frames, bitmaps }: Source) {
     return moved(frames) ? this.readBack(bitmaps) : frames;
   }
 
@@ -410,7 +432,12 @@ export class RenderClient {
       port.onmessage = ({ data }) => this.receive(data);
       // Frames that went to the failed worker come back from their bitmaps.
       port.postMessage(
-        { type: "source", source: 0, frames: this.pixelsOf(this.source) },
+        {
+          type: "source",
+          source: 0,
+          frames: this.pixelsOf(this.source),
+          crop: this.source.part?.crop,
+        },
         [],
       );
       return port;
@@ -446,7 +473,7 @@ export class RenderClient {
    * stands for is known here, where it was opened, not to the engine.
    */
   private sized(request: WorkerRequest): WorkerRequest {
-    const image = this.source.frames.at(0);
+    const image = this.source.part?.size ?? this.source.frames.at(0);
     if (!image || !("settings" in request)) return request;
     const { settings } = request;
     const scale = resolveScale(settings.scale, image);

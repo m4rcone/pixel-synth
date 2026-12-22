@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cropPixels } from "../crop";
 import { GifLimitError, TooManyColorsError } from "../gif/errors";
 import { renderPixels } from "../pipeline";
 import { createPixels, type Pixels } from "../pixels";
@@ -169,6 +170,79 @@ describe("RenderClient", () => {
       "drop",
       "source",
     ]);
+  });
+
+  it("renders a part of an image it sent once, at the part's own size", async () => {
+    const source = gradient(64, 48);
+    const whole = { ...source, data: new Uint8ClampedArray(source.data) };
+    const crop = {
+      turns: 1,
+      mirrored: false,
+      x: 4,
+      y: 8,
+      width: 32,
+      height: 40,
+    };
+    const cut = cropPixels(whole, crop);
+    const worker = fakeWorker();
+    const client = new RenderClient({ worker: () => worker });
+    client.setSource([source]);
+    // Opened at half its size: a dot to every two pixels of the part.
+    const size = { width: 32, height: 40, opening: 0.5 };
+    client.setSource([source], [], { crop, size });
+    client.setSource([source], [], { crop, size });
+    expect(worker.sent).toEqual(["source", "source"]);
+    const { bitmap } = await client.render(PALETTE);
+    expect(bitmap).toMatchObject({ width: 16, height: 20 });
+    expect((bitmap as unknown as FakeBitmap).image.data).toEqual(
+      expected(cut, { ...PALETTE, scale: 0.5 }),
+    );
+
+    // All of it again.
+    client.setSource([source]);
+    const again = await client.render({ ...PALETTE, scale: 1 });
+    expect((again.bitmap as unknown as FakeBitmap).image.data).toEqual(
+      expected(whole, { ...PALETTE, scale: 1 }),
+    );
+  });
+
+  it("renders the same part on this thread once the worker fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const source = gradient(24, 16);
+    const whole = { ...source, data: new Uint8ClampedArray(source.data) };
+    const crop = {
+      turns: 3,
+      mirrored: true,
+      x: 1,
+      y: 2,
+      width: 12,
+      height: 20,
+    };
+    const settings = { ...PALETTE, scale: 1 };
+    const worker = fakeWorker();
+    const client = new RenderClient({
+      worker: () => worker,
+      local: localEngine,
+      // Its pixels, as the bitmaps on the page have them.
+      readBack: () => [whole],
+    });
+    const part = { crop, size: { width: 12, height: 20 } };
+    client.setSource([source], [], part);
+    worker.crash();
+    const { bitmap } = await client.render(settings);
+    expect((bitmap as unknown as FakeBitmap).image.data).toEqual(
+      expected(cropPixels(whole, crop), settings),
+    );
+    // And another one, now that there is no worker.
+    const other = { ...crop, turns: 0, height: 10 };
+    client.setSource([source], [], {
+      crop: other,
+      size: { width: 12, height: 10 },
+    });
+    const next = await client.render(settings);
+    expect((next.bitmap as unknown as FakeBitmap).image.data).toEqual(
+      expected(cropPixels(whole, other), settings),
+    );
   });
 
   it("rejects a render replaced by a newer one", async () => {

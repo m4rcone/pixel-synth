@@ -24,10 +24,18 @@ import {
   type NextLoadSettings,
   type SavedWork,
   type SettingsUpdate,
+  type Step,
 } from "@/contexts/editor-reducer";
 import { canvasSize } from "@/lib/canvas-size";
+import type { Crop } from "@/lib/editor/crop";
 import { sameValue } from "@/lib/editor/history";
-import { loadImageFile, type SourceImage } from "@/lib/editor/load-image";
+import {
+  loadImageFile,
+  openedImage,
+  partOf,
+  sameImage,
+  type SourceImage,
+} from "@/lib/editor/load-image";
 import { openingScale } from "@/lib/editor/opening";
 import { HEX_COLOR } from "@/lib/editor/pixels";
 import type { PrintSize } from "@/lib/editor/print";
@@ -69,6 +77,12 @@ type EditorActions = {
   ) => Promise<SourceImage | null>;
   /** Sets (or with null, clears) settings for the next image loaded. */
   setNextLoadSettings: (next: NextLoadSettings | null) => void;
+  /**
+   * Leaves a part of an image, turned, or with null all of it, as it was
+   * opened: a step to undo. Of the one on screen: if another took its place
+   * meanwhile, nothing.
+   */
+  crop: (image: SourceImage, crop: Crop | null) => void;
   discard: () => void;
   reset: () => void;
   /** Change settings without rendering (e.g. while a slider is dragged). */
@@ -160,14 +174,22 @@ type EditorActions = {
   ) => Promise<Uint8Array<ArrayBuffer>>;
 };
 
-function closeImage({ bitmap, animation }: SourceImage) {
+function closeImage(image: SourceImage) {
+  const { bitmap, animation } = openedImage(image);
   bitmap.close();
   animation?.bitmaps.forEach((frame) => frame.close());
 }
 
-/** The frames the render worker gets for an image. */
+/** The frames the render worker gets for an image, whatever part it is. */
 const framesOf = (image: SourceImage) =>
-  image.animation?.frames ?? [image.pixels];
+  image.animation?.frames ?? [openedImage(image).pixels];
+
+/** An image that opens at a size that suits it and the canvas. */
+function withOpening(image: SourceImage) {
+  const { pixels, whole } = image;
+  pixels.opening = whole ? 1 : openingScale(pixels, canvasSize());
+  return image;
+}
 
 const EditorStateContext = createContext<EditorState | undefined>(undefined);
 const EditorActionsContext = createContext<EditorActions | undefined>(
@@ -242,17 +264,30 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       if (!held) return;
       replaced.current = null;
       held.dismiss();
-      if (held.image !== sourceRef.current) closeSource(held.image);
+      if (!sameImage(held.image, sourceRef.current)) closeSource(held.image);
     };
 
+    /** Before a step to another part of the image: its renders are not. */
+    const leaveFor = (step: Step | undefined) => {
+      if (!step || step.source === stateRef.current.source) return;
+      cancelRenders();
+      resetView();
+    };
+
+    /**
+     * Shows an image, in place of the one on screen, which can come back:
+     * then `saved` is what was last saved of it, and there is no way back
+     * from that.
+     */
     const load = (
       source: SourceImage,
-      own: boolean,
-      offerUndo = true,
-      recipe?: NextLoadSettings,
+      {
+        own,
+        recipe,
+        saved,
+      }: { own: boolean; recipe?: NextLoadSettings; saved?: SavedWork },
     ) => {
       const previous = sourceRef.current;
-      const previousOwn = ownUnsavedRef.current;
       release();
       cancelRenders();
       shownFrame.current = 0;
@@ -276,11 +311,19 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         !sameValue(settings, current.committed)
           ? settings
           : null;
-      dispatch({ type: "load", source, next, own });
+      dispatch({ type: "load", source, next, own, saved });
       if (waiting) track("preset_applied", { preset: waiting.name });
-      if (!previous || !offerUndo) return;
+      if (!previous || saved) return;
 
-      const held = { image: previous, own: previousOwn, by: source };
+      const held = {
+        image: previous,
+        by: source,
+        own: current.ownUnsaved,
+        saved: {
+          source: current.savedSource ?? previous,
+          settings: current.savedSettings ?? current.settings,
+        },
+      };
       replaced.current = {
         ...held,
         dismiss: toast({
@@ -291,14 +334,14 @@ export function EditorProvider({ children }: { children: ReactNode }) {
             label: "Undo",
             onClick: () => {
               if (replaced.current?.image !== held.image) return;
-              if (sourceRef.current !== held.by) return;
+              if (!sameImage(sourceRef.current, held.by)) return;
               replaced.current = null;
               // The settings before it too, unless they changed since.
               if (brought) {
                 latestPreview.current += 1;
                 dispatch({ type: "undo", expect: brought });
               }
-              load(held.image, held.own, false);
+              load(held.image, held);
             },
           },
           onClose: () => {
@@ -313,16 +356,23 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         openLatest(latestOpen, file, {
           read: async (resolved) => {
             const image = await loadImageFile(resolved, getRenderer());
-            const { pixels } = image;
-            pixels.opening = whole ? 1 : openingScale(pixels, canvasSize());
-            return image;
+            image.whole = whole;
+            return withOpening(image);
           },
           close: closeSource,
-          load: (image) => load(image, origin === "own", true, recipe),
+          load: (image) => load(image, { own: origin === "own", recipe }),
           setOpening: (opening) => dispatch({ type: "opening", opening }),
         }),
       setNextLoadSettings: (next) => {
         nextLoad.current = next;
+      },
+      crop: (image, crop) => {
+        const source = sourceRef.current;
+        if (!source || !sameImage(image, source)) return;
+        if (sameValue(crop, source.part?.crop ?? null)) return;
+        cancelRenders();
+        resetView();
+        dispatch({ type: "crop", source: withOpening(partOf(source, crop)) });
       },
       discard: () => {
         release();
@@ -351,11 +401,16 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       // with nothing to step, a running render must still finish. A preview
       // of the settings stepped away from must not show.
       undo: (options) => {
+        const { committed, history } = stateRef.current;
+        const expect = options?.expect;
+        if (expect && !sameValue(committed, expect)) return;
         latestPreview.current += 1;
-        dispatch({ type: "undo", expect: options?.expect });
+        leaveFor(history.past.at(-1));
+        dispatch({ type: "undo", expect });
       },
       redo: () => {
         latestPreview.current += 1;
+        leaveFor(stateRef.current.history.future[0]);
         dispatch({ type: "redo" });
       },
       setError: (error) => dispatch({ type: "setError", error }),
@@ -399,10 +454,6 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     sourceRef.current = source;
   }, [source]);
-  const ownUnsavedRef = useRef(state.ownUnsaved);
-  useEffect(() => {
-    ownUnsavedRef.current = state.ownUnsaved;
-  }, [state.ownUnsaved]);
 
   // Restore and persist the custom palette (per browser, best effort).
   useEffect(() => {
@@ -444,15 +495,23 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       renderer.current?.clear();
       return;
     }
+    const { bitmap, animation, pixels, part } = source;
     getRenderer().setSource(
       framesOf(source),
-      source.animation?.bitmaps ?? [source.bitmap],
+      animation?.bitmaps ?? [bitmap],
+      part && { crop: part.crop, size: pixels },
     );
+  }, [source, getRenderer]);
+  const opened = source && openedImage(source);
+  useEffect(() => {
+    if (!opened) return;
     return () => {
       // A replaced image stays open while it can come back.
-      if (replaced.current?.image !== source) closeSource(source);
+      if (!sameImage(replaced.current?.image ?? null, opened)) {
+        closeSource(opened);
+      }
     };
-  }, [source, getRenderer, closeSource]);
+  }, [opened, closeSource]);
 
   // Free rendered bitmaps' GPU memory once no state refers to them (an
   // animation's `result` is also one of its `resultFrames`).

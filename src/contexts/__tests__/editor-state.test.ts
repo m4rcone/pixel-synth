@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SourceImage } from "@/lib/editor/load-image";
+import { openedImage, partOf, type SourceImage } from "@/lib/editor/load-image";
 import {
   currentFrames,
   editorReducer as reducer,
@@ -249,7 +249,7 @@ describe("the print size", () => {
     state = reducer(state, { type: "print", print });
     expect(state.print).toEqual(print);
     // Not a setting: nothing to undo, nothing unsaved, no render.
-    expect(state.history).toBe(loaded(still, false).history);
+    expect(state.history).toEqual(loaded(still, false).history);
     expect(state.unsaved).toBe(false);
     expect(state.renderRequest).toBe(loaded(still, false).renderRequest);
 
@@ -403,6 +403,221 @@ const rendered = (state: EditorState, settings = state.settings) =>
 /** A preview of `settings` (the current ones, by default) arrived. */
 const previewed = (state: EditorState, settings = state.settings) =>
   reducer(state, { type: "previewDone", preview: bitmap(), settings });
+
+describe("a crop", () => {
+  const corner = { turns: 1, mirrored: false, x: 0, y: 0, width: 3, height: 2 };
+  const middle = { ...corner, turns: 0, x: 1, y: 1, width: 2 };
+  const crop = (state: EditorState, to: typeof corner | null) =>
+    reducer(state, { type: "crop", source: partOf(state.source!, to) });
+  const commit = (state: EditorState, diffusion: number) =>
+    reducer(state, { type: "update", update: { diffusion }, render: true });
+  const undo = (state: EditorState) => reducer(state, { type: "undo" });
+  const redo = (state: EditorState) => reducer(state, { type: "redo" });
+  const rendered = (state: EditorState) =>
+    reducer(state, {
+      type: "renderDone",
+      result: bitmap(),
+      index: 0,
+      palette: null,
+      settings: state.settings,
+    });
+
+  it("is a part of the image opened, whatever was cropped before", () => {
+    const part = partOf(still, corner);
+    expect(part.pixels).toMatchObject({ width: 3, height: 2 });
+    expect(part.part).toEqual({ of: still, crop: corner });
+    expect(part.bitmap).toBe(still.bitmap);
+    // Of the image, not of the part: a crop is always one deep.
+    expect(partOf(part, middle).part).toEqual({ of: still, crop: middle });
+    expect(partOf(part, null)).toBe(still);
+    expect(openedImage(part)).toBe(still);
+    expect(openedImage(still)).toBe(still);
+    // An animation keeps its frames and their times.
+    expect(partOf(animated, corner).animation).toBe(animated.animation);
+  });
+
+  it("is a step to undo among the settings', and renders the part", () => {
+    let state = rendered(commit(rendered(loaded(still)), 0.5));
+    const renders = state.renderRequest;
+    state = crop(state, corner);
+    // Nothing of the whole image shows as the part of it.
+    expect(state).toMatchObject({ result: null, resultSettings: null });
+    expect(state.renderRequest).toBe(renders + 1);
+    expect(state.settings.diffusion).toBe(0.5);
+    const part = state.source;
+    state = commit(rendered(state), 0.25);
+    expect(state.history.past).toHaveLength(3);
+
+    state = undo(state);
+    expect(state.settings.diffusion).toBe(0.5);
+    expect(state.source).toBe(part);
+    expect(state.result).not.toBeNull();
+    state = undo(state);
+    expect(state.settings.diffusion).toBe(0.5);
+    expect(state.source).toBe(still);
+    expect(state.result).toBeNull();
+    state = undo(state);
+    expect(state.settings.diffusion).toBe(1);
+    expect(state.source).toBe(still);
+
+    state = redo(redo(state));
+    expect(state.source).toBe(part);
+    expect(state.settings.diffusion).toBe(0.5);
+    state = redo(state);
+    expect(state.source).toBe(part);
+    expect(state.settings.diffusion).toBe(0.25);
+    // The same part again is no step.
+    expect(reducer(state, { type: "crop", source: part! })).toBe(state);
+  });
+
+  it("starts an animation's frames over", () => {
+    let state = reducer(loaded(animated), {
+      type: "framesRendered",
+      frames: [0, 1, 2].map((i) => [i, bitmap()]),
+      shown: 1,
+      palette: null,
+      progress: null,
+      settings: initial.settings,
+    });
+    expect(currentFrames(state)).toHaveLength(3);
+    state = crop(state, corner);
+    // Each frame shows undithered until its render, none as it was cut.
+    expect(currentFrames(state)).toBeNull();
+    expect([0, 1, 2].map((frame) => shownResult(state, frame))).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("is unsaved work, until it is saved or undone", () => {
+    let state = loaded(still, false);
+    expect(state.unsaved).toBe(false);
+    state = crop(state, corner);
+    expect(state.unsaved).toBe(true);
+    expect(undo(state).unsaved).toBe(false);
+    const saved = { source: state.source!, settings: state.settings };
+    state = reducer(state, { type: "saved", saved });
+    expect(state.unsaved).toBe(false);
+    expect(undo(state).unsaved).toBe(true);
+    // Saved while another part took its place: not what is on screen.
+    state = crop(state, middle);
+    state = reducer(state, { type: "saved", saved });
+    expect(state.unsaved).toBe(true);
+  });
+
+  it("is stepped over by an Undo offered for the settings", () => {
+    // A work brought its recipe over the image, then it was cropped, twice.
+    const before = rendered(commit(loaded(still), 0.5));
+    const other: SourceImage = { ...still, name: "work.png" };
+    let state = reducer(before, {
+      type: "load",
+      source: other,
+      next: { name: "work", settings: () => ({ diffusion: 0.25 }) },
+      own: false,
+    });
+    const brought = state.settings;
+    state = crop(crop(rendered(state), corner), middle);
+    const undone = reducer(state, { type: "undo", expect: brought });
+    expect(undone.settings).toEqual(before.settings);
+    expect(openedImage(undone.source!)).toBe(other);
+    // The next step back is the one before it.
+    expect(undo(undone).settings.diffusion).toBe(1);
+    // Not once the settings moved on.
+    const moved = commit(state, 0.75);
+    expect(reducer(moved, { type: "undo", expect: brought })).toBe(moved);
+    // Nor with nothing but crops to step over.
+    const cropped = crop(loaded(still), corner);
+    expect(reducer(cropped, { type: "undo", expect: cropped.committed })).toBe(
+      cropped,
+    );
+  });
+
+  it("is still unsaved when its image comes back", () => {
+    const sample = crop(loaded(still, false), corner);
+    expect(sample.unsaved).toBe(true);
+    const back = (from: EditorState) =>
+      reducer(
+        reducer(from, {
+          type: "load",
+          source: animated,
+          next: null,
+          own: false,
+        }),
+        {
+          type: "load",
+          source: from.source!,
+          next: null,
+          own: from.ownUnsaved,
+          saved: { source: from.savedSource!, settings: from.savedSettings! },
+        },
+      );
+    expect(back(sample).source).toBe(sample.source);
+    expect(back(sample).unsaved).toBe(true);
+    // And without the crop it is a sample as it came.
+    expect(crop(back(sample), null).unsaved).toBe(false);
+    expect(back(loaded(still, false)).unsaved).toBe(false);
+    // Settings too: another image takes them, and they come back unsaved.
+    expect(back(commit(loaded(still, false), 0.5)).unsaved).toBe(true);
+    // Saved with its crop, it comes back saved.
+    const saved = { source: sample.source!, settings: sample.settings };
+    expect(back(reducer(sample, { type: "saved", saved })).unsaved).toBe(false);
+  });
+
+  it("stays through a reset, and goes with its image", () => {
+    let state = commit(crop(commit(loaded(still), 0.5), corner), 0.25);
+    const part = state.source;
+    state = reducer(state, { type: "reset" });
+    expect(state.source).toBe(part);
+
+    // Another image takes the settings and their steps, not the crop's.
+    const other: SourceImage = { ...still, name: "other.png" };
+    state = reducer(state, {
+      type: "load",
+      source: other,
+      next: null,
+      own: true,
+    });
+    expect(state.source).toBe(other);
+    const seen = [state.settings.diffusion];
+    while (state.history.past.length) {
+      state = undo(state);
+      expect(state.source).toBe(other);
+      seen.push(state.settings.diffusion);
+    }
+    // Reset, then 0.25, then 0.5: no step where nothing changes.
+    expect(seen).toEqual([1, 0.25, 0.5, 1]);
+    while (state.history.future.length) {
+      state = redo(state);
+      expect(state.source).toBe(other);
+      seen.push(state.settings.diffusion);
+    }
+    expect(seen).toEqual([1, 0.25, 0.5, 1, 0.5, 0.25, 1]);
+  });
+
+  it("leaves no step ahead on another image either", () => {
+    let state = undo(undo(crop(commit(loaded(still), 0.5), corner)));
+    expect(state.history.future).toHaveLength(2);
+    const other: SourceImage = { ...still, name: "other.png" };
+    state = reducer(state, {
+      type: "load",
+      source: other,
+      next: null,
+      own: true,
+    });
+    expect(state.history.future).toHaveLength(1);
+    state = redo(state);
+    expect(state).toMatchObject({
+      source: other,
+      settings: { diffusion: 0.5 },
+    });
+  });
+
+  it("waits for an image", () => {
+    const action = { type: "crop", source: still } as const;
+    expect(reducer(initial, action)).toBe(initial);
+  });
+});
 
 describe("previews while a control is dragged", () => {
   const drag = (state: EditorState, diffusion: number) =>

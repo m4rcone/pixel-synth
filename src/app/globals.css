@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* A window with little height: a phone on its side. */
+@custom-variant short (@media (height < 30rem));
+
 /* ----------------------------------------------------------------------------
    1-bit gallery — PixelSynth's identity.
    One dark material, like a gallery wall at night: the page, the bars and the
@@ -340,6 +343,18 @@
     position: sticky;
     top: var(--header-height);
     z-index: 10;
+  }
+}
+
+/* The crop tool's frame: an ink line edged in paper, to show on black and on
+   white, and a scrim over what the crop leaves out. */
+@utility crop-frame {
+  outline: 1px solid var(--fg);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 100vmax rgb(14 14 14 / 0.72);
+  &:focus-visible {
+    outline-width: 2px;
   }
 }
 

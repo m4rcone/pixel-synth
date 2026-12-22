@@ -56,6 +56,42 @@ test("the logo and Privacy ask before dropping unsaved work", async ({
   await expect(question(page)).toBeHidden();
 });
 
+test("a sample cropped is work to ask about, until it is undone", async ({
+  page,
+}) => {
+  await page.goto("/editor?sample=1");
+  await expect(live(page)).toContainText("Rendered image is ready");
+  const menu = page.getByRole("button", { name: /^Image menu/ });
+  await menu.click();
+  await page.getByRole("button", { name: "Crop and rotate…" }).click();
+  const tool = page.getByRole("dialog", { name: "Crop and rotate" });
+  await tool.getByRole("button", { name: "Rotate left" }).click();
+  await tool.getByRole("button", { name: "Apply" }).click();
+  await expect(menu).toContainText("1200 × 1800");
+
+  const logo = page.getByRole("link", { name: "PixelSynth home" });
+  await logo.click();
+  await question(page).getByRole("button", { name: "Stay" }).click();
+  await expect(question(page)).toBeHidden();
+  // Replaced and brought back, too.
+  await page.locator("#image-replace").setInputFiles(SPHERE);
+  await expect(menu).toContainText("250 × 250");
+  await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+  await expect(menu).toContainText("1200 × 1800");
+  await logo.click();
+  await question(page).getByRole("button", { name: "Stay" }).click();
+  await expect(question(page)).toBeHidden();
+
+  await menu.click();
+  await page.getByRole("button", { name: "Crop and rotate…" }).click();
+  await tool.getByRole("button", { name: "Reset" }).click();
+  await tool.getByRole("button", { name: "Apply" }).click();
+  await expect(menu).toContainText("1800 × 1200");
+  await logo.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(question(page)).toBeHidden();
+});
+
 test("work that is saved, or a sample as it came, leaves without a question", async ({
   page,
 }) => {

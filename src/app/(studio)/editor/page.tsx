@@ -31,6 +31,8 @@ import {
   useEditorShortcuts,
 } from "@/hooks/use-editor-shortcuts";
 import { useImageDrop, useOpenOwnImage } from "@/hooks/use-image-drop";
+import { useLiveText } from "@/hooks/use-live-text";
+import { sameImage } from "@/lib/editor/load-image";
 import { MIN_SCALE, renderSize, resolveScale } from "@/lib/editor/settings";
 import { cn } from "@/lib/utils";
 
@@ -44,39 +46,6 @@ const RENDER_MESSAGES = new Set([
   "Rendered image is ready.",
   "Animation ready.",
 ]);
-
-/** How long render messages wait for the renders to settle, in ms. */
-const RENDER_ANNOUNCE_MS = 700;
-
-/**
- * What the live region says, and a key that changes with each message, so
- * a message repeated ("Undone." twice, or "Rendered image is ready." after
- * every render) is spoken again. `version` changes for every message the
- * user caused. Render progress is said once it has held for
- * {@link RENDER_ANNOUNCE_MS}, so a run of quick changes (arrow keys on a
- * slider) is announced once, not once per render; anything else at once.
- */
-function useLiveText(text: string, immediate: boolean, version: number) {
-  const [live, setLive] = useState({ text, key: 0 });
-  const message = `${version} ${text}`;
-  const [seen, setSeen] = useState(message);
-  // A render message waiting for the renders to settle.
-  const [waiting, setWaiting] = useState(false);
-  if (seen !== message) {
-    setSeen(message);
-    setWaiting(!immediate);
-    if (immediate) setLive({ text, key: live.key + 1 });
-  }
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setTimeout(() => {
-      setWaiting(false);
-      setLive((current) => ({ text, key: current.key + 1 }));
-    }, RENDER_ANNOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [waiting, message, text]);
-  return live;
-}
 
 export default function EditorPage() {
   const {
@@ -190,25 +159,28 @@ export default function EditorPage() {
     },
   });
 
-  // A new image renders on arrival, so its first render says it loaded. The
-  // image counts as settled once any render ends (a failed one too), so
-  // later renders, retries included, announce themselves plainly.
-  const [settledSource, setSettledSource] = useState(source);
-  if (source && !isRendering && settledSource !== source) {
-    setSettledSource(source);
+  // What a new image says until its first render starts: that it loaded, or
+  // for another part of the same one (a crop, or its undo), its size.
+  const frames = source?.animation?.frames.length;
+  const [arrival, setArrival] = useState({ source, text: "" });
+  if (arrival.source !== source) {
+    setArrival({
+      source,
+      text: !source
+        ? ""
+        : sameImage(arrival.source, source)
+          ? `The image is now ${source.pixels.width} by ${source.pixels.height} pixels.`
+          : frames
+            ? `Animated GIF loaded: ${frames} frames.`
+            : "Image loaded.",
+    });
   }
 
   // Animations announce the start and end of a render, never each frame.
   // What the user just did ("Undone.") comes first, even mid-render.
-  const frames = source?.animation?.frames.length;
-  const loaded = frames
-    ? `Animated GIF loaded: ${frames} frames.`
-    : "Image loaded.";
   const announcement = isRendering
-    ? settledSource === source
-      ? manualAnnouncement ||
-        (frames ? "Rendering animation." : "Rendering image.")
-      : `${loaded} Editor controls are now available.`
+    ? manualAnnouncement ||
+      (frames ? "Rendering animation." : "Rendering image.")
     : manualAnnouncement ||
       (opening
         ? "Opening image."
@@ -216,9 +188,7 @@ export default function EditorPage() {
           ? frames
             ? "Animation ready."
             : "Rendered image is ready."
-          : source
-            ? loaded
-            : "");
+          : arrival.text);
   const live = useLiveText(
     announcement,
     !RENDER_MESSAGES.has(announcement),

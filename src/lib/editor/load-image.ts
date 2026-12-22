@@ -1,4 +1,5 @@
 import type { Animation } from "./animation";
+import type { Crop } from "./crop";
 import { GifLimitError } from "./gif/errors";
 import type { Pixels } from "./pixels";
 import { MAX_IMAGE_SIZE } from "./resize";
@@ -14,7 +15,34 @@ export type SourceImage = {
   name: string;
   /** Every frame of an animated GIF, all the size of `pixels`. */
   animation?: Animation & { bitmaps: ImageBitmap[] };
+  /** It opens at its own size, not at one made for the screen (a work). */
+  whole?: boolean;
+  /**
+   * For what a crop left: the image as it was opened, and the crop. All but
+   * the size in `pixels` is still that image's: it is drawn, and rendered,
+   * through the crop.
+   */
+  part?: { of: SourceImage; crop: Crop };
 };
+
+/** The image as it was opened, whatever part of it this is. */
+export const openedImage = (image: SourceImage) => image.part?.of ?? image;
+
+/** Whether two images are one and the same, or parts of it. */
+export const sameImage = (a: SourceImage | null, b: SourceImage | null) =>
+  (a && openedImage(a)) === (b && openedImage(b));
+
+/**
+ * The part of an image a crop leaves (all of it, with none), as an image
+ * that costs nothing: it shares the pixels of the one opened.
+ */
+export function partOf(image: SourceImage, crop: Crop | null): SourceImage {
+  const of = openedImage(image);
+  if (!crop) return of;
+  const { width, height } = crop;
+  const pixels = { data: new Uint8ClampedArray(0), width, height };
+  return { ...of, pixels, part: { of, crop } };
+}
 
 /** Decodes animated GIFs off the main thread (see RenderClient). */
 export type AnimationDecoder = {

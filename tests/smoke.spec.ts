@@ -83,6 +83,51 @@ test("a still image renders, takes a palette and saves a PNG", async ({
   expect(png[25]).toBe(3);
 });
 
+test("a crop turns the image and leaves the part in the frame", async ({
+  page,
+}) => {
+  await page.goto(`/editor?palette=pico8&${WHOLE_IMAGE}`);
+  await page.waitForLoadState("networkidle");
+  // Red over blue, in colors of the palette: the render changes nothing.
+  await page
+    .getByLabel(/drop an image/i)
+    .setInputFiles(
+      await imageFile("halves.png", 120, 80, (_, y) =>
+        y < 40 ? [255, 0, 77] : [41, 173, 255],
+      ),
+    );
+  await expect(live(page)).toContainText("Rendered image is ready");
+  await page.getByRole("button", { name: /^Image menu/ }).click();
+  await page.getByRole("button", { name: "Crop and rotate…" }).click();
+  const tool = page.getByRole("dialog", { name: "Crop and rotate" });
+  const frame = tool.getByRole("application", { name: /^Frame/ });
+  await expect(frame).toBeFocused();
+  // Blue left of red, then the left half of it.
+  await tool.getByRole("button", { name: "Rotate right" }).click();
+  await expect(frame).toHaveAccessibleName("Frame, 80 by 120");
+  const box = (await frame.boundingBox())!;
+  const right = { x: box.x + box.width, y: box.y + box.height / 2 };
+  await page.mouse.move(right.x, right.y);
+  await page.mouse.down();
+  await page.mouse.move(right.x - box.width / 4, right.y);
+  await page.mouse.move(right.x - box.width / 2, right.y);
+  await page.mouse.up();
+  await expect(frame).toHaveAccessibleName("Frame, 40 by 120");
+  await tool.getByRole("button", { name: "Apply" }).click();
+  await expect(tool).toHaveCount(0);
+
+  for (const view of ["Original", "Result"]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await expect.poll(() => canvasColors(page), view).toEqual(["#29adff"]);
+  }
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Export" })
+      .getByRole("button", { name: "1x, 40 by 120 pixels" }),
+  ).toBeVisible();
+});
+
 test("an animated GIF renders every frame and saves a GIF", async ({
   page,
 }) => {

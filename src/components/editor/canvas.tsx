@@ -17,6 +17,7 @@ import {
   useAnimationPlayback,
 } from "@/hooks/use-animation-playback";
 import { useCanvasZoom } from "@/hooks/use-canvas-zoom";
+import { drawPart } from "@/lib/editor/draw-part";
 import {
   canvasSide,
   clampPosition,
@@ -174,6 +175,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
   } = useAnimationControls();
   // The shown frame, before and after.
   const original = animation ? animation.bitmaps[frameIndex] : source?.bitmap;
+  const crop = source?.part?.crop;
   // While a control is dragged, a quick preview stands in for it.
   const processed = shownResult(state, frameIndex);
   // Space held shows the original whatever the comparison.
@@ -269,14 +271,16 @@ export function Canvas({ onStatusChange }: CanvasProps) {
     // Smooth only when shrinking (in device pixels); enlarged pixels stay
     // crisp. A checkerboard shows through transparent pixels.
     const draw = (bitmap: ImageBitmap) => {
+      // The original is all of the image: only its part shows.
+      const part = bitmap === original ? crop : undefined;
       const checker = checkerPattern(ctx, dpr);
       if (checker) {
         ctx.fillStyle = checker;
         ctx.fillRect(left, top, width, height);
       }
-      ctx.imageSmoothingEnabled = width < bitmap.width;
+      ctx.imageSmoothingEnabled = width < (part ?? bitmap).width;
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(bitmap, left, top, width, height);
+      drawPart(ctx, bitmap, part, { left, top, width, height });
     };
     // A tile's copies are all the same pixels, each on whole device pixels:
     // no seam is the canvas's own.
@@ -364,6 +368,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
     splitting,
     split,
     original,
+    crop,
     repeats,
   ]);
 
