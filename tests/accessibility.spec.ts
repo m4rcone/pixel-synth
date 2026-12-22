@@ -235,6 +235,25 @@ test.describe("accessibility", () => {
       "Rendered image is ready",
     );
     await page.getByText("More filters").click();
+    // The ones that wait for a choice elsewhere.
+    await page.getByRole("combobox", { name: "Dot colors" }).click();
+    await page.getByRole("option", { name: "3 colors" }).click();
+    await page.getByRole("checkbox", { name: "Knock out a color" }).click();
+    await page.getByRole("checkbox", { name: "Print size" }).click();
+    const fixed = await page
+      .getByRole("region", { name: "Control panel" })
+      .getByRole("slider", { disabled: true })
+      .evaluateAll((sliders) =>
+        sliders.map((slider) =>
+          slider
+            .getAttribute("aria-labelledby")!
+            .split(" ")
+            .map((id) => document.getElementById(id)!.textContent)
+            .join(" "),
+        ),
+      );
+    // The highlights always reach white.
+    expect(fixed).toEqual(["Highlights"]);
 
     await expectNoAccessibilityViolations(page);
   });

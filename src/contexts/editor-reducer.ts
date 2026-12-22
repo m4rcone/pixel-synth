@@ -69,8 +69,8 @@ export type EditorState = {
   /** Incremented to ask the provider to render with the current settings. */
   renderRequest: number;
   /**
-   * A quick, smaller render of the settings being dragged (still images
-   * only), shown in place of `result` until a render of the current
+   * A render of the settings being dragged (still images only), at full
+   * size, shown in place of `result` until a render of the current
    * settings arrives (see {@link shownResult}).
    */
   preview: ImageBitmap | null;

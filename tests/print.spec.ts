@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { canvasPrint } from "./helpers";
 
 // What the editor makes for print: a file per ink and exports that carry a
 // physical size.
@@ -317,7 +318,6 @@ test("a dither saves as an SVG of its pixels, and plates as SVGs", async ({
   page,
 }) => {
   await openSample(page, "&palette=gameboy");
-  // A quarter of the pixels: a lighter file.
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
   await dialog.getByRole("button", { name: "SVG", exact: true }).click();
@@ -415,21 +415,6 @@ test("the print controls and the plates dialog have no axe violations", async ({
   await expect(dialog.getByRole("button", { name: "Save SVG" })).toBeVisible();
   await expectNoAccessibilityViolations(page);
 });
-
-/** Cheap fingerprint of what the canvas shows. */
-function canvasPrint(page: Page) {
-  return page
-    .getByRole("application")
-    .locator("canvas")
-    .evaluate((canvas: HTMLCanvasElement) => {
-      const { data } = canvas
-        .getContext("2d")!
-        .getImageData(0, 0, canvas.width, canvas.height);
-      let hash = 0;
-      for (let i = 0; i < data.length; i += 7) hash = (hash * 31 + data[i]) | 0;
-      return hash;
-    });
-}
 
 /** How opaque the canvas is at its corner: 0 where the mat shows. */
 function cornerAlpha(page: Page) {

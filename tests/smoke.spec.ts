@@ -36,7 +36,11 @@ async function clickControl(control: Locator) {
 test("the landing page opens the editor with the sample", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.goto("/editor?sample=1");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Try the sample" })
+    .click();
+  await expect(page).toHaveURL(/\/editor\?sample=1$/);
   await expect(live(page)).toContainText("Rendered image is ready");
   await expect(
     page.getByRole("application", { name: "Processed image canvas" }),

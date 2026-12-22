@@ -76,6 +76,44 @@ describe("render engine", () => {
     );
   });
 
+  it("gives every frame the colors of the whole animation", async () => {
+    // Extracted from every frame together: a palette per frame would
+    // flicker, and past a GIF's 256 colors it couldn't be saved.
+    const frames = [0, 90, 180].map((shift) => gradient(40, 30, shift));
+    const extracted: EditorSettings = {
+      ...DEFAULT_SETTINGS,
+      color: {
+        ...DEFAULT_SETTINGS.color,
+        mode: "palette",
+        palette: "extracted",
+        extractCount: 4,
+      },
+    };
+    const palette = resolveAnimationPalette(frames, extracted)!;
+    expect(palette).toHaveLength(4);
+    const e = engine();
+    await e.send({ type: "source", source: 1, frames: copy(frames) });
+    await e.send({
+      type: "render",
+      id: 1,
+      settings: extracted,
+      order: [1, 0, 2],
+    });
+    const seen = new Set<string>();
+    for (const { pixels } of e.frames(1)) {
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const color = [...pixels.data.subarray(i, i + 3)];
+        seen.add(
+          `#${color.map((v) => v.toString(16).padStart(2, "0")).join("")}`,
+        );
+      }
+    }
+    expect(e.frames(1).map(({ index }) => index)).toEqual([1, 0, 2]);
+    expect([...seen].sort()).toEqual(
+      palette.map((color) => color.toLowerCase()).sort(),
+    );
+  });
+
   it("stops an animation render once a newer one arrives", async () => {
     const frames = [
       gradient(20, 20),

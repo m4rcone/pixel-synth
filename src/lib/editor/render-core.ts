@@ -35,7 +35,7 @@ export type WorkerRequest =
   /** Renders the frames listed in `order`, one message per frame. */
   | { type: "render"; id: number; settings: EditorSettings; order: number[] }
   /**
-   * A quick, smaller render of a still image while a control is dragged.
+   * A render of a still image while a control is dragged, at full size.
    * Only the latest preview runs; previews and renders don't cancel each
    * other.
    */

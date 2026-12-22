@@ -5,7 +5,8 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { canvasColors, dropFile, imageFile } from "./helpers";
+import { readFileSync } from "node:fs";
+import { canvasColors, canvasPrint, dropFile, imageFile } from "./helpers";
 
 // 4×4 RGB gradient
 const PNG_BASE64 =
@@ -33,14 +34,17 @@ async function pressOpen(page: Page) {
 const diffusion = (page: Page) =>
   page.getByRole("slider", { name: "Error diffusion" });
 
-/** Pastes a 4×4 PNG named `name` where the focus is. */
+/**
+ * Pastes a 4×4 PNG named `name` where the focus is; whether the editor took
+ * it (a text field keeps its own pastes).
+ */
 function pasteImage(page: Page, name: string) {
   return page.evaluate(
     ([base64, name]) => {
       const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
       const data = new DataTransfer();
       data.items.add(new File([bytes], name, { type: "image/png" }));
-      (document.activeElement ?? window).dispatchEvent(
+      return !(document.activeElement ?? window).dispatchEvent(
         new ClipboardEvent("paste", {
           clipboardData: data,
           bubbles: true,
@@ -78,6 +82,12 @@ test("settings changes undo and redo, from the keyboard and the panel", async ({
 
   await page.keyboard.press("ControlOrMeta+Shift+z");
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
+  // Windows' own key for it.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "1");
+  await page.keyboard.press("Control+y");
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
+  await expect(live(page)).toContainText("Redone.");
   await redo.click();
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.98");
   await expect(redo).toHaveAttribute("aria-disabled", "true");
@@ -274,8 +284,12 @@ test("a paste into a text field stays there", async ({ page }) => {
   await openSample(page);
   const size = page.getByLabel("Output size");
   await size.focus();
-  await pasteImage(page, "pasted.png");
+  expect(await pasteImage(page, "pasted.png")).toBe(false);
+  // The same paste anywhere else opens the image.
+  await page.getByRole("application").focus();
   await expect(size).toHaveValue("1800");
+  expect(await pasteImage(page, "pasted.png")).toBe(true);
+  await expect(size).toHaveValue("4");
 });
 
 test("Space held shows the original", async ({ page }) => {
@@ -283,10 +297,17 @@ test("Space held shows the original", async ({ page }) => {
   const canvas = page.getByRole("application");
   await canvas.focus();
   await expect(canvas).toHaveAccessibleName("Processed image canvas");
+  const result = await canvasPrint(page);
   await page.keyboard.down(" ");
   await expect(canvas).toHaveAccessibleName("Original image canvas");
+  await expect.poll(() => canvasPrint(page)).not.toBe(result);
+  const held = await canvasPrint(page);
   await page.keyboard.up(" ");
   await expect(canvas).toHaveAccessibleName("Processed image canvas");
+  await expect.poll(() => canvasPrint(page)).toBe(result);
+  // It is the picture the Original view shows.
+  await page.getByRole("button", { name: "Original", exact: true }).click();
+  await expect.poll(() => canvasPrint(page)).toBe(held);
 });
 
 test("the compare control switches between original, split and result", async ({
@@ -295,12 +316,26 @@ test("the compare control switches between original, split and result", async ({
   await openSample(page);
   const compare = page.getByRole("group", { name: "Compare" });
   const canvas = page.getByRole("application");
+  // At 1:1 nothing is smoothed: the result has the dither's two colors.
+  await page.getByRole("button", { name: "1:1", exact: true }).click();
+  await expect
+    .poll(async () => (await canvasColors(page)).sort())
+    .toEqual(["#000000", "#ffffff"]);
+  const result = await canvasPrint(page);
+
   await compare.getByRole("button", { name: "Original" }).click();
   await expect(canvas).toHaveAccessibleName("Original image canvas");
+  await expect
+    .poll(async () => (await canvasColors(page)).length)
+    .toBeGreaterThan(1000);
+  const original = await canvasPrint(page);
   await compare.getByRole("button", { name: "Split" }).click();
   await expect(canvas).toHaveAccessibleName(/split comparison canvas/i);
+  await expect.poll(() => canvasPrint(page)).not.toBe(original);
+  expect(await canvasPrint(page)).not.toBe(result);
   await compare.getByRole("button", { name: "Result" }).click();
   await expect(canvas).toHaveAccessibleName("Processed image canvas");
+  await expect.poll(() => canvasPrint(page)).toBe(result);
 });
 
 test("zoom presets count screen pixels per processed pixel", async ({
@@ -331,19 +366,90 @@ test("the shown frame copies to the clipboard as a PNG", async ({
 }) => {
   test.skip(browserName !== "chromium", "Clipboard images need Chromium");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await openSample(page);
+  await page.goto("/editor?palette=gameboy");
+  await page.locator("#image-upload").setInputFiles(SPHERE);
+  await expect(live(page)).toContainText("Rendered image is ready");
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Save image" });
-  await dialog.getByRole("button", { name: /^1x,/ }).click();
+  await dialog.getByRole("button", { name: /^2x,/ }).click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save PNG" }).click();
+  const saved = readFileSync(await (await download).path());
+
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: /^2x,/ }).click();
   await dialog.getByRole("button", { name: "Copy" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Image copied." }),
   ).toBeVisible();
-  const types = await page.evaluate(async () => {
+  // The browser writes the PNG its own way: the pixels are what must match.
+  const [copied, file] = await page.evaluate(async (base64) => {
+    const read = async (blob: Blob) => {
+      const bitmap = await createImageBitmap(blob);
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      let hash = 0;
+      for (const value of data) hash = (hash * 31 + value) | 0;
+      return { width: bitmap.width, height: bitmap.height, hash };
+    };
     const [item] = await navigator.clipboard.read();
-    return item.types;
-  });
-  expect(types).toContain("image/png");
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    return [
+      await read(await item.getType("image/png")),
+      await read(new Blob([bytes], { type: "image/png" })),
+    ];
+  }, saved.toString("base64"));
+  expect(copied).toMatchObject({ width: 500, height: 500 });
+  expect(copied).toEqual(file);
+});
+
+test("an ASCII render copies and saves the same characters", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/editor?algorithm=ascii");
+  await page.locator("#image-upload").setInputFiles(SPHERE);
+  await expect(live(page)).toContainText("Rendered image is ready");
+  const dialog = page.getByRole("dialog", { name: "Save image" });
+  const openText = async () => {
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await dialog.getByRole("button", { name: "Text", exact: true }).click();
+  };
+  await openText();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save text" }).click();
+  const saved = readFileSync(await (await download).path(), "utf8");
+  // 250 pixels in cells of 6 × 8.
+  const lines = saved.trimEnd().split("\n");
+  expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(42);
+  expect(new Set(saved).size).toBeGreaterThan(5);
+
+  await openText();
+  await dialog.getByRole("button", { name: "Copy" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Text copied." }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(saved);
+});
+
+test("Replace image… swaps the image and keeps the settings", async ({
+  page,
+}) => {
+  await openSample(page);
+  await diffusion(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /^Image menu/ }).click();
+  await page.getByRole("button", { name: "Replace image…" }).click();
+  await (await chooser).setFiles(SPHERE);
+  await expect(
+    page.getByRole("button", { name: /^Image menu\W+sphere-250\.png/ }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Output size")).toHaveValue("250");
+  await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
 });
 
 test("the file pill tells the size an image is processed at", async ({

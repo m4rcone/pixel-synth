@@ -35,6 +35,7 @@ import {
   DEFAULT_SETTINGS,
   dotsAreInk,
   orderedTones,
+  SCAN_DEFAULTS,
   SCREEN_SHAPES,
   type EditorSettings,
 } from "../settings";
@@ -391,6 +392,30 @@ describe("resize", () => {
     expect(out.data[0]).toBe(128);
   });
 
+  it("takes each output pixel from its own rows and columns", () => {
+    // 4×6 → 2×2: every output pixel is the mean of its 2×3 block.
+    const src = createPixels(4, 6);
+    for (let y = 0; y < 6; y++) {
+      for (let x = 0; x < 4; x++) {
+        src.data.set([x * 40, y * 20, x * 10 + y, 255], (y * 4 + x) * 4);
+      }
+    }
+    expect([...resizeArea(src, 2, 2).data]).toEqual([
+      ...[20, 20, 6, 255],
+      ...[100, 20, 26, 255],
+      ...[20, 80, 9, 255],
+      ...[100, 80, 29, 255],
+    ]);
+  });
+
+  it("weighs a pixel that two share by how much of it each covers", () => {
+    // 3×1 → 2×1: the middle pixel goes half to each side.
+    const src = createPixels(3, 1);
+    src.data.set([0, 0, 0, 255, 90, 90, 90, 255, 240, 240, 240, 255]);
+    const { data } = resizeArea(src, 2, 1);
+    expect([data[0], data[4]]).toEqual([30, 190]);
+  });
+
   it("area downscale ignores the color of transparent pixels", () => {
     const src = createPixels(2, 1);
     src.data.set([255, 255, 255, 255, 0, 0, 0, 0]);
@@ -425,12 +450,22 @@ describe("filters", () => {
       contrast: 1,
       blur: 0,
     });
+    // The middle stays, and the rest goes twice as far from it.
+    expect(mid.data[0]).toBe(128);
     expect(mid.data[1]).toBe(255);
     expect(mid.data[2]).toBe(0);
+    const near = createPixels(1, 1);
+    near.data.set([137.5, 157.5, 97.5, 255]);
+    const before = [...near.data];
+    applyFilters(near, { ...DEFAULT_FILTERS, contrast: 1 });
+    before.slice(0, 3).forEach((value, c) => {
+      expect(Math.abs(near.data[c] - (2 * value - 127.5))).toBeLessThan(1);
+    });
   });
 
   it("blur keeps a flat field flat and softens an edge", () => {
-    const px = gradient(32, 4);
+    const px = createPixels(32, 4);
+    px.data.fill(90);
     const edge = createPixels(8, 1);
     edge.data.set([
       0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255,
@@ -444,13 +479,11 @@ describe("filters", () => {
     });
     expect(edge.data[3 * 4]).toBeGreaterThan(0);
     expect(edge.data[4 * 4]).toBeLessThan(255);
-    applyFilters(px, {
-      ...DEFAULT_FILTERS,
-      brightness: 1,
-      contrast: 0,
-      blur: 0,
-    });
-    expect(px.data[0]).toBe(0);
+    // Along the borders too, for a small blur and a large one.
+    for (const blur of [2, 12]) {
+      applyFilters(px, { ...DEFAULT_FILTERS, blur });
+      expect(new Set(px.data), `blur ${blur}`).toEqual(new Set([90]));
+    }
   });
 });
 
@@ -524,6 +557,23 @@ describe("sharpen", () => {
     expect(edge.data[3 * 4]).toBeLessThan(60);
     expect(edge.data[4 * 4]).toBeGreaterThan(180);
     expect(edge.data[4 * 4 + 3]).toBe(255);
+  });
+
+  it("pushes an edge as far as asked", () => {
+    // Beside a step, a Gaussian of sigma 1 takes 30% of it from the other
+    // side: that much of the step, times the amount.
+    for (const sharpen of [0.5, 1, 2]) {
+      const edge = createPixels(16, 1);
+      for (let x = 0; x < 16; x++) {
+        const v = x < 8 ? 100 : 140;
+        edge.data.set([v, v, v, 255], x * 4);
+      }
+      applyFilters(edge, { ...DEFAULT_FILTERS, sharpen });
+      const push = 0.3 * 40 * sharpen;
+      expect(Math.abs(100 - edge.data[7 * 4] - push)).toBeLessThanOrEqual(1);
+      expect(Math.abs(edge.data[8 * 4] - 140 - push)).toBeLessThanOrEqual(1);
+      expect(edge.data[0]).toBe(100);
+    }
   });
 });
 
@@ -651,14 +701,75 @@ describe("diffusion strength", () => {
     }
   });
 
-  it("1 is the classic algorithm, bit for bit", () => {
-    const gray = gradient(48, 8);
-    const settings = { ...DEFAULT_SETTINGS, algorithm: "atkinson" as const };
-    expect(renderPixels(gray, settings, { dither: true }).pixels.data).toEqual(
-      renderPixels(gray, { ...settings, diffusion: 1 }, { dither: true }).pixels
-        .data,
-    );
-  });
+  /**
+   * The weights as published, row by row from the pixel itself (*): what
+   * each neighbor gets, over the divisor.
+   */
+  const PUBLISHED: Partial<Record<AlgorithmId, [number, string[]]>> = {
+    "floyd-steinberg": [16, ["- - * 7 -", "- 3 5 1 -"]],
+    "jarvis-judice-and-ninke-jjn": [
+      48,
+      ["- - * 7 5", "3 5 7 5 3", "1 3 5 3 1"],
+    ],
+    stucki: [42, ["- - * 8 4", "2 4 8 4 2", "1 2 4 2 1"]],
+    burkes: [32, ["- - * 8 4", "2 4 8 4 2"]],
+    sierra: [32, ["- - * 5 3", "2 4 5 4 2", "- 2 3 2 -"]],
+    "two-row-sierra": [16, ["- - * 4 3", "1 2 3 2 1"]],
+    "sierra-lite": [4, ["- - * 2 -", "- 1 1 - -"]],
+    atkinson: [8, ["- - * 1 1", "- 1 1 1 -", "- - 1 - -"]],
+  };
+
+  /** Error diffusion the plain way: a row at a time, back and forth or not. */
+  function published(
+    gray: Float32Array,
+    size: number,
+    [divisor, rows]: [number, string[]],
+    serpentine: boolean,
+  ) {
+    const values = Float32Array.from(gray);
+    const bits = new Uint8Array(size * size);
+    for (let y = 0; y < size; y++) {
+      const way = serpentine && y % 2 === 1 ? -1 : 1;
+      for (let step = 0; step < size; step++) {
+        const x = way === 1 ? step : size - 1 - step;
+        const value = values[y * size + x];
+        const bit = value < 128 ? 0 : 255;
+        bits[y * size + x] = bit;
+        rows.forEach((row, dy) =>
+          row.split(" ").forEach((weight, column) => {
+            const nx = x + (column - 2) * way;
+            const ny = y + dy;
+            if (!Number(weight) || nx < 0 || nx >= size || ny >= size) return;
+            values[ny * size + nx] +=
+              ((value - bit) * Number(weight)) / divisor;
+          }),
+        );
+      }
+    }
+    return bits;
+  }
+
+  it.each(Object.entries(PUBLISHED))(
+    "1 is %s as published, pixel by pixel",
+    (slug, weights) => {
+      const size = 48;
+      const gray = Float32Array.from({ length: size * size }, (_, p) => {
+        const x = p % size;
+        const y = Math.floor(p / size);
+        return 128 + 90 * Math.sin(x / 9) * Math.cos(y / 7) + ((p * 37) % 23);
+      });
+      const algorithm = slug as AlgorithmId;
+      const bits = dither(gray, size, size, algorithm, 1);
+      const expected = published(
+        gray,
+        size,
+        weights,
+        SCAN_DEFAULTS[algorithm] === "serpentine",
+      );
+      const different = bits.filter((bit, p) => bit !== expected[p]).length;
+      expect(different).toBe(0);
+    },
+  );
 
   it("scales the error passed on, down to a plain threshold at 0", () => {
     const full = lit(dither(flat(64), 64, 64, "floyd-steinberg", 1));

@@ -142,6 +142,43 @@ describe("new error diffusions", () => {
     }
   });
 
+  it("dot diffusion hands its error on the way Knuth wrote it", () => {
+    // Class by class, over the whole image each time: a pixel's error goes
+    // to the neighbors of a higher class, by 3 − dx² − dy².
+    const size = 40;
+    const gray = Float32Array.from({ length: size * size }, (_, p) => {
+      const x = p % size;
+      const y = Math.floor(p / size);
+      return 128 + 100 * Math.sin(x / 8) * Math.cos(y / 6) + ((p * 31) % 19);
+    });
+    const classOf = (x: number, y: number) =>
+      DOT_CLASSES.ranks[(y % 8) * 8 + (x % 8)];
+    const values = Float64Array.from(gray);
+    const expected = new Uint8Array(size * size);
+    for (let rank = 0; rank < 64; rank++) {
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          if (classOf(x, y) !== rank) continue;
+          const p = y * size + x;
+          expected[p] = values[p] < 128 ? 0 : 255;
+          const later: [number, number][] = [];
+          for (let ny = y - 1; ny <= y + 1; ny++) {
+            for (let nx = x - 1; nx <= x + 1; nx++) {
+              if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+              if (classOf(nx, ny) <= rank) continue;
+              later.push([ny * size + nx, 3 - (nx - x) ** 2 - (ny - y) ** 2]);
+            }
+          }
+          const total = later.reduce((sum, [, weight]) => sum + weight, 0);
+          for (const [n, weight] of later) {
+            values[n] += ((values[p] - expected[p]) * weight) / total;
+          }
+        }
+      }
+    }
+    expect(dither(gray, size, size, "dot-diffusion")).toEqual(expected);
+  });
+
   it.each(NEW)("%s is a plain threshold without diffusion", (slug) => {
     const gray = Float32Array.from(
       { length: 32 * 32 },

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import { canvasColors, canvasPrint } from "./helpers";
 
 // 4×4 RGB gradient
 const PNG_BASE64 =
@@ -135,11 +136,19 @@ test("split view compares original and processed", async ({ page }) => {
   const canvas = page.getByRole("application", {
     name: /split comparison canvas/i,
   });
+  const halved = await canvasPrint(page);
   await canvas.focus();
   await page.keyboard.press("]");
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Divider at 55%.",
   );
+  await expect.poll(() => canvasPrint(page)).not.toBe(halved);
+  // Back where it was, the same picture.
+  await page.keyboard.press("[");
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Divider at 50%.",
+  );
+  await expect.poll(() => canvasPrint(page)).toBe(halved);
 });
 
 test("unsupported files show an actionable error", async ({ page }) => {
@@ -495,12 +504,16 @@ test("1-bit mode names its dot colors", async ({ page }) => {
   ).toHaveAttribute("aria-pressed", "true");
   const dotColors = page.getByRole("combobox", { name: "Dot colors" });
   await expect(dotColors).toBeEnabled();
+  await expect(dotColors).toHaveText("1 color");
+  const midtones = page.getByLabel("Midtones color", { exact: true });
+  const shadows = page.getByLabel("Shadows color", { exact: true });
+  await expect(midtones).toBeDisabled();
+  await expect(shadows).toBeDisabled();
   await dotColors.click();
   await page.getByRole("option", { name: "3 colors" }).click();
   await expect(dotColors).toHaveText("3 colors");
-  await expect(
-    page.getByRole("checkbox", { name: "Shade by brightness" }),
-  ).toHaveCount(0);
+  await expect(midtones).toBeEnabled();
+  await expect(shadows).toBeEnabled();
 });
 
 test("?sample=1 opens the editor on the sample image", async ({ page }) => {
@@ -744,7 +757,7 @@ test("Edge ASCII traces edges, and a palette picks which way characters read", a
   );
   const edges = page.getByRole("slider", { name: "Edges" });
   await expect(edges).toHaveAttribute("aria-valuetext", "50");
-  let last = await canvasPrint(page);
+  const last = await canvasPrint(page);
   await edges.focus();
   await page.keyboard.press("End");
   await expect(edges).toHaveAttribute("aria-valuetext", "100");
@@ -763,11 +776,15 @@ test("Edge ASCII traces edges, and a palette picks which way characters read", a
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
-  last = await canvasPrint(page);
+  // What lies between the characters is the most of the picture: PICO-8's
+  // black, then its white.
+  await page.getByRole("button", { name: "1:1", exact: true }).click();
+  const behind = async () => (await canvasColors(page))[0];
+  await expect.poll(behind).toBe("#000000");
   await polarity.getByRole("button", { name: "Dark on light" }).click();
-  await expect
-    .poll(() => canvasPrint(page), { message: "polarity changes the image" })
-    .not.toBe(last);
+  await expect.poll(behind).toBe("#fff1e8");
+  await polarity.getByRole("button", { name: "Light on dark" }).click();
+  await expect.poll(behind).toBe("#000000");
 
   // ASCII shares everything but the edges.
   await page.getByRole("combobox", { name: "Algorithm" }).click();
@@ -977,6 +994,8 @@ test("a failed export says so and keeps the dialog open", async ({ page }) => {
   // What browsers do past their canvas limits: no blob, no error. The
   // worker can't encode the PNG either, so both ways of saving fail.
   await withoutWorkerPng(page);
+  // Nothing fades, so contrast is measured on the final colors.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.toBlob = function (callback) {
       callback(null);
@@ -1130,21 +1149,6 @@ test("levels points can't cross and gamma sits in the middle", async ({
   await page.keyboard.press("Home");
   await expect(white).toHaveAttribute("aria-valuenow", "245");
 });
-
-/** Cheap fingerprint of what the canvas shows. */
-function canvasPrint(page: Page) {
-  return page
-    .getByRole("application")
-    .locator("canvas")
-    .evaluate((canvas: HTMLCanvasElement) => {
-      const { data } = canvas
-        .getContext("2d")!
-        .getImageData(0, 0, canvas.width, canvas.height);
-      let hash = 0;
-      for (let i = 0; i < data.length; i += 7) hash = (hash * 31 + data[i]) | 0;
-      return hash;
-    });
-}
 
 test("every filter changes the image, and its reset restores it exactly", async ({
   page,

@@ -6,6 +6,7 @@ import { encodeGif } from "../src/lib/editor/gif/encode";
 import { hexToRgb } from "../src/lib/editor/pixels";
 import { ANIMATED_SAMPLE } from "../src/lib/samples";
 import { getPalettePreset } from "../src/lib/palettes";
+import { dropFile } from "./helpers";
 
 const FRAMES = ANIMATED_SAMPLE.frames;
 
@@ -96,6 +97,19 @@ test("an animated GIF can be dropped or picked like any image", async ({
     buffer: await response.body(),
   });
   await expect(counter(page)).toHaveText(`Frame 1 of ${FRAMES}`);
+
+  // Dropped over the one that is open, at another frame.
+  await page.getByRole("slider", { name: "Frame" }).press("ArrowRight");
+  await expect(counter(page)).toHaveText(`Frame 2 of ${FRAMES}`);
+  await dropFile(
+    page,
+    `public${ANIMATED_SAMPLE.src}`,
+    page.getByRole("application"),
+  );
+  await expect(
+    page.getByRole("button", { name: /^Image menu\W+synthwave-sunset\.gif/ }),
+  ).toBeVisible();
+  await expect(counter(page)).toHaveText(`Frame 1 of ${FRAMES}`);
 });
 
 test("every frame renders on arrival, then saves as an animated GIF", async ({
@@ -156,7 +170,10 @@ test("error diffusion on an animation suggests stable algorithms", async ({
   await expect(
     page.getByRole("combobox", { name: "Algorithm" }),
   ).toHaveAccessibleDescription(/shimmer between frames/);
-  await page.goto("/editor?sample=animated&algorithm=bayer-8-8");
+  await openSample(page, "&algorithm=bayer-8-8");
+  await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
+    "Bayer 8×8",
+  );
   await expect(page.getByText(/shimmer between frames/)).toHaveCount(0);
 });
 

@@ -186,6 +186,19 @@ describe("encodeAnimation", () => {
     });
   });
 
+  it("tells colors apart by any of their channels", () => {
+    const frame = createPixels(4, 1);
+    const colors = [
+      [10, 20, 30, 255],
+      [11, 20, 30, 255],
+      [10, 21, 30, 255],
+      [10, 20, 31, 255],
+    ];
+    frame.data.set(colors.flat());
+    const [decoded] = decodeGif(encodeAnimation([frame], [100], 0)).frames;
+    expect([...decoded.data]).toEqual(colors.flat());
+  });
+
   it("maps pixels below half alpha to transparency", () => {
     const frame = createPixels(2, 1);
     frame.data.set([10, 20, 30, 255, 99, 99, 99, 40]);
