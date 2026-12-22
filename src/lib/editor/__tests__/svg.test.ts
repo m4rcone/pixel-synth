@@ -97,13 +97,26 @@ function area(shapes: Point[][]) {
   return sum / 2;
 }
 
-/** The mask path data paints, sampled at pixel centers. */
+/**
+ * The mask path data paints, sampled at pixel centers, by the even-odd rule:
+ * each edge flips the pixels before it, in the rows whose centers it crosses.
+ */
 function painted(pieces: string[], width: number, height: number) {
-  const shapes = polygons(pieces);
   const mask = new Uint8Array(width * height);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      mask[y * width + x] = inside(shapes, x + 0.5, y + 0.5) ? 1 : 0;
+  for (const shape of polygons(pieces)) {
+    for (let k = 0; k < shape.length; k++) {
+      const [ax, ay] = shape[k];
+      const [bx, by] = shape[(k + 1) % shape.length];
+      const top = Math.max(0, Math.floor(Math.min(ay, by)));
+      const bottom = Math.min(height, Math.ceil(Math.max(ay, by)));
+      for (let row = top; row < bottom; row++) {
+        const y = row + 0.5;
+        if (ay > y === by > y) continue;
+        const edge = ax + ((y - ay) / (by - ay)) * (bx - ax);
+        for (let x = 0; x < width && x + 0.5 < edge; x++) {
+          mask[row * width + x] ^= 1;
+        }
+      }
     }
   }
   return mask;

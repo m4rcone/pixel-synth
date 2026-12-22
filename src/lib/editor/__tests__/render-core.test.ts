@@ -152,9 +152,11 @@ describe("render engine", () => {
     // The result itself: a smaller stand-in looked like another effect.
     expect(pixels.width).toBe(1600);
     expect(pixels.height).toBe(400);
-    expect(pixels.data).toEqual(
-      renderPixels(gradient(1600, 400), PALETTE, { dither: true }).pixels.data,
-    );
+    const { data } = renderPixels(gradient(1600, 400), PALETTE, {
+      dither: true,
+    }).pixels;
+    // Not toEqual, which takes seconds over this many.
+    expect(pixels.data.every((value, i) => value === data[i])).toBe(true);
   });
 
   it("doesn't let a preview stop a render, or the other way around", async () => {
