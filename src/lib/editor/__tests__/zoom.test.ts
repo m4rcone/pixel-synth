@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canvasSide,
   clampPosition,
   clampZoom,
   FIT_PADDING,
@@ -77,6 +78,18 @@ describe("zoom", () => {
       (300 / 900) * FIT_PADDING,
     );
     expect(fitZoom({ width: 0, height: 0 }, result, 2)).toBe(1);
+  });
+
+  it("takes the browser's count of a canvas's pixels only as a rounding", () => {
+    // Browser zoom at 110%: the browser knows which way the edge snapped.
+    expect(canvasSide(1079.5, 1.1, 1187)).toBe(1187);
+    expect(canvasSide(1079.5, 1.1, 1188)).toBe(1188);
+    // Safari gives none.
+    expect(canvasSide(390, 3)).toBe(1170);
+    // Chrome's phone view counts CSS pixels, and a screen just left counts
+    // the ones it had.
+    expect(canvasSide(390, 3, 390)).toBe(1170);
+    expect(canvasSide(1080, 1, 2160)).toBe(1080);
   });
 
   it("clamps between a tenth of the fit and the largest zoom", () => {

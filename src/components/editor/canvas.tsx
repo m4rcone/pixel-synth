@@ -18,6 +18,7 @@ import {
 } from "@/hooks/use-animation-playback";
 import { useCanvasZoom } from "@/hooks/use-canvas-zoom";
 import {
+  canvasSide,
   clampPosition,
   formatZoom,
   placeImage,
@@ -154,9 +155,9 @@ export function Canvas({ onStatusChange }: CanvasProps) {
     zoomBy,
   } = useCanvasZoom();
   // The canvas's size in device pixels as the browser snaps it, where the
-  // browser tells (not Safari): a backing store of exactly that size is
-  // shown without resampling, so 1:1 stays exact at fractional ratios
-  // (browser zoom). Otherwise the CSS size times the ratio, rounded.
+  // browser tells (see `canvasSide`): a backing store of exactly that size
+  // is shown without resampling, so 1:1 stays exact at fractional ratios
+  // (browser zoom).
   const [deviceSize, setDeviceSize] = useState<{
     width: number;
     height: number;
@@ -248,8 +249,8 @@ export function Canvas({ onStatusChange }: CanvasProps) {
 
     // Resizing reallocates the backing store: only when the size changes,
     // not on every pan or animation frame.
-    const pixelWidth = deviceSize?.width ?? Math.round(view.width * dpr);
-    const pixelHeight = deviceSize?.height ?? Math.round(view.height * dpr);
+    const pixelWidth = canvasSide(view.width, dpr, deviceSize?.width);
+    const pixelHeight = canvasSide(view.height, dpr, deviceSize?.height);
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     // The image is placed in device pixels, on whole ones.

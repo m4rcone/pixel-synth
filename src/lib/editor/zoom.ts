@@ -50,6 +50,20 @@ export function fitZoom(view: Size, result: Size, dpr: number): number {
 }
 
 /**
+ * A side of the canvas in device pixels: `snapped`, the browser's own count,
+ * where it differs from the CSS size times the ratio only as rounding does.
+ * Safari gives none, and Chrome showing a page as a phone would counts CSS
+ * pixels: taken as they came, the image was drawn three times too large for
+ * its canvas, and Fit cut it.
+ */
+export function canvasSide(css: number, dpr: number, snapped?: number) {
+  const side = Math.round(css * dpr);
+  return snapped !== undefined && Math.abs(snapped - side) <= 1
+    ? snapped
+    : side;
+}
+
+/**
  * Where the image goes on a canvas `canvas` device pixels in size, all in
  * device pixels: its size straight from the zoom (at 1:1 exactly the
  * result's), centered and moved by `position` (CSS pixels), its corner on a

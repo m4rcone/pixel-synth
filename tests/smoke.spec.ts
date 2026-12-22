@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { canvasColors, imageFile } from "./helpers";
 
 // The editor's main path, run in every engine the config lists: Chromium,
 // desktop Safari's WebKit and an iPhone. The other specs cover the details
@@ -139,4 +140,52 @@ test("a large photo taken sideways opens upright, scaled down", async ({
       .getByRole("dialog", { name: "Save image" })
       .getByRole("button", { name: "1x, 1600 by 2000 pixels" }),
   ).toBeVisible();
+});
+
+test.describe("on a phone's dense screen", () => {
+  // Three screen pixels to each CSS pixel, as phones have and as Chrome
+  // shows a page when it stands in for one.
+  test.use({ deviceScaleFactor: 3 });
+
+  test("Fit shows the whole image, corner to corner", async ({ page }) => {
+    const corners = ["#ff0000", "#00ff00", "#0000ff", "#ffff00"];
+    const [width, height, side] = [600, 400, 40];
+    await page.goto("/editor");
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel(/drop an image/i).setInputFiles(
+      await imageFile("corners.png", width, height, (x, y) => {
+        const right = x >= width - side;
+        const bottom = y >= height - side;
+        if ((x >= side && !right) || (y >= side && !bottom)) {
+          return [128, 128, 128];
+        }
+        if (bottom) return right ? [255, 255, 0] : [0, 0, 255];
+        return right ? [0, 255, 0] : [255, 0, 0];
+      }),
+    );
+    await expect(live(page)).toContainText("Rendered image is ready");
+    await page.getByRole("button", { name: "Original", exact: true }).click();
+    const inView = async () => {
+      const colors = await canvasColors(page);
+      return corners.filter((corner) => colors.includes(corner)).length;
+    };
+    await expect.poll(inView).toBe(4);
+
+    // The bar has a Fit button of its own; on a phone it is in the menu.
+    const readout = page.getByRole("button", { name: /^Zoom:/ });
+    const menu = page.getByRole("dialog", { name: "Zoom" });
+    await readout.click();
+    await menu.getByRole("button", { name: /^8×/ }).click();
+    await expect(menu).toHaveCount(0);
+    await expect.poll(inView).toBeLessThan(4);
+    const fit = page.getByRole("button", { name: "Fit", exact: true });
+    if (await fit.isVisible()) {
+      await fit.click();
+    } else {
+      await readout.click();
+      await menu.getByRole("button", { name: /^Fit/ }).click();
+    }
+    await expect(readout).toContainText("Fit");
+    await expect.poll(inView).toBe(4);
+  });
 });
