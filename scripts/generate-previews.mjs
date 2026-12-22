@@ -7,7 +7,6 @@
 //   public/samples/        sample image (a synthwave sunset, scripts/sample-scene.mjs)
 //                          and its animated version (GIF)
 //   public/palettes/       palette previews of the sample, pixel art preset
-//   public/looks/          the sample in each of the editor's curated looks
 //   public/landing/        the sample and the landing instrument's work
 //                          through every algorithm × palette pair, the
 //                          instrument's work in CMYK and RGB, the hero
@@ -29,7 +28,6 @@
 //
 //   node scripts/generate-previews.mjs           everything
 //   node scripts/generate-previews.mjs --icons   the app icons only
-//   node scripts/generate-previews.mjs --thumbnails   the editor's thumbnails only
 //   node scripts/generate-previews.mjs --no-signal    the 404 page's static only
 //   node scripts/generate-previews.mjs --gallery      the gallery only
 //   node scripts/generate-previews.mjs --figures      the print chapter's figures only
@@ -139,40 +137,6 @@ const server = await createServer({
   server: { middlewareMode: true },
   appType: "custom",
 });
-
-/**
- * The editor's thumbnails: the Looks strip, the sample in each curated look
- * as the preset would apply it from the defaults, at the thumbnail's size
- * (or the look's own resolution, where that is smaller), twice the size
- * shown.
- */
-async function renderEditorThumbnails(sample) {
-  const { LOOK_THUMB_SIZE, SAMPLE_IMAGE, lookThumbnail } =
-    await server.ssrLoadModule("/src/lib/samples.ts");
-  const { PRESETS, presetSettings } = await server.ssrLoadModule(
-    "/src/lib/editor/presets.ts",
-  );
-  const { DEFAULT_SETTINGS } = await server.ssrLoadModule(
-    "/src/lib/editor/settings.ts",
-  );
-  const { renderPixels } = await server.ssrLoadModule(
-    "/src/lib/editor/pipeline.ts",
-  );
-  const scene =
-    sample ?? makeSampleScene(SAMPLE_IMAGE.width, SAMPLE_IMAGE.height);
-  const size = { width: SAMPLE_IMAGE.width, height: SAMPLE_IMAGE.height };
-  const thumbScale = LOOK_THUMB_SIZE.width / SAMPLE_IMAGE.width;
-  rmSync(join(root, "public", "looks"), { recursive: true, force: true });
-  mkdirSync(join(root, "public", "looks"), { recursive: true });
-  for (const preset of PRESETS) {
-    const look = presetSettings(preset, DEFAULT_SETTINGS, size);
-    const settings = { ...look, scale: Math.min(look.scale, thumbScale) };
-    const { pixels } = renderPixels(scene, settings, { dither: true });
-    const path = lookThumbnail(preset.id);
-    writeFileSync(join(root, "public", path.slice(1)), encodePng(pixels));
-    console.log(`→ ${path}`);
-  }
-}
 
 /**
  * The 404 page's static: a dim gray field crossed by a brighter rolling bar,
@@ -536,10 +500,6 @@ try {
     await renderNoSignal();
     process.exit(0);
   }
-  if (process.argv.includes("--thumbnails")) {
-    await renderEditorThumbnails();
-    process.exit(0);
-  }
 
   // App icons. Sizes keep the mark on whole pixels; the 512 px icon leaves
   // the margin maskable icons need.
@@ -663,7 +623,6 @@ try {
     console.log(`→ ${path}`);
   };
   write(SAMPLE_IMAGE.src, sample);
-  await renderEditorThumbnails(sample);
 
   // Animated sample: the grid rolls and the sun's stripes move once per
   // loop. One 256-color palette for every frame, nearest color only
@@ -853,8 +812,8 @@ try {
     );
   }
 
-  // The hero photo in its looks, each from the defaults like the editor's
-  // Looks grid, processed from the photo at HERO_SIZE times its scale.
+  // The hero photo in its looks, each from the defaults as the editor
+  // applies it, processed from the photo at HERO_SIZE times its scale.
   const { PRESETS, presetSettings } = await server.ssrLoadModule(
     "/src/lib/editor/presets.ts",
   );

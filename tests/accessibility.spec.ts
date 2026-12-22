@@ -299,7 +299,7 @@ test.describe("accessibility", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Save look" })).toBeHidden();
     await expect(
-      page.getByRole("button", { name: "Delete Mine" }),
+      page.getByRole("button", { name: "Mine", exact: true }),
     ).toBeVisible();
     await expectNoAccessibilityViolations(page);
     await page.getByRole("button", { name: "Control panel" }).click();

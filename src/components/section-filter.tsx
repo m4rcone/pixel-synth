@@ -10,7 +10,7 @@ import {
   type SetStateAction,
 } from "react";
 import { flushSync } from "react-dom";
-import { focusRing } from "@/components/ui/link-styles";
+import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
 
 type FilterOption = {
@@ -152,32 +152,6 @@ export function FilterItem({
     <li hidden={selected !== null && selected !== value} className={className}>
       {children}
     </li>
-  );
-}
-
-function Chip({
-  pressed,
-  onClick,
-  children,
-}: {
-  pressed: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cn(
-        "text-label flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 whitespace-nowrap transition-colors",
-        // The pressed chip is a scrap of the light slab: ink on paper.
-        pressed ? "inverse border-transparent" : "border-line hover:border-fg",
-        focusRing,
-      )}
-    >
-      {children}
-    </button>
   );
 }
 

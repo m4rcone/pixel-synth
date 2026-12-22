@@ -1,25 +1,25 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
-import { Bookmark, Plus, X } from "lucide-react";
+import { useId, useMemo, useRef, useState, type RefObject } from "react";
+import { Plus, X } from "lucide-react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useSavedPresets } from "@/hooks/use-saved-presets";
 import { sameValue } from "@/lib/editor/history";
 import {
   MAX_PRESET_NAME,
   MAX_SAVED_PRESETS,
+  PANEL_PRESETS,
   presetCode,
   presetResolution,
-  PRESETS,
   presetSettings,
   savedPresetSettings,
   type SavedPreset,
 } from "@/lib/editor/presets";
 import type { EditorSettings } from "@/lib/editor/settings";
-import { lookThumbnail } from "@/lib/samples";
 import { track } from "@/lib/track";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { focusRing } from "@/components/ui/link-styles";
 import {
   Popover,
@@ -37,57 +37,23 @@ type Look = {
   name: string;
   /** Read by screen readers after the name. */
   description: string;
-  /** The sample in this look; the visitor's own looks have none. */
-  thumbnail: string | null;
   /** The settings it gives from the current ones; null if unreadable. */
   apply: (current: EditorSettings) => EditorSettings | null;
   /** For analytics: the curated look's id, or "saved". */
   kind: string;
-  /** A look of the visitor's own, which they can delete. */
-  saved?: SavedPreset;
 };
 
-/** Deletes a look of the visitor's own, with Undo in the toast. */
-function useDeleteLook() {
-  const { presets, remove, restore } = useSavedPresets();
-  const toast = useToast();
-
-  return (preset: SavedPreset) => {
-    const index = presets.indexOf(preset);
-    remove(preset.id);
-    toast({
-      message: `${preset.name} deleted.`,
-      action: { label: "Undo", onClick: () => restore(preset, index) },
-    });
-  };
-}
-
 /**
- * The looks as a grid of thumbnails: the curated ones (the sample in each
- * look), then the visitor's own, each with a delete button (Undo in the
- * toast). One click applies one, as one step that undo takes back; the look
- * the settings match is marked.
+ * The looks as pills, all alike: the panel's own, then the visitor's, which
+ * the Save look menu keeps and deletes. One click applies one, as one step
+ * that undo takes back; the look the settings match is marked.
  */
 export function LooksStrip({ onStatusChange }: StatusProps) {
   const { status, committed, source } = useEditorState();
   const { commit } = useEditorActions();
   const { presets: saved } = useSavedPresets();
-  const deletePreset = useDeleteLook();
   const toast = useToast();
   const descriptionId = useId();
-  const list = useRef<HTMLUListElement>(null);
-
-  const deleteLook = (preset: SavedPreset, position: number) => {
-    deletePreset(preset);
-    // Focus stays in the grid: on the look that took its place, or the one
-    // before when it was the last.
-    requestAnimationFrame(() => {
-      const looks = list.current?.querySelectorAll<HTMLButtonElement>(
-        "button[aria-pressed]",
-      );
-      if (looks?.length) looks[Math.min(position, looks.length - 1)].focus();
-    });
-  };
 
   const looks = useMemo<Look[]>(() => {
     const size = source && {
@@ -95,11 +61,10 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
       height: source.pixels.height,
     };
     return [
-      ...PRESETS.map((preset) => ({
+      ...PANEL_PRESETS.map((preset) => ({
         id: preset.id,
         name: preset.name,
         description: preset.description,
-        thumbnail: lookThumbnail(preset.id),
         apply: (current: EditorSettings) =>
           presetSettings(preset, current, size),
         kind: preset.id,
@@ -108,29 +73,23 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
         id: preset.id,
         name: preset.name,
         description: "Saved in this browser",
-        thumbnail: null,
         apply: (current: EditorSettings) =>
           savedPresetSettings(preset, current, size),
         kind: "saved",
-        saved: preset,
       })),
     ];
   }, [saved, source]);
 
   return (
-    <ul
-      ref={list}
-      className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-4"
-    >
+    <ul className="flex flex-wrap gap-2">
       {looks.map((look, index) => {
         const next = look.apply(committed);
         const current = next !== null && sameValue(next, committed);
         return (
-          <li key={look.id} className="relative min-w-0">
-            <button
-              type="button"
+          <li key={look.id} className="min-w-0">
+            <Chip
+              pressed={current}
               disabled={status === "empty"}
-              aria-pressed={current}
               aria-describedby={`${descriptionId}-${index}`}
               onClick={() => {
                 if (!look.apply(committed)) {
@@ -141,60 +100,14 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
                 track("preset_applied", { preset: look.kind });
                 onStatusChange?.(`${look.name} applied.`);
               }}
+              // Two of the longest names still share a row of the panel.
               className={cn(
-                "group flex w-full flex-col gap-1.5 rounded-xs text-left disabled:opacity-40",
-                focusRing,
+                "max-w-39",
+                !current && "text-fg-muted enabled:hover:text-fg",
               )}
             >
-              {look.thumbnail ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={look.thumbnail}
-                  alt=""
-                  width={72}
-                  height={48}
-                  className={cn(
-                    "bg-well aspect-3/2 h-auto w-full object-cover",
-                    current
-                      ? "ring-fg ring-offset-surface ring-2 ring-offset-2"
-                      : "group-hover:ring-line-strong group-hover:ring-1",
-                  )}
-                />
-              ) : (
-                <span
-                  className={cn(
-                    "bg-well text-fg-muted grid aspect-3/2 w-full place-items-center",
-                    current
-                      ? "ring-fg ring-offset-surface ring-2 ring-offset-2"
-                      : "ring-line group-hover:ring-line-strong ring-1",
-                  )}
-                >
-                  <Bookmark className="size-4" aria-hidden="true" />
-                </span>
-              )}
-              <span
-                className={cn(
-                  "text-hint w-full truncate",
-                  current ? "text-fg" : "text-fg-muted group-hover:text-fg",
-                )}
-              >
-                {look.name}
-              </span>
-            </button>
-            {look.saved && (
-              <button
-                type="button"
-                disabled={status === "empty"}
-                aria-label={`Delete ${look.name}`}
-                onClick={() => look.saved && deleteLook(look.saved, index)}
-                className={cn(
-                  "bg-surface border-line text-fg-muted hover:text-fg absolute top-1 right-1 grid size-6 place-items-center rounded-full border transition-colors disabled:opacity-40",
-                  focusRing,
-                )}
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </button>
-            )}
+              <span className="truncate">{look.name}</span>
+            </Chip>
             <span id={`${descriptionId}-${index}`} className="sr-only">
               {look.description}
             </span>
@@ -207,10 +120,13 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
 
 /**
  * Saves the current settings as a look of the visitor's own (kept in this
- * browser, shown with the others) and deletes the saved ones.
+ * browser, shown with the others) and deletes the saved ones, with Undo in
+ * the toast.
  */
 export function PresetsMenu() {
   const { status } = useEditorState();
+  // Kept while the menu is closed: the toast outlives it.
+  const closeUndoRef = useRef<() => void>(undefined);
 
   return (
     <Popover>
@@ -231,17 +147,22 @@ export function PresetsMenu() {
         collisionPadding={16}
         className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col gap-3 overflow-y-auto"
       >
-        <SaveLookForm />
+        <SaveLookForm closeUndoRef={closeUndoRef} />
       </PopoverContent>
     </Popover>
   );
 }
 
 /** Rendered only while the menu is open. */
-function SaveLookForm() {
+function SaveLookForm({
+  closeUndoRef,
+}: {
+  /** Closes the toast that offers the last look deleted back. */
+  closeUndoRef: RefObject<(() => void) | undefined>;
+}) {
   const { settings, source } = useEditorState();
-  const { presets: saved, save } = useSavedPresets();
-  const deletePreset = useDeleteLook();
+  const { presets: saved, save, remove, restore } = useSavedPresets();
+  const toast = useToast();
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const nameId = useId();
@@ -249,7 +170,11 @@ function SaveLookForm() {
   const list = useRef<HTMLUListElement>(null);
 
   const deleteLook = (preset: SavedPreset, position: number) => {
-    deletePreset(preset);
+    remove(preset.id);
+    closeUndoRef.current = toast({
+      message: `${preset.name} deleted.`,
+      action: { label: "Undo", onClick: () => restore(preset, position) },
+    });
     // The toast says so.
     setMessage("");
     // Focus stays in the menu: on the button that took this one's place, or
@@ -277,12 +202,15 @@ function SaveLookForm() {
             const resolution = presetResolution(settings, size);
             const outcome = save(trimmed, presetCode(settings), resolution);
             if (outcome === "saved") {
+              // In the last place, there is none left to undo into.
+              if (saved.length + 1 >= MAX_SAVED_PRESETS)
+                closeUndoRef.current?.();
               setName("");
               setMessage(`${trimmed} saved.`);
             } else {
               setMessage(
                 outcome === "full"
-                  ? `${MAX_SAVED_PRESETS} looks is the most this browser keeps. Delete one to save another.`
+                  ? `You can keep ${MAX_SAVED_PRESETS} looks of your own. Delete one to save another.`
                   : "This browser won’t store looks right now.",
               );
             }
@@ -313,7 +241,12 @@ function SaveLookForm() {
       </div>
 
       <div className="border-line flex flex-col gap-1 border-t pt-3">
-        <p className="text-section text-fg">Saved in this browser</p>
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-section text-fg">Saved in this browser</p>
+          <span className="text-readout text-fg-muted">
+            {saved.length} of {MAX_SAVED_PRESETS}
+          </span>
+        </div>
         {saved.length > 0 ? (
           <ul ref={list}>
             {saved.map((preset, index) => (

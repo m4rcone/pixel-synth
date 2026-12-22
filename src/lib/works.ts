@@ -66,7 +66,7 @@ export type Work = {
   patch: (base: EditorSettings) => Partial<EditorSettings>;
 };
 
-/** One of the editor's curated looks, as its Looks grid applies it. */
+/** One of the editor's curated looks, as the editor applies it. */
 function look(id: string): Pick<Work, "resolution" | "patch"> {
   const preset = PRESETS.find((p) => p.id === id);
   if (!preset) throw new Error(`Unknown look: ${id}`);

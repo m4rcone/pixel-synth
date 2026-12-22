@@ -28,9 +28,7 @@ import {
   INSTRUMENT_ORIGINAL,
   instrumentProcess,
   instrumentVariant,
-  LOOK_THUMB_SIZE,
   NO_SIGNAL,
-  lookThumbnail,
   PALETTE_PREVIEW_SIZE,
   palettePreview,
   PIXEL_ART_PREVIEW,
@@ -106,13 +104,6 @@ describe("generated assets", () => {
       expect(pngSize(palettePreview(id))).toEqual(PALETTE_PREVIEW_SIZE);
     },
   );
-
-  it.each(PRESETS.map((p) => p.id))("has a %s look thumbnail", (id) => {
-    const { width, height } = pngSize(lookThumbnail(id));
-    expect(width).toBeLessThanOrEqual(LOOK_THUMB_SIZE.width);
-    expect(height).toBeLessThanOrEqual(LOOK_THUMB_SIZE.height);
-    expect(width).toBeGreaterThan(LOOK_THUMB_SIZE.width * 0.9);
-  });
 
   it("has the 404 page's static at its declared size", () => {
     expect(pngSize(NO_SIGNAL.src)).toEqual({

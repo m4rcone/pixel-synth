@@ -17,7 +17,7 @@ import { useLoadWork } from "@/hooks/use-load-work";
 
 /**
  * The settings a `?preset=` link gives an image: a curated look, from the
- * defaults like the Looks grid, or the pixel art preset over the current
+ * defaults like the panel's looks, or the pixel art preset over the current
  * settings, so it combines with the link's others.
  */
 function linkedPreset(id: string | null): NextLoadSettings | null {

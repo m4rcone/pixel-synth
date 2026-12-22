@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decodeSettings, encodeSettings } from "@/lib/editor/share";
 import {
   MAX_SAVED_PRESETS,
+  PANEL_PRESETS,
   parseSavedPresets,
   presetCode,
   presetResolution,
@@ -54,6 +55,15 @@ describe("presets", () => {
 
   it("has unique ids", () => {
     expect(new Set(PRESETS.map((p) => p.id)).size).toBe(PRESETS.length);
+  });
+
+  it("offers three in the panel, which holds five with the visitor's", () => {
+    expect(PANEL_PRESETS.map((preset) => preset.name)).toEqual([
+      "Pixel art",
+      "Game Boy",
+      "Newsprint",
+    ]);
+    expect(PANEL_PRESETS.length + MAX_SAVED_PRESETS).toBe(5);
   });
 
   it("gives each look its grain, whatever the scale before it", () => {

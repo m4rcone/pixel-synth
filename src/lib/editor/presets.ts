@@ -79,6 +79,11 @@ const palette = (
   color: { ...base.color, mode: "palette", palette: id, match },
 });
 
+/**
+ * The curated looks. The panel offers three ({@link PANEL_PRESETS}); the
+ * landing's strip opens the editor in the others too, and the gallery's
+ * works take their recipes from them.
+ */
 export const PRESETS: Preset[] = [
   {
     id: "pixel-art",
@@ -154,6 +159,14 @@ export const PRESETS: Preset[] = [
   },
 ];
 
+/**
+ * The looks the panel offers: the three that change an image the most, each
+ * its own way (color pixels, four greens, ink dots on paper).
+ */
+export const PANEL_PRESETS = ["pixel-art", "game-boy", "newsprint"].map(
+  (id) => PRESETS.find((preset) => preset.id === id)!,
+);
+
 /** The settings a preset gives, from the current ones, at its resolution. */
 export function presetSettings(
   preset: Preset,
@@ -182,8 +195,10 @@ export type SavedPreset = {
 };
 
 export const MAX_PRESET_NAME = 40;
+/** Looks the panel holds, its own and the visitor's: two rows of pills. */
+const MAX_PANEL_LOOKS = 5;
 /** Looks a browser keeps: past it, saving one asks to delete another. */
-export const MAX_SAVED_PRESETS = 24;
+export const MAX_SAVED_PRESETS = MAX_PANEL_LOOKS - PANEL_PRESETS.length;
 
 /** The share code a saved preset keeps: the look, not the image's scale. */
 export function presetCode(settings: EditorSettings): string {
@@ -236,7 +251,7 @@ function readResolution(value: unknown): LookResolution | undefined {
 
 /**
  * Saved presets read back from storage, anything malformed dropped. All of
- * them, even past {@link MAX_SAVED_PRESETS}: an Undo can bring back one more.
+ * them, even past {@link MAX_SAVED_PRESETS}: only their owner deletes one.
  */
 export function parseSavedPresets(json: string | null): SavedPreset[] {
   if (!json) return [];

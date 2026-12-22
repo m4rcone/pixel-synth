@@ -33,17 +33,6 @@ export const ANIMATED_SAMPLE = {
   delay: 80,
 } as const;
 
-/**
- * The editor's Looks strip: the sample in each curated look
- * (src/lib/editor/presets.ts), 144 px wide, shown at half that. The pixel
- * art look keeps its own pixel count, so it comes out a little smaller.
- */
-export const LOOK_THUMB_SIZE = { width: 144, height: 96 } as const;
-
-export function lookThumbnail(id: string) {
-  return `/looks/${id}.png`;
-}
-
 /** Palette previews: the sample rendered at 480×320. */
 export const PALETTE_PREVIEW_SIZE = { width: 480, height: 320 } as const;
 

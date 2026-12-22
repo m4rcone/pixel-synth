@@ -1816,35 +1816,37 @@ test("presets apply a look in one step that undo takes back", async ({
   const mine = page.getByRole("button", { name: "Mine", exact: true });
   await expect(mine).toHaveAttribute("aria-pressed", "true");
 
-  // Deleted from the grid, with Undo in the toast.
-  await page.getByRole("button", { name: "Delete Mine" }).click();
-  await expect(mine).toHaveCount(0);
-  const toast = page.getByRole("status").filter({ hasText: "Mine deleted." });
-  await expect(toast).toBeVisible();
-  await toast.getByRole("button", { name: "Undo" }).click();
-  await expect(mine).toHaveAttribute("aria-pressed", "true");
-
-  // Also from the Save look menu, where the focus stays, and Undo too.
+  // Only the Save look menu deletes it: the focus stays there, and the toast
+  // brings it back.
+  const remove = page.getByRole("button", { name: "Delete Mine" });
+  await expect(remove).toHaveCount(0);
   await page.getByRole("button", { name: "Save look" }).click();
   const menu = page.getByRole("dialog", { name: "Save look" });
-  await menu.getByRole("button", { name: "Delete Mine" }).click();
+  await expect(menu).toContainText("1 of 2");
+  await remove.click();
   await expect(mine).toHaveCount(0);
   await expect(menu.getByLabel("Look name")).toBeFocused();
-  await toast.getByRole("button", { name: "Undo" }).click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Mine deleted." })
+    .getByRole("button", { name: "Undo" })
+    .click();
   await expect(mine).toHaveAttribute("aria-pressed", "true");
 });
 
-test("a full set of saved looks loses none to a new one", async ({ page }) => {
-  // As many as the browser keeps.
+test("the panel holds five looks: a full set loses none to a new one", async ({
+  page,
+}) => {
+  // As many of the visitor's own as go with the panel's three.
   await page.addInitScript(() => {
-    const looks = Array.from({ length: 24 }, (_, i) => ({
-      id: `look-${i}`,
-      name: `Look ${i}`,
+    const looks = ["First", "Second"].map((name) => ({
+      id: name,
+      name,
       code: "x",
     }));
     localStorage.setItem("pixelsynth:presets", JSON.stringify(looks));
   });
-  const names = () =>
+  const saved = () =>
     page.evaluate(() =>
       (
         JSON.parse(localStorage.getItem("pixelsynth:presets")!) as {
@@ -1856,34 +1858,38 @@ test("a full set of saved looks loses none to a new one", async ({ page }) => {
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Rendered image is ready",
   );
-  const before = await names();
-  expect(before).toHaveLength(24);
+  const looks = page.locator("#panel-looks li");
+  await expect(looks.getByRole("button")).toHaveText([
+    "Pixel art",
+    "Game Boy",
+    "Newsprint",
+    "First",
+    "Second",
+  ]);
 
   await page.getByRole("button", { name: "Save look" }).click();
   const menu = page.getByRole("dialog", { name: "Save look" });
+  await expect(menu).toContainText("2 of 2");
   await menu.getByLabel("Look name").fill("Mine");
   await menu.getByRole("button", { name: "Save", exact: true }).click();
   await expect(menu.getByRole("status")).toHaveText(
-    "24 looks is the most this browser keeps. Delete one to save another.",
+    "You can keep 2 looks of your own. Delete one to save another.",
   );
   await expect(menu.getByLabel("Look name")).toHaveValue("Mine");
-  expect(await names()).toEqual(before);
+  expect(await saved()).toEqual(["First", "Second"]);
 
-  // One deleted makes room, and its Undo pushes none of the others out.
-  await menu.getByRole("button", { name: "Delete Look 5" }).click();
+  // One deleted makes room, and can come back until another takes its place.
+  await menu.getByRole("button", { name: "Delete First" }).click();
   await expect(
-    menu.getByRole("button", { name: "Delete Look 6" }),
+    menu.getByRole("button", { name: "Delete Second" }),
   ).toBeFocused();
+  const toast = page.getByRole("status").filter({ hasText: "First deleted." });
+  await expect(toast.getByRole("button", { name: "Undo" })).toBeVisible();
   await menu.getByRole("button", { name: "Save", exact: true }).click();
   await expect(menu.getByRole("status")).toHaveText("Mine saved.");
-  await page
-    .getByRole("status")
-    .filter({ hasText: "Look 5 deleted." })
-    .getByRole("button", { name: "Undo" })
-    .click();
-  await expect
-    .poll(async () => (await names()).toSorted())
-    .toEqual([...before, "Mine"].toSorted());
+  await expect(toast).toHaveCount(0);
+  expect(await saved()).toEqual(["Mine", "Second"]);
+  await expect(looks).toHaveCount(5);
 });
 
 test("Knoll and Yliluoma say when they come down to their Bayer matrix", async ({

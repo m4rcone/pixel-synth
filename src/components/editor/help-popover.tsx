@@ -14,7 +14,7 @@ import { iconButton } from "./history-buttons";
 const TIPS = [
   {
     title: "Looks",
-    body: `A look applies a finished style in one step, starting from the defaults, at a resolution of its own. Pixel art and Game Boy shrink the image to about as many pixels as those screens had: export it at ×4 or ×8 to share. Save look keeps your own settings to use on any image; up to ${MAX_SAVED_PRESETS} stay in this browser.`,
+    body: `A look applies a finished style in one step, starting from the defaults, at a resolution of its own. Pixel art and Game Boy shrink the image to about as many pixels as those screens had: export it at ×4 or ×8 to share. Save look keeps your own settings, up to ${MAX_SAVED_PRESETS} looks in this browser, to use on any image; the same menu deletes them.`,
   },
   {
     title: "Processing scale",
