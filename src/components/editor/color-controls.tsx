@@ -173,8 +173,13 @@ function PaletteControls({
                   <SelectItem
                     key={item.id}
                     value={item.id}
+                    // The one chosen stays as it is: choosing it again
+                    // changes nothing, not even how it is matched.
                     {...option(({ color }) => ({
-                      color: { ...color, ...pick(item.id) },
+                      color:
+                        color.palette === item.id
+                          ? color
+                          : { ...color, ...pick(item.id) },
                     }))}
                   >
                     <span className="flex w-full items-center justify-between gap-3">

@@ -127,7 +127,7 @@ function SelectItem({
       {aside && (
         <span
           aria-hidden="true"
-          className="text-readout text-fg-subtle ml-auto shrink-0 pl-3"
+          className="text-readout text-fg-subtle in-focus:text-fg-muted ml-auto shrink-0 pl-3"
         >
           {aside}
         </span>

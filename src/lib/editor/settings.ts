@@ -246,6 +246,10 @@ export const TILE_PERIODS: Partial<Record<DitherChoice, number | "cell">> = {
   "edge-ascii": "cell",
 };
 
+/** Whether an algorithm draws characters, each in a cell of the font. */
+export const drawsCharacters = (algorithm: DitherChoice) =>
+  TILE_PERIODS[algorithm] === "cell";
+
 /**
  * The pixels a look's pattern takes to repeat, across and down (1: any size
  * fits).

@@ -21,7 +21,12 @@ const TICK = 20;
 
 type Size = { width: number; height: number };
 
-export type HeroAlgorithmInfo = { id: AlgorithmId; name: string };
+/** Display facts about a hero algorithm; `code` as `variantCode()` gives it. */
+export type HeroAlgorithmInfo = {
+  id: AlgorithmId;
+  name: string;
+  code?: string;
+};
 
 /** Display facts about a hero palette; `param` is null for 1-bit. */
 export type HeroPaletteInfo = {
@@ -218,11 +223,14 @@ export function HeroInstrument({
     }
   };
 
-  // A tuned look travels as a settings code; an untuned one by its names.
+  // A tuned look travels as a settings code; an untuned one by its names,
+  // over the code of what they don't say.
   const editorLink =
     tuned && live
       ? `${editorHref}&s=${live.code}`
-      : `${editorHref}&algorithm=${algorithm.id}` +
+      : editorHref +
+        (algorithm.code ? `&s=${algorithm.code}` : "") +
+        `&algorithm=${algorithm.id}` +
         (palette.param ? `&palette=${palette.param}` : "");
   const adjustments = tuned ? describeTuning(tuning) : "";
   const notice =

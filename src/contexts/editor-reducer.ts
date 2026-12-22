@@ -237,7 +237,10 @@ export function loadedSettings(
 }
 
 /** `settings` with an update's changes. */
-function updated(settings: EditorSettings, update: SettingsUpdate) {
+export function updatedSettings(
+  settings: EditorSettings,
+  update: SettingsUpdate,
+) {
   const changes = typeof update === "function" ? update(settings) : update;
   return { ...settings, ...changes };
 }
@@ -409,7 +412,7 @@ function transition(state: EditorState, action: EditorAction): EditorState {
           : state.renderRequest,
       };
     case "update": {
-      const settings = updated(state.settings, action.update);
+      const settings = updatedSettings(state.settings, action.update);
       // A drag step only moves `settings` (and asks for a preview of a
       // still image); before an image, every change is the new starting
       // point.
@@ -431,17 +434,22 @@ function transition(state: EditorState, action: EditorAction): EditorState {
         renderRequest: state.renderRequest + 1,
       };
     }
-    case "try":
+    case "try": {
       if (!action.update) {
         // Chosen, it is the settings by now: its preview stays for them.
         return state.trying ? { ...state, trying: null, ...NO_PREVIEW } : state;
       }
       if (state.status !== "ready" || state.source?.animation) return state;
+      const trying = updatedSettings(state.settings, action.update);
       return {
         ...state,
-        trying: updated(state.settings, action.update),
+        trying,
+        // Off the options, the image is as it was: the last one tried must
+        // not show again before the next one's preview.
+        ...(sameValue(trying, state.settings) ? NO_PREVIEW : {}),
         previewRequest: state.previewRequest + 1,
       };
+    }
     case "render":
       return {
         ...state,

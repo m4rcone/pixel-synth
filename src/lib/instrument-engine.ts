@@ -12,7 +12,7 @@ import { renderPixels } from "@/lib/editor/pipeline";
 import type { Pixels } from "@/lib/editor/pixels";
 import {
   DEFAULT_SETTINGS,
-  TILE_PERIODS,
+  drawsCharacters,
   type EditorSettings,
 } from "@/lib/editor/settings";
 import { encodeSettings } from "@/lib/editor/share";
@@ -32,11 +32,10 @@ export function variantSettings(
   const preset =
     palette && isPaletteId(palette) ? getPalettePreset(palette) : undefined;
   // Characters at the font's own size: 80 to a line of the picture.
-  const characters = TILE_PERIODS[algorithm] === "cell";
   const { ascii } = DEFAULT_SETTINGS;
   const base = {
     ...DEFAULT_SETTINGS,
-    ascii: characters ? { ...ascii, size: 1 } : ascii,
+    ascii: drawsCharacters(algorithm) ? { ...ascii, size: 1 } : ascii,
   };
   if (!palette || !isPaletteId(palette) || !preset) {
     return { ...base, algorithm, scale };
@@ -52,6 +51,17 @@ export function variantSettings(
       match: preset.match,
     },
   };
+}
+
+/**
+ * What an algorithm's variants have that the editor doesn't start from (the
+ * size of the characters), as a settings link's code; the look's names go
+ * over it. Undefined when its name says it all.
+ */
+export function variantCode(algorithm: AlgorithmId) {
+  return drawsCharacters(algorithm)
+    ? encodeSettings(variantSettings(algorithm, null, null))
+    : undefined;
 }
 
 /** The variant with the instrument's adjustments over it. */

@@ -11,6 +11,7 @@ import {
   asciiCharacters,
   COLOR_MODES,
   DEFAULT_SETTINGS,
+  drawsCharacters,
   FILTER_LIMITS,
   KNOCKOUT_LIMITS,
   MAX_SEED,
@@ -40,11 +41,16 @@ export const SHARE_PARAM = "s";
 const VERSION = 1;
 
 /**
- * The scale of a link that says none: links made before images opened at a
- * size of their own meant the whole image. One left at that size says
- * `null`.
+ * What a link that doesn't say means, where a default changed since: what it
+ * meant when it was made. The scale, before images opened at a size of their
+ * own, was the whole image's (one left at that size says `null`), and
+ * characters had the font's own size.
  */
 const LINK_SCALE = 1;
+const linkAscii = (algorithm: EditorSettings["algorithm"]) => ({
+  ...DEFAULT_SETTINGS.ascii,
+  ...(drawsCharacters(algorithm) ? { size: 1 } : {}),
+});
 
 export type SharedSettings = {
   /** Complete settings: the defaults with the shared changes applied. */
@@ -77,6 +83,7 @@ export function encodeSettings(settings: EditorSettings): string {
     if (diff) tones[slot] = diff;
   }
 
+  const baseAscii = linkAscii(settings.algorithm);
   // As a link reads them back; and btoa only takes Latin-1.
   const ascii = {
     ...settings.ascii,
@@ -102,8 +109,8 @@ export function encodeSettings(settings: EditorSettings): string {
     ...(diffObject(settings.screen, base.screen)
       ? { screen: diffObject(settings.screen, base.screen) }
       : {}),
-    ...(diffObject(ascii, base.ascii)
-      ? { ascii: diffObject(ascii, base.ascii) }
+    ...(diffObject(ascii, baseAscii)
+      ? { ascii: diffObject(ascii, baseAscii) }
       : {}),
     ...(diffObject(settings.filters, base.filters)
       ? { filters: diffObject(settings.filters, base.filters) }
@@ -183,6 +190,7 @@ export function decodeSettings(code: string): SharedSettings | null {
   ) {
     settings.algorithm = algorithm;
   }
+  settings.ascii = linkAscii(settings.algorithm);
   settings.scale =
     data.scale === null
       ? null

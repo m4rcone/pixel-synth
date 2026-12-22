@@ -737,6 +737,10 @@ describe("an option tried on the image", () => {
     // Off the options, or on the one chosen already, the image as it was.
     expect(shownResult(attempt(next, {}), 0)).toBe(before.result);
 
+    // And from there to another option, not the last one tried again.
+    const apart = attempt(attempt(next, {}), { algorithm: "burkes" });
+    expect(shownResult(apart, 0)).toBe(before.result);
+
     const closed = attempt(next, null);
     expect(shownResult(closed, 0)).toBe(before.result);
     expect(closed).toMatchObject({ trying: null, preview: null });

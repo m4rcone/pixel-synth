@@ -19,7 +19,7 @@ import {
   processedSize,
   renderSize,
   resolveScale,
-  TILE_PERIODS,
+  drawsCharacters,
   tilePeriod,
   type TileMode,
 } from "@/lib/editor/settings";
@@ -165,7 +165,7 @@ function TileControls({
       {fitted && (
         <p id="tile-readout" className="text-hint text-fg-muted">
           {size.width} × {size.height} px: whole{" "}
-          {TILE_PERIODS[settings.algorithm] === "cell"
+          {drawsCharacters(settings.algorithm)
             ? "characters"
             : `${period.width} × ${period.height} px patterns`}
           , so they meet at the edges.

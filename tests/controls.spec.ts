@@ -7,6 +7,7 @@ import {
 import {
   canvasColors,
   canvasPrint,
+  gifFile,
   imageFile,
   pressFold,
   WHOLE_IMAGE,
@@ -205,6 +206,31 @@ test("an image opens at a size of its own, until one is chosen", async ({
   await size.press("Enter");
   await files.setInputFiles(await picture("photo.png", 1200, 900));
   await expect(size).toHaveValue("747");
+});
+
+test("an animation opens at a size its playback leaves room for", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  const files = page.locator('input[type="file"]').first();
+  const zoom = page.getByRole("button", { name: /^Zoom:/ });
+  const [width, height] = [800, 600];
+  await files.setInputFiles(
+    await imageFile("still.png", width, height, () => [90, 90, 90]),
+  );
+  await expect(page.locator("#output-height")).toHaveText("× 560 px");
+  await expect(zoom).toHaveAccessibleName("Zoom: 1:1");
+  // As tall as a still, it would be shrunk to fit and its dots would blur.
+  await files.setInputFiles(
+    gifFile("moving.gif", width, height, 2, (x, _, n) =>
+      (x + n) % 2 ? [0, 0, 0] : [255, 90, 0],
+    ),
+  );
+  await expect(live(page)).toContainText("Animation ready.");
+  await expect(page.locator("#output-height")).toHaveText("× 518 px");
+  await expect(zoom).toHaveAccessibleName("Zoom: 1:1");
 });
 
 test("a link from before images opened smaller still opens them whole", async ({
@@ -505,6 +531,23 @@ test("the palettes show on the image too, with their own colors", async ({
   await expect(
     page.getByRole("button", { name: "Brightness", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+
+  // Matched another way by hand, the palette stays so as its list opens on
+  // it: choosing it again would change nothing.
+  const byBrightness = await canvasPrint(page);
+  await page.getByRole("button", { name: "Color", exact: true }).click();
+  await expect.poll(() => canvasPrint(page)).not.toBe(byBrightness);
+  const byColor = await canvasPrint(page);
+  await list.click();
+  const chosen = page.getByRole("option", { name: "Game Boy", exact: true });
+  await expect(chosen).toBeFocused();
+  await page.waitForTimeout(400);
+  expect(await canvasPrint(page)).toBe(byColor);
+  await pointAt(page, "PICO-8");
+  await expect.poll(() => drawnWith("pico8")).toBe(true);
+  await chosen.hover();
+  await expect(chosen).toBeFocused();
+  await expect.poll(() => canvasPrint(page)).toBe(byColor);
 });
 
 for (const [algorithm, name, option] of [

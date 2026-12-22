@@ -144,6 +144,28 @@ describe("settings links", () => {
     }
   });
 
+  it("draws characters at the size older links and looks had them", () => {
+    const asciiOf = (data: object) =>
+      decodeSettings(encode({ v: 1, ...data }))!.settings.ascii;
+    const { ascii } = DEFAULT_SETTINGS;
+    for (const algorithm of ["ascii", "edge-ascii"] as const) {
+      // They left the size out where it was the font's own, the default then.
+      expect(asciiOf({ algorithm })).toEqual({ ...ascii, size: 1 });
+      expect(asciiOf({ algorithm, ascii: { dark: true } })).toEqual({
+        ...ascii,
+        size: 1,
+        dark: true,
+      });
+      for (const size of [1, 2, 3]) {
+        const settings = { ...changed, algorithm, ascii: { ...ascii, size } };
+        const link = encodeSettings(settings);
+        expect(decodeSettings(link)!.settings.ascii.size).toBe(size);
+      }
+    }
+    // One that draws none says nothing of it: today's default, later on.
+    expect(asciiOf({ algorithm: "atkinson" })).toEqual(ascii);
+  });
+
   it("clamps out-of-range values and drops invalid ones", () => {
     const shared = decodeSettings(
       encode({

@@ -332,6 +332,21 @@ test.describe("accessibility", () => {
     await expectNoAccessibilityViolations(page);
   });
 
+  test("a list's highlighted row reads, year included", async ({ page }) => {
+    await page.goto("/editor");
+    await uploadTinyImage(page);
+    await page.getByRole("combobox", { name: "Algorithm" }).click();
+    const row = page.getByRole("option", { name: "Floyd–Steinberg" });
+    await expect(row).toBeFocused();
+    await expect(row).toContainText("1976");
+    const { violations, passes } = await new AxeBuilder({ page })
+      .include('[role="option"]:focus')
+      .withRules(["color-contrast"])
+      .analyze();
+    expect(violations).toEqual([]);
+    expect(passes).toHaveLength(1);
+  });
+
   test("the crop window has no axe violations", async ({ page }) => {
     await page.goto("/editor");
     await uploadTinyImage(page);

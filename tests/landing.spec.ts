@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { ALGORITHMS } from "../src/lib/algorithms";
+import { variantCode } from "../src/lib/instrument-engine";
 import { PALETTE_PRESETS } from "../src/lib/palettes";
 import { siteConfig } from "../src/lib/site";
 import { pressFold } from "./helpers";
@@ -145,7 +146,8 @@ test("the hero steps through algorithms and palettes", async ({ page }) => {
   ).toHaveAttribute("src", `/landing/irises-${LAST.slug}-gameboy.png`);
   await expect(link).toHaveAttribute(
     "href",
-    `/editor?work=irises&algorithm=${LAST.slug}&palette=gameboy`,
+    // It draws characters: their size in the picture goes with the names.
+    `/editor?work=irises&s=${variantCode(LAST.slug)}&algorithm=${LAST.slug}&palette=gameboy`,
   );
 });
 
@@ -161,7 +163,7 @@ test("the hero's look opens Irises in the editor", async ({ page }) => {
   // The work's picture with the link's settings in place of its recipe; the
   // address lets go of the work.
   await expect(page).toHaveURL(
-    new RegExp(`/editor\\?algorithm=${LAST.slug}&palette=gameboy$`),
+    new RegExp(`/editor\\?s=[\\w-]+&algorithm=${LAST.slug}&palette=gameboy$`),
   );
   await expect(
     page.getByRole("spinbutton", { name: "Output size" }),
@@ -172,6 +174,10 @@ test("the hero's look opens Irises in the editor", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
     "Game Boy",
   );
+  // As the picture has them, 80 to a line: half the size of the default.
+  await expect(
+    page.getByRole("slider", { name: "Character size" }),
+  ).toHaveAttribute("aria-valuenow", "1");
 });
 
 test("the landing numbers its chapters", async ({ page }) => {

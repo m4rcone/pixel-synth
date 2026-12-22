@@ -19,6 +19,7 @@ import {
   renderTuned,
   tunedCode,
   tunedSettings,
+  variantCode,
   variantSettings,
 } from "@/lib/instrument-engine";
 import { getPalettePreset } from "@/lib/palettes";
@@ -114,6 +115,19 @@ describe("the landing instrument's engine", () => {
       const code = tunedCode("edge-ascii", palette, tuned);
       expect(decodeSettings(code)?.settings.ascii.size).toBe(1);
     }
+  });
+
+  it("is the look its link opens, by its names over the code it may need", () => {
+    for (const algorithm of VARIANT_ALGORITHMS) {
+      const code = variantCode(algorithm);
+      const base = code ? decodeSettings(code)!.settings : DEFAULT_SETTINGS;
+      // As settings-from-url.tsx applies `?s=`, then `?algorithm=`.
+      expect({ ...base, algorithm }, algorithm).toEqual(
+        variantSettings(algorithm, null, null),
+      );
+    }
+    expect(variantCode("ascii")).toBeDefined();
+    expect(variantCode("floyd-steinberg")).toBeUndefined();
   });
 
   it("takes anything that isn't a preset for 1-bit", () => {

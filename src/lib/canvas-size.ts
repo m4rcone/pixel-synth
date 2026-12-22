@@ -4,6 +4,8 @@ const LAYOUT = {
   /** Beside the canvas from lg. */
   panel: 22.5,
   toolbar: 4.75,
+  /** An animation's playback, over the toolbar. */
+  playback: 3,
   /** The canvas under lg, on a window tall enough for it. */
   phone: 15.25,
   tablet: 31.25,
@@ -15,16 +17,19 @@ const from = (rem: number) =>
   window.matchMedia(`(min-width: ${rem}rem)`).matches;
 
 /**
- * The size the editor's canvas has in this window, and the screen's density:
- * known before there is a canvas, for an image to open at a size that fills
- * it.
+ * The size the editor's canvas has in this window, for a still image or an
+ * animation, and the screen's density: known before there is a canvas, for
+ * an image to open at a size that fills it.
  */
-export function canvasSize() {
+export function canvasSize(animated: boolean) {
   const page = document.documentElement;
   const rem = parseFloat(getComputedStyle(page).fontSize);
   const wide = from(64);
   const width = page.clientWidth - (wide ? LAYOUT.panel * rem : 0);
-  const room = page.clientHeight - (LAYOUT.bar + LAYOUT.toolbar) * rem;
+  // Under lg the canvas keeps its height, and the page grows by the rest.
+  const playback = wide && animated ? LAYOUT.playback : 0;
+  const room =
+    page.clientHeight - (LAYOUT.bar + LAYOUT.toolbar + playback) * rem;
   const tallest = wide ? Infinity : from(48) ? LAYOUT.tablet : LAYOUT.phone;
   return {
     width,

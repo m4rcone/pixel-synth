@@ -20,6 +20,7 @@ import {
   initialEditorState,
   loadedSettings,
   RENDER_FAILED,
+  updatedSettings,
   type EditorState,
   type NextLoadSettings,
   type SavedWork,
@@ -187,7 +188,9 @@ const framesOf = (image: SourceImage) =>
 /** An image that opens at a size that suits it and the canvas. */
 function withOpening(image: SourceImage) {
   const { pixels, whole } = image;
-  pixels.opening = whole ? 1 : openingScale(pixels, canvasSize());
+  pixels.opening = whole
+    ? 1
+    : openingScale(pixels, canvasSize(!!image.animation));
   return image;
 }
 
@@ -392,8 +395,12 @@ export function EditorProvider({ children }: { children: ReactNode }) {
           ? dispatch({ type: "update", update, render: true })
           : dispatch({ type: "render" }),
       tryOut: (update) => {
-        // One still being made must not show once the list is closed.
-        if (!update) latestPreview.current += 1;
+        // One still being made must not show off the options, nor once the
+        // list is closed.
+        const { settings } = stateRef.current;
+        if (!update || sameValue(updatedSettings(settings, update), settings)) {
+          latestPreview.current += 1;
+        }
         dispatch({ type: "try", update });
       },
       joinSteps: (from) => dispatch({ type: "joinSteps", from }),

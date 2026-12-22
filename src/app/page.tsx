@@ -47,6 +47,7 @@ import {
 } from "@/lib/home-works";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { POSTER_FIGURE } from "@/lib/home-figures";
+import { variantCode } from "@/lib/instrument-engine";
 import { paletteHref } from "@/lib/palette-guides";
 import {
   getPalettePreset,
@@ -88,7 +89,7 @@ function work(slug: string): Work {
 const workHref = (shown: Work) => `/gallery/${shown.slug}`;
 
 const INSTRUMENT_ALGORITHMS: HeroAlgorithmInfo[] = VARIANT_ALGORITHMS.map(
-  (id) => ({ id, name: algorithmName(id) }),
+  (id) => ({ id, name: algorithmName(id), code: variantCode(id) }),
 );
 
 const INSTRUMENT_PALETTES = VARIANT_PALETTES.map((id): HeroPaletteInfo => {
