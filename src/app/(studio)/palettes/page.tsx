@@ -77,11 +77,11 @@ const SECTIONS: {
   },
   {
     id: paletteGroupId("Dynamic"),
-    name: "PixelSynth & your own",
-    groups: ["PixelSynth", "Dynamic"],
+    name: "Your own colors",
+    groups: ["Dynamic"],
     description:
-      "PixelSynth’s own colors, a palette pulled from your image, or one you bring from Lospec.",
-    status: "Showing PixelSynth’s palette and your own",
+      "A palette pulled from your image, or one you build or bring from Lospec.",
+    status: "Showing your own palettes",
   },
 ];
 

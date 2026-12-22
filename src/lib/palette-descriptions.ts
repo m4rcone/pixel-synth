@@ -32,8 +32,6 @@ const PALETTE_DESCRIPTIONS: Record<PresetId, string> = {
   sepia: "Four tones of darkroom sepia toning, from deep brown to paper.",
   cyanotype: "Prussian blue on paper, from the photographic process of 1842.",
   riso: "Official Riso Fluorescent Pink and Blue inks plus black, printed on paper.",
-  pixelsynth:
-    "PixelSynth’s own colors: screen black, three scan blues and the reticle yellow, which only lands on warm tones.",
 };
 
 /** The description of the preset `id` (none for an id that is not one). */

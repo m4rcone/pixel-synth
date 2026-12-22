@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PALETTE_COLORS } from "@/lib/palettes";
+import { MAX_PALETTE_COLORS, resolvePaletteId } from "@/lib/palettes";
 import { DEFAULT_SETTINGS, type EditorSettings } from "../settings";
 import {
   decodeSettings,
@@ -106,12 +106,19 @@ describe("settings links", () => {
     expect(decodeSettings(encodeSettings(preset))?.custom).toBeNull();
   });
 
-  it("reads a retired palette id as its replacement", () => {
-    const shared = decodeSettings(
-      encode({ v: 1, color: { mode: "palette", palette: "darkroom" } }),
-    )!;
-    expect(shared.settings.color.palette).toBe("pixelsynth");
-  });
+  it.each(["darkroom", "pixelsynth"])(
+    "reads %s, a palette that is gone, as its replacement",
+    (palette) => {
+      expect(resolvePaletteId(palette)).toBe("pico8");
+      const shared = decodeSettings(
+        encode({ v: 1, color: { mode: "palette", palette } }),
+      )!;
+      expect(shared.settings.color).toMatchObject({
+        mode: "palette",
+        palette: "pico8",
+      });
+    },
+  );
 
   it("still reads links that carry the old dithered flag", () => {
     expect(decodeSettings(encode({ v: 1, d: 1 }))).toEqual({

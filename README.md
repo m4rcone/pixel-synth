@@ -21,7 +21,7 @@ A free online dithering and pixel art tool. Turn any photo into dithered, 1-bit 
 
 ### Color
 
-- **Palettes**: 17 classic palettes (Game Boy, PICO-8, NES, CGA, EGA, ZX Spectrum, C64, MSX, Apple II, sepia, cyanotype, riso…), a palette extracted from your image (2 to 64 colors) or your own colors, matched by color or by brightness.
+- **Palettes**: 16 classic palettes (Game Boy, PICO-8, NES, CGA, EGA, ZX Spectrum, C64, MSX, Apple II, sepia, cyanotype, riso…), a palette extracted from your image (2 to 64 colors) or your own colors, matched by color or by brightness.
 - **Palette import**: paste hex codes or open a palette file (Lospec's HEX, GPL, PAL or Paint.NET TXT).
 - **CMYK**: each ink dithered on its own and overprinted on white, like a four-color press; halftone screens take the classic angles and form rosettes.
 - **RGB**: red, green and blue lights, each dithered on its own and added on black.

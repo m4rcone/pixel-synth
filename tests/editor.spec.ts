@@ -478,17 +478,19 @@ test("?palette= switches to palette mode with that palette", async ({
   );
 });
 
-test("?palette=darkroom opens its replacement, PixelSynth", async ({
-  page,
-}) => {
-  await page.goto("/editor?palette=darkroom&sample=1");
-  await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
-    "PixelSynth",
-  );
-  await expect(
-    page.getByRole("button", { name: "Color", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-});
+for (const gone of ["darkroom", "pixelsynth"]) {
+  test(`?palette=${gone}, a palette that is gone, opens PICO-8`, async ({
+    page,
+  }) => {
+    await page.goto(`/editor?palette=${gone}&sample=1`);
+    await expect(page.getByRole("combobox", { name: "Palette" })).toContainText(
+      "PICO-8",
+    );
+    await expect(
+      page.getByRole("button", { name: "Color", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+}
 
 test("palette cards open the editor with that palette", async ({ page }) => {
   // A palette without a page of its own goes straight to the editor.

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { ALGORITHMS } from "../src/lib/algorithms";
+import { PALETTE_PRESETS } from "../src/lib/palettes";
 import { siteConfig } from "../src/lib/site";
 
 /** Where "previous" from the first algorithm lands: the catalog's last. */
@@ -28,7 +29,7 @@ test("every internal landing link resolves", async ({ page, request }) => {
       "/algorithms/void-and-cluster",
       "/editor?work=the-great-wave",
       "/privacy",
-      "/palettes#palette-pixelsynth",
+      "/palettes#palette-grayscale-4",
       "/palettes/pico-8",
       "/algorithms/clustered-dot-halftone-ordered",
       "/algorithms/blue-noise",
@@ -127,11 +128,11 @@ test("the hero steps through algorithms and palettes", async ({ page }) => {
 
   // 1-bit isn't a palette, so the counter only numbers the presets.
   const palettes = hero.getByRole("group", { name: "Palette" });
-  await expect(palettes).toContainText("--/17");
+  await expect(palettes).toContainText(`--/${PALETTE_PRESETS.length}`);
 
   await hero.getByRole("button", { name: "Next palette" }).click();
   await hero.getByRole("button", { name: "Previous algorithm" }).click();
-  await expect(palettes).toContainText("Game Boy01/17");
+  await expect(palettes).toContainText(`Game Boy01/${PALETTE_PRESETS.length}`);
 
   // Previous from the first algorithm wraps to the last.
   await expect(

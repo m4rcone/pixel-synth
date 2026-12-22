@@ -113,7 +113,6 @@ describe("palette guide links", () => {
     expect(paletteGroupHref("Print & photo")).toBe(
       "/palettes#group-print-photo",
     );
-    // PixelSynth shares a section with the palettes you make.
-    expect(paletteGroupHref("PixelSynth")).toBe("/palettes#group-dynamic");
+    expect(paletteGroupHref("Dynamic")).toBe("/palettes#group-dynamic");
   });
 });

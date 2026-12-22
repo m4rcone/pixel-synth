@@ -16,11 +16,7 @@
 
 export type PaletteMatch = "color" | "brightness";
 
-export type PaletteGroup =
-  | "Consoles & computers"
-  | "Print & photo"
-  | "PixelSynth"
-  | "Dynamic";
+export type PaletteGroup = "Consoles & computers" | "Print & photo" | "Dynamic";
 
 export type PalettePreset = {
   id: string;
@@ -291,15 +287,6 @@ export const PALETTE_PRESETS = [
     match: "brightness",
     colors: ["#f2ede4", "#ff48b0", "#0078bf", "#000000"],
   },
-  {
-    id: "pixelsynth",
-    name: "PixelSynth",
-    group: "PixelSynth",
-    match: "color",
-    // The deep blue fills the gap between black (L* 2) and the dim blue
-    // (L* 63), so shadows and midtones don't dither from black alone.
-    colors: ["#05080d", "#2a4260", "#7b9cbc", "#cfe6ff", "#ffd23f"],
-  },
 ] as const satisfies readonly PalettePreset[];
 
 /** Palettes computed per image or edited by the user. */
@@ -315,7 +302,6 @@ export type PaletteId =
 export const PALETTE_GROUPS: PaletteGroup[] = [
   "Consoles & computers",
   "Print & photo",
-  "PixelSynth",
   "Dynamic",
 ];
 
@@ -340,8 +326,9 @@ export function getPalettePreset(id: string): PalettePreset | undefined {
 
 /** Retired palette ids and their replacements, so old links keep working. */
 const PALETTE_ALIASES: Record<string, PaletteId> = {
-  // The old identity's palette, replaced with the new one's.
-  darkroom: "pixelsynth",
+  // The site's own two, one per identity, gone for the default one.
+  darkroom: "pico8",
+  pixelsynth: "pico8",
 };
 
 /** The current id for `id`: itself, or what replaced a retired one. */
