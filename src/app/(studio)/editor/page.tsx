@@ -98,7 +98,7 @@ export default function EditorPage() {
   const { setError, commit, undo, redo } = useEditorActions();
   const { setPeeking } = useCanvasContext();
   const openOwn = useOpenOwnImage();
-  const drop = useImageDrop();
+  const isDragging = useImageDrop();
   // A canvas or toolbar message ("Canvas panned up.") holds only until the
   // image or its render changes; then the render state speaks again.
   const [manual, setManual] = useState<{
@@ -301,20 +301,15 @@ export default function EditorPage() {
               </div>
             </div>
           )}
-          <div
-            className="relative min-h-0 flex-1"
-            // Over a loaded image, a drop replaces it and keeps the settings
-            // (the empty editor's dropzone takes drops itself).
-            {...(ready ? drop.handlers : {})}
-          >
+          <div className="relative min-h-0 flex-1">
             {status === "empty" ? (
-              <ImageDropzone />
+              <ImageDropzone isDragging={isDragging} />
             ) : (
               <Canvas onStatusChange={announce} />
             )}
             {renderProgress && <RenderProgress {...renderProgress} />}
             {ready && <BusyChip />}
-            {ready && drop.isDragging && (
+            {ready && isDragging && (
               <div
                 aria-hidden="true"
                 className="bg-surface/80 pointer-events-none absolute inset-0 grid place-items-center p-6"

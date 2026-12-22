@@ -1,4 +1,11 @@
-import { expect, test, type FileChooser, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type FileChooser,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+import { dropFile } from "./helpers";
 
 // 4×4 RGB gradient
 const PNG_BASE64 =
@@ -172,6 +179,95 @@ test("a pasted or dropped image replaces the loaded one, keeping the settings", 
   await canvas.dispatchEvent("drop", { dataTransfer });
   await expect(page.getByLabel("Output size")).toHaveValue("1800");
   await expect(diffusion(page)).toHaveAttribute("aria-valuenow", "0.99");
+});
+
+test("a file dropped beside the canvas opens here, not in the browser", async ({
+  page,
+  context,
+}) => {
+  await openSample(page);
+  const size = page.getByLabel("Output size");
+  const panel = page.getByRole("region", { name: "Control panel" });
+  await dropFile(page, SPHERE, panel);
+  await expect(size).toHaveValue("250");
+  const bar = page.getByRole("banner");
+  await dropFile(page, "public/icons/icon-192.png", bar);
+  await expect(size).toHaveValue("192");
+  expect(context.pages()).toHaveLength(1);
+
+  // While it is over the page, whatever is under it, the canvas says so.
+  const hint = page.getByText("Drop to replace the image. The settings stay.");
+  const dataTransfer = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["-"], "dragged.png", { type: "image/png" }));
+    return data;
+  });
+  const settle = () =>
+    page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+  await bar.dispatchEvent("dragenter", { dataTransfer });
+  await expect(hint).toBeVisible();
+  await panel.dispatchEvent("dragenter", { dataTransfer });
+  await bar.dispatchEvent("dragleave", { dataTransfer });
+  await settle();
+  await expect(hint).toBeVisible();
+  await panel.dispatchEvent("dragleave", { dataTransfer });
+  await expect(hint).toBeHidden();
+});
+
+test("a file dropped behind a question opens nowhere", async ({
+  page,
+  context,
+}) => {
+  await openSample(page);
+  await page.getByRole("button", { name: /^Image menu/ }).click();
+  await page.getByRole("button", { name: "Discard image…" }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toBeVisible();
+  // By selector: a dialog hides the page behind it from roles.
+  await dropFile(page, SPHERE, page.locator('[role="application"]'));
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toBeHidden();
+  await expect(page.getByLabel("Output size")).toHaveValue("1800");
+  expect(context.pages()).toHaveLength(1);
+});
+
+test("the page takes the drags from outside, not its own", async ({ page }) => {
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  const title = page.locator("#dropzone-title");
+  await page.getByRole("link", { name: /works in the gallery$/ }).dragTo(title);
+  await expect(
+    page
+      .getByRole("region", { name: "Image editor workspace" })
+      .getByRole("alert"),
+  ).toHaveCount(0);
+
+  /** Whether the page takes a link dragged over an element. */
+  const takesOver = (target: Locator) =>
+    target.evaluate((element) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.setData("text/uri-list", "https://example.com/picture.png");
+      return !element.dispatchEvent(
+        new DragEvent("dragover", {
+          dataTransfer,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+  expect(await takesOver(title)).toBe(true);
+  await title.dispatchEvent("dragstart");
+  expect(await takesOver(title)).toBe(false);
+  // Its end can get lost, when what is dragged leaves the page meanwhile.
+  await page.mouse.move(200, 300);
+  expect(await takesOver(title)).toBe(true);
+
+  // A text field takes a link as its text.
+  await page.locator("#image-upload").setInputFiles(SPHERE);
+  await expect(live(page)).toContainText("Rendered image is ready");
+  expect(await takesOver(page.getByRole("application"))).toBe(true);
+  expect(await takesOver(page.getByLabel("Output size"))).toBe(false);
 });
 
 test("a paste into a text field stays there", async ({ page }) => {

@@ -20,7 +20,7 @@ import {
   type Work,
 } from "@/lib/works";
 import { useCommandKey } from "@/hooks/use-command-key";
-import { useImageDrop, useOpenOwnImage } from "@/hooks/use-image-drop";
+import { useOpenOwnImage } from "@/hooks/use-image-drop";
 import { useLoadSample } from "@/hooks/use-load-sample";
 import { useLoadWork } from "@/hooks/use-load-work";
 import { buttonVariants } from "@/components/ui/button";
@@ -36,9 +36,12 @@ const STARTERS = [
   { slug: "frankfort-rose", focus: "55% 22%" },
 ].map(({ slug, focus }) => ({ work: getWork(slug)!, focus }));
 
-export function ImageDropzone() {
+/**
+ * The empty editor: where to drop or choose an image, and works to start
+ * from. The page takes the drops; `isDragging` marks where they go.
+ */
+export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
   const { opening, settings } = useEditorState();
-  const { isDragging, handlers } = useImageDrop();
   const openFile = useOpenOwnImage();
   const { loadSample, loading: loadingSample } = useLoadSample();
   const { loadWork, loading: loadingWork } = useLoadWork();
@@ -60,9 +63,7 @@ export function ImageDropzone() {
   const openingOwn = opening && !sampleBusy;
 
   return (
-    // The whole well takes drops, inside a dashed frame.
     <div
-      {...handlers}
       className={cn(
         "@container relative flex min-h-140 items-center justify-center px-6 pt-12 pb-28 transition-colors sm:pb-24 lg:h-full",
         isDragging && "bg-raised/60",
