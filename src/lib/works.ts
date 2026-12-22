@@ -273,8 +273,8 @@ export const WORKS: readonly Work[] = [
     }),
   },
   {
-    slug: "louder",
-    title: "Louder",
+    slug: "hot-air-balloon",
+    title: "Hot-air balloon",
     effect: "cmyk-halftone",
     short: "CMYK · Halftone · 7 px",
     original: jpg(960, 960),
@@ -283,11 +283,12 @@ export const WORKS: readonly Work[] = [
       algorithm: "halftone",
       ...screen({ size: 7 }),
       ...mode(base, "cmyk"),
+      ...filters({ brightness: 1.05, saturation: 1.2 }),
     }),
   },
   {
-    slug: "lemons-and-a-pomegranate",
-    title: "Lemons and a pomegranate",
+    slug: "toucan",
+    title: "Toucan",
     effect: "cmyk-halftone",
     short: "CMYK · Halftone · 6 px",
     original: jpg(960, 1200),
@@ -296,6 +297,7 @@ export const WORKS: readonly Work[] = [
       algorithm: "halftone",
       ...screen({ size: 6 }),
       ...mode(base, "cmyk"),
+      ...filters({ contrast: 0.1, saturation: 1.5, whitePoint: 205 }),
     }),
   },
   {

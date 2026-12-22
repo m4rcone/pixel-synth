@@ -36,7 +36,7 @@ export function PrintSlab() {
           src={PRINT.src}
           width={width}
           height={height}
-          alt={`A megaphone in cyan, magenta, yellow and black halftone dots: ${work.title}, from the gallery`}
+          alt={`${work.title}, from the gallery, in cyan, magenta, yellow and black halftone dots`}
           className="aspect-square bg-transparent lg:col-span-6"
         />
         <div className="flex flex-col gap-6 lg:col-span-5 lg:col-start-8 lg:self-end">

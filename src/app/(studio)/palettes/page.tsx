@@ -65,7 +65,7 @@ const OWN = [
     name: "From image",
     figure: OWN_FIGURES.extracted,
     colors: FIGURE_PALETTES.extracted,
-    text: "The editor finds the colors that stand for the whole picture. Eight of them here, out of a photo of lemons.",
+    text: "The editor finds the colors that stand for the whole picture. Eight of them here, out of a photo of a hot-air balloon.",
   },
   {
     id: "custom",

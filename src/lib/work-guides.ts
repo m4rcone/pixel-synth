@@ -182,25 +182,21 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     blurb:
       "Saturation goes up first, so the sky prints as cyan dots on bare paper. Then Misregistration slips the plates 3 px, and thin edges of color show around the rind, as in a cheap comic.",
   },
-  louder: {
-    by: MADE_HERE,
-    sources: [model("Megaphone 01", "Megaphone_01")],
+  "hot-air-balloon": {
+    by: "Photograph by Laura Clugston",
+    sources: [commons("Hot_air_balloon_on_blue_sky_(Unsplash).jpg")],
     license: "CC0",
-    shows: "A red and white megaphone on red",
+    shows: "Yellow, navy, red and green panels of a hot-air balloon",
     blurb:
-      "Four process inks at 7 px. The red is magenta printed over yellow, and the white horn is mostly bare paper.",
+      "Every panel asks for its own inks. Yellow prints almost alone, red is magenta over yellow, navy takes all four, and the sky is nearly all cyan. Export it as Plates and each file shows a different checkerboard.",
   },
-  "lemons-and-a-pomegranate": {
-    by: MADE_HERE,
-    sources: [
-      model("Antique Ceramic Vase 01", "antique_ceramic_vase_01"),
-      model("Lemon", "lemon"),
-      model("Food Pomegranate 01", "food_pomegranate_01"),
-    ],
+  toucan: {
+    by: "Photograph by Nick Karvounis",
+    sources: [commons("Toucan_(Unsplash_fr1MCFV4eSk).jpg")],
     license: "CC0",
-    shows: "A ceramic vase, three lemons and a pomegranate on blue",
+    shows: "A toucan on a branch, its orange bill in profile",
     blurb:
-      "A still life with every process ink at work: yellow alone in the lemons, cyan and magenta in the wall, black only where the shadows need it.",
+      "The photo was taken on a gray day. White point at 205 thins that gray down to small cyan dots, and more Saturation leaves the bill in clean yellow, with magenta dots along its lower edge that turn it orange.",
   },
   v8: {
     by: "Photograph by Clem Onojeghuo",

@@ -24,13 +24,13 @@ export const WALL_ROWS: readonly (readonly string[])[] = [
   ["stairway", "long-distance", "night-swim"],
   ["antinoos", "dunes"],
   ["tiger", "small-wave"],
-  ["ridges", "louder"],
+  ["ridges", "hot-air-balloon"],
   ["mount-fuji", "galleon"],
   ["street-rat", "rearing-horse"],
   ["stately-saturn", "turntable", "watermelon"],
   ["marble", "cafe-racer"],
   ["endgame", "horse-in-motion"],
-  ["seashell", "lemons-and-a-pomegranate"],
+  ["seashell", "toucan"],
   ["nikola-tesla", "front-row", "blueprint"],
 ];
 

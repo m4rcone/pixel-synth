@@ -171,13 +171,14 @@ export const EFFECT_FIGURES = {
   ),
   "cmyk-lines": upright(
     "cmyk-lines",
-    "lemons-and-a-pomegranate",
+    "toucan",
     region(0, 0, 960, 1200),
     400,
     (base) => ({
       algorithm: "line-screen",
       ...screen({ size: 5 }),
       ...mode(base, "cmyk"),
+      ...filters({ saturation: 1.5, whitePoint: 205 }),
     }),
   ),
   "1-bit-classic-mac": upright(
@@ -378,14 +379,7 @@ export const PALETTE_FIGURES: Record<PresetId, Figure> = {
     "bayer-4-4",
     0.2,
   ),
-  c64: landscape(
-    "c64",
-    "lemons-and-a-pomegranate",
-    [0, 300, 960],
-    240,
-    "bayer-4-4",
-    0.3,
-  ),
+  c64: landscape("c64", "toucan", [0, 60, 960], 240, "bayer-4-4", 0.3),
   msx: landscape("msx", "watermelon", [40, 160, 720], 240, "bayer-4-4", 0.4),
   nes: landscape("nes", "dunes", [120, 0, 720], 240, "yliluoma", 0.18),
   "grayscale-4": landscape(
@@ -429,8 +423,8 @@ export const PALETTE_FIGURES: Record<PresetId, Figure> = {
 export const OWN_FIGURES = {
   extracted: {
     src: "/palettes/extracted.png",
-    work: "lemons-and-a-pomegranate",
-    region: region(0, 300, 960, 720),
+    work: "hot-air-balloon",
+    region: region(0, 120, 960, 720),
     width: 240,
     height: 180,
     patch: (base) => ({ algorithm: "bayer-4-4", ...extracted(base, 8) }),
@@ -461,11 +455,11 @@ export function paletteExample(id: PresetId, algorithm: AlgorithmId): Figure {
 /** The picture the home separates into plates, and its plates export. */
 export const PRINT: Figure = {
   src: "/figures/print-composite.png",
-  work: "louder",
+  work: "hot-air-balloon",
   region: region(0, 0, 960, 960),
   width: 360,
   height: 360,
-  patch: getWork("louder")!.patch,
+  patch: getWork("hot-air-balloon")!.patch,
 };
 
 /** One of the print's plates, in its ink on white, by the ink's name. */
@@ -477,7 +471,7 @@ export const PRINT_DOTS: Figure & { svg: string } = {
   ...PRINT,
   src: "/figures/print-dots.png",
   svg: "/figures/print-dots.svg",
-  region: region(48, 344, 128, 128),
+  region: region(760, 744, 128, 128),
   width: 48,
   height: 48,
 };

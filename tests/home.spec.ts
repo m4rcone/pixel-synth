@@ -237,7 +237,7 @@ test("the print opens in the editor the way it is shown", async ({ page }) => {
     .click();
   await expect(live(page)).toContainText("Rendered image is ready");
   await expect(page.getByRole("button", { name: /^Image menu/ })).toContainText(
-    "louder.jpg",
+    "hot-air-balloon.jpg",
   );
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Halftone",
