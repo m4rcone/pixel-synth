@@ -6,6 +6,7 @@ import {
   parsePalette,
   type PaletteImport as Imported,
 } from "@/lib/palette-import";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -102,7 +103,10 @@ export function PaletteImport({
             value={text}
             spellCheck={false}
             placeholder={"#1a1c2c\n#5d275d\n#b13e53"}
-            aria-describedby="palette-import-hint"
+            aria-describedby={cn(
+              error && "palette-import-error",
+              "palette-import-hint",
+            )}
             aria-invalid={error ? true : undefined}
             onChange={(event) => {
               setText(event.target.value);
@@ -111,7 +115,11 @@ export function PaletteImport({
             className="border-input bg-raised text-readout text-fg placeholder:text-fg-muted focus-visible:ring-focus aria-invalid:border-danger w-full resize-y rounded-md border px-2 py-1.5 focus-visible:ring-2 focus-visible:outline-none"
           />
           {error && (
-            <p role="alert" className="text-danger text-xs leading-relaxed">
+            <p
+              id="palette-import-error"
+              role="alert"
+              className="text-danger text-xs leading-relaxed"
+            >
               {error}
             </p>
           )}

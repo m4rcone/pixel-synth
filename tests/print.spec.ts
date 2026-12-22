@@ -367,6 +367,33 @@ test("a dither saves as an SVG of its pixels, and plates as SVGs", async ({
   ]);
 });
 
+test("the print size waits for an image, and stays for the next one", async ({
+  page,
+}) => {
+  await page.goto("/editor");
+  await page.waitForLoadState("networkidle");
+  const print = page.getByRole("checkbox", { name: "Print size" });
+  const width = page.getByRole("spinbutton", { name: "Width" });
+  await expect(print).toBeDisabled();
+  await openSample(page);
+  await expect(print).toBeEnabled();
+  await print.click();
+  await expect(width).toBeEnabled();
+
+  await page.getByRole("button", { name: /^Image menu/ }).click();
+  await page.getByRole("button", { name: "Discard image…" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Discard" })
+    .click();
+  await expect(print).toBeDisabled();
+  await expect(print).toBeChecked();
+  await expect(width).toBeDisabled();
+  await expect(
+    page.getByRole("group", { name: "Unit" }).getByRole("button").first(),
+  ).toBeDisabled();
+});
+
 test("the print controls and the plates dialog have no axe violations", async ({
   page,
 }) => {

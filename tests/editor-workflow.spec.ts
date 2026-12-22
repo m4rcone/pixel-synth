@@ -5,7 +5,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { dropFile } from "./helpers";
+import { canvasColors, dropFile, imageFile } from "./helpers";
 
 // 4×4 RGB gradient
 const PNG_BASE64 =
@@ -344,6 +344,59 @@ test("the shown frame copies to the clipboard as a PNG", async ({
     return item.types;
   });
   expect(types).toContain("image/png");
+});
+
+test("the file pill tells the size an image is processed at", async ({
+  page,
+}) => {
+  await page.goto("/editor");
+  await page
+    .locator("#image-upload")
+    .setInputFiles(await imageFile("strip.png", 2, 200, (_, y) => [y, y, y]));
+  const pill = page.getByRole("button", { name: /^Image menu/ });
+  await expect(pill).toContainText("2 × 200");
+  await expect(pill).not.toContainText("→");
+  const scale = page.getByRole("slider", { name: "Processing scale" });
+  await expect(scale).toHaveAttribute("aria-valuenow", "1");
+  await scale.focus();
+  // 95% of 2 pixels is still 2: only the height tells.
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowLeft");
+  await expect(scale).toHaveAttribute("aria-valuenow", "0.95");
+  await expect(pill).toContainText("2 × 200 → 2 × 190");
+});
+
+test("Extract from image takes the image's own colors", async ({ page }) => {
+  // Four flat stripes: with their colors to draw with, nothing to dither.
+  const stripes = ["#204080", "#e0a030", "#50b070", "#f0f0e8"];
+  const rgb = (hex: string) =>
+    [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)) as [
+      number,
+      number,
+      number,
+    ];
+  await page.goto("/editor");
+  const input = page.locator("#image-upload");
+  await input.setInputFiles(
+    await imageFile("stripes.png", 80, 40, (x) =>
+      rgb(stripes[Math.floor(x / 20)]),
+    ),
+  );
+  await expect(live(page)).toContainText("Rendered image is ready");
+  await page.getByRole("button", { name: "Palette", exact: true }).click();
+  await page.getByRole("button", { name: "Extract from image" }).click();
+  await expect(page.getByText("4 colors", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "1:1", exact: true }).click();
+  await expect
+    .poll(async () => (await canvasColors(page)).sort())
+    .toEqual([...stripes].sort());
+
+  // An image of a single color says so in the singular.
+  const chooser = page.waitForEvent("filechooser");
+  await page.keyboard.press("ControlOrMeta+o");
+  await (
+    await chooser
+  ).setFiles(await imageFile("flat.png", 16, 16, () => rgb(stripes[0])));
+  await expect(page.getByText("1 color", { exact: true })).toBeVisible();
 });
 
 test("a failed render offers a smaller scale and a retry", async ({ page }) => {

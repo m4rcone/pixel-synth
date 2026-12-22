@@ -337,6 +337,10 @@ test("a palette can be imported from pasted text or a file", async ({
   await dialog.getByLabel("Colors").fill("nothing here");
   await dialog.getByRole("button", { name: "Import colors" }).click();
   await expect(dialog.getByRole("alert")).toContainText("No colors found");
+  // The field says it too, when it takes the focus back.
+  await expect(dialog.getByLabel("Colors")).toHaveAccessibleDescription(
+    /^No colors found.*Paste hex codes/,
+  );
 
   await dialog.getByLabel("Colors").fill("#1a1c2c, #5d275d, #b13e53");
   await dialog.getByRole("button", { name: "Import colors" }).click();

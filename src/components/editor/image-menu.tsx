@@ -86,7 +86,8 @@ export function ImageMenu() {
                 </span>
                 <span className="text-readout text-fg-muted shrink-0 max-xl:hidden">
                   {source.pixels.width} × {source.pixels.height}
-                  {processed.width !== source.pixels.width &&
+                  {(processed.width !== source.pixels.width ||
+                    processed.height !== source.pixels.height) &&
                     ` → ${processed.width} × ${processed.height}`}
                 </span>
                 <ChevronDown

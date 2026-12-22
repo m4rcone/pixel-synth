@@ -152,8 +152,9 @@ function TileControls({
  * carry it; the pixels stay as they are.
  */
 function PrintControls() {
-  const { source, settings, print } = useEditorState();
+  const { status, source, settings, print } = useEditorState();
   const { setPrint } = useEditorActions();
+  const disabled = status === "empty";
   const size = source ? renderSize(source.pixels, settings) : null;
   const dot = size && print ? pixelMm(size.width, print) : null;
 
@@ -163,6 +164,7 @@ function PrintControls() {
         <Checkbox
           id="print-size"
           checked={!!print}
+          disabled={disabled}
           onCheckedChange={(checked) =>
             setPrint(checked === true ? startingPrint() : null)
           }
@@ -188,6 +190,7 @@ function PrintControls() {
             </Label>
             <PrintWidthField
               print={print}
+              disabled={disabled}
               onCommit={(width) => setPrint({ ...print, width })}
             />
             <Segmented
@@ -201,6 +204,7 @@ function PrintControls() {
               onChange={(unit: PrintUnit) =>
                 setPrint(convertPrint(print, unit))
               }
+              disabled={disabled}
             />
           </div>
           {size && dot !== null && (
@@ -236,9 +240,11 @@ function useDraft(value: number) {
 /** The print width, typed; the unit beside it. */
 function PrintWidthField({
   print,
+  disabled,
   onCommit,
 }: {
   print: PrintSize;
+  disabled: boolean;
   onCommit: (width: number) => void;
 }) {
   const [draft, setDraft] = useDraft(print.width);
@@ -260,6 +266,7 @@ function PrintWidthField({
       inputMode="decimal"
       min={0}
       step="any"
+      disabled={disabled}
       value={draft}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={submit}
@@ -267,7 +274,7 @@ function PrintWidthField({
         if (event.key === "Enter") submit();
       }}
       aria-describedby="print-readout"
-      className="border-input bg-raised text-readout focus-visible:outline-focus h-8 w-20 rounded-md border px-2 text-right outline-none focus-visible:outline-2"
+      className="border-input bg-raised text-readout focus-visible:outline-focus h-8 w-20 rounded-md border px-2 text-right outline-none focus-visible:outline-2 disabled:opacity-50"
     />
   );
 }

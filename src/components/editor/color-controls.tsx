@@ -174,7 +174,7 @@ function PaletteControls({
           <div className="flex flex-col gap-1">
             <SwatchStrip colors={shown} />
             <span className="text-readout text-fg-muted">
-              {shown.length} colors
+              {shown.length} {shown.length === 1 ? "color" : "colors"}
             </span>
           </div>
         ) : (
