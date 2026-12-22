@@ -231,17 +231,51 @@ const tileMargin = (settings: EditorSettings) =>
     : 0;
 
 /**
+ * Rows the inks' error diffusion runs over before the image. An even
+ * number: a serpentine scan still starts the image from the left.
+ */
+const LEAD_IN = 32;
+
+/** The image under `rows` more of it, mirrored at its top edge. */
+function mirrorAbove(pixels: Pixels, rows: number): Pixels {
+  const { data, width, height } = pixels;
+  const out = createPixels(width, height + rows);
+  const stride = width * 4;
+  for (let away = 0; away < rows; away++) {
+    // Back and forth over an image with fewer rows than that.
+    const step = away % (2 * height);
+    const row = step < height ? step : 2 * height - 1 - step;
+    const from = row * stride;
+    out.data.set(
+      data.subarray(from, from + stride),
+      (rows - 1 - away) * stride,
+    );
+  }
+  out.data.set(data, rows * stride);
+  return out;
+}
+
+/**
  * The inks of an image the pipeline prepared, in CMYK, or its lights in
  * RGB: a bit mask per pixel (see `inkMasks`).
+ *
+ * Error diffusion prints nothing until enough error has gathered. In 1-bit
+ * that is how the classic algorithms begin; here every ink is a light tone
+ * and none would print along the top, a white strip. So the inks start
+ * above the image, over its own rows mirrored, and arrive settled.
  */
 export function inkDither(pixels: Pixels, settings: EditorSettings) {
+  const { width, height } = pixels;
   const margin = tileMargin(settings);
-  if (!margin) return inkMasks(pixels, settings);
-  return stitchTile(
-    inkMasks(continueTile(pixels, margin), settings),
-    pixels.width,
-    pixels.height,
-    margin,
+  if (margin) {
+    const masks = inkMasks(continueTile(pixels, margin), settings);
+    return stitchTile(masks, width, height, margin);
+  }
+  if (getMethod(settings.algorithm).kind !== "diffusion") {
+    return inkMasks(pixels, settings);
+  }
+  return inkMasks(mirrorAbove(pixels, LEAD_IN), settings).slice(
+    LEAD_IN * width,
   );
 }
 
