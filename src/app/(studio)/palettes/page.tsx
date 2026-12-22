@@ -43,7 +43,7 @@ const SECTIONS: { group: PaletteGroup; name: string; description: string }[] = [
     group: "Consoles & computers",
     name: "Consoles and computers",
     description:
-      "The colors of the machines pixel art comes from, with the hex codes of each system’s reference.",
+      "The colors of the machines pixel art comes from, with hex codes from the best-known reference for each.",
   },
   {
     group: "Print & photo",
@@ -85,7 +85,7 @@ const FAQ: FaqEntry[] = [
   {
     question: "How do I apply a palette to an image?",
     answer: [
-      "Open the image in the editor, set Color mode to Palette, under Color, and pick one from the list. A still image shows each palette as you move down the list, before you choose. Any of the ",
+      "Open the image in the editor, choose Palette under Color and pick one from the list. A still image shows each palette as you move down the list, before you choose. Any of the ",
       { text: "dithering algorithms", href: "/algorithms" },
       " works with any palette.",
     ],

@@ -26,7 +26,7 @@ import { getWorkGuide, workAlt } from "@/lib/work-guides";
 import { getWork, workResult } from "@/lib/works";
 
 const description =
-  "Eight effects for photos and GIFs, each with settings to start from: halftone, risograph, CMYK, 1-bit, pixel art, ASCII art, engraving and dithered GIF.";
+  "Eight effects for photos and GIFs, and how to make them: halftone, risograph, CMYK, 1-bit, pixel art, ASCII art, engraving and dithered GIF.";
 
 export const metadata: Metadata = pageMetadata({
   title: "Photo Effects: Halftone, Riso, ASCII, Pixel Art",
@@ -88,9 +88,9 @@ export default function EffectsPage() {
             Halftone, riso, ASCII and five more effects
           </h1>
           <p className="text-body text-fg-muted max-w-xl">
-            Each has a page with settings to start from, the controls behind
-            them and the files it saves. Any of them opens in the editor on an
-            image of yours.
+            Each has a page on how to make it, the controls behind it and the
+            files it saves. Any of them opens in the editor on an image of
+            yours.
           </p>
         </header>
         <ul className="mx-auto max-w-400">

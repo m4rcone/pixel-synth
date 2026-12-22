@@ -210,14 +210,14 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
       {
         figure: "risograph-two-inks",
         name: "Two inks and the paper",
-        text: "Green and pink over cream, dithered with Atkinson. Exported as Plates it comes out as two files, one for each pass through the machine.",
+        text: "Green and pink over cream, dithered with Atkinson. Exported as Plates, each ink gets a file of its own, one for each pass through the machine.",
       },
     ],
     stepsTitle: "How to get the riso look",
     steps: [
       {
         title: "Choose the inks",
-        text: "Under Color, pick Palette and then Riso: fluorescent pink, blue and black on off-white paper. For the inks your printer stocks, pick Custom and enter their hex codes.",
+        text: "Under Color, pick Palette and then Riso pink & blue: fluorescent pink, blue and black on off-white paper. For the inks your printer stocks, pick Custom and enter their hex codes.",
       },
       {
         title: "Decide how they match",
@@ -434,7 +434,7 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
       {
         use: "Laser engraving",
         save: "PNG",
-        text: "Set a Print size and the file carries it, so laser software opens it at that width.",
+        text: "Set a Print size and export at ×1: laser software opens it at that width, one pixel per dot.",
       },
       {
         use: "Stickers and shirts",

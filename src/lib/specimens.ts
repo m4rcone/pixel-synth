@@ -3,8 +3,7 @@
  * colored lights, the original of the gallery's "Marble", through each of
  * them with everything else at its default. scripts/generate-previews.mjs
  * renders them (`--specimens` for these alone); a unit test checks the
- * files. The catalog's own `preview`s, and the swatches the editor lists,
- * are another picture's.
+ * files. The swatches the editor lists are a gray ramp instead.
  */
 
 import {

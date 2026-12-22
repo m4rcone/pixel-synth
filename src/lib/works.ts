@@ -105,7 +105,7 @@ export const WORKS: readonly Work[] = [
     slug: "liquid",
     title: "Liquid",
     effect: "halftone",
-    short: "Halftone · black on lime · 7 px",
+    short: "Halftone · lime on black · 7 px",
     original: jpg(960, 960),
     resolution: 600 * 600,
     patch: () => ({
@@ -607,7 +607,7 @@ export const WORKS: readonly Work[] = [
     slug: "mercury",
     title: "Mercury",
     effect: "dithered-gif",
-    short: "Bayer 4×4 · 4 blues · 48 frames",
+    short: "Bayer 4×4 · 4 colors · 48 frames",
     original: gif(320, 320, 48, 60),
     resolution: "full",
     patch: (base) => ({
@@ -703,7 +703,7 @@ export function workResult(work: Work) {
 
 /** The box a work's page shows it in. */
 export const WORK_BOX = { width: 800, height: 600 } as const;
-/** The box of a card's picture in the gallery's grid. */
+/** The box of a card's picture. */
 export const CARD_BOX = { width: 370, height: 288 } as const;
 
 const fit = (size: Size, box: Size) =>
@@ -715,11 +715,12 @@ export function workScale(work: Work) {
 }
 
 /**
- * A card's picture, always shown 1:1 (and the work's social image): the
- * work itself (its first frame) where it fits the card as it is, enlarged in
- * whole pixels where it fits several times over, or, larger than the card,
- * its recipe rendered again at the card's size. The generator makes the
- * last two from `scale`, the processing scale, and `enlarge`.
+ * A small picture of the work, for the editor's three starters, the README
+ * and the thumbnail search engines read: the work itself (its first frame)
+ * where it fits the card as it is, enlarged in whole pixels where it fits
+ * several times over, or, larger than the card, its recipe rendered again at
+ * the card's size. The generator makes the last two from `scale`, the
+ * processing scale, and `enlarge`.
  */
 export function workCard(work: Work) {
   const result = workResult(work);

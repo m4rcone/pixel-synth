@@ -65,7 +65,7 @@ const PICKS: { use: string; text: FaqPart[] }[] = [
       algorithm("bayer-4-4"),
       " or ",
       algorithm("blue-noise"),
-      ". Their dots stay where they are from one frame to the next, while every error diffusion flickers.",
+      ". Their dots stay where they are from one frame to the next, while error diffusion flickers.",
     ],
   },
   {

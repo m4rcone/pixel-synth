@@ -86,7 +86,7 @@ export function EditorTour() {
             Hold Space to see the original.{" "}
           </span>
           Every change can be undone, the image can be cropped or turned at any
-          point, and Share copies a link that opens{" "}
+          point, and Share has a link that opens{" "}
           <Link href="/editor" className={textLink}>
             the editor
           </Link>{" "}

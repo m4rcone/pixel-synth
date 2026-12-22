@@ -209,7 +209,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
             "Joseph White, known as zep, designed PICO-8 around deliberate limits: a 128 × 128 display, 16 colors, four-channel sound, and cartridges of 32 KB saved as PNG images with the code, graphics and music inside. The limits are the point: small games that get finished, shared on the PICO-8 forum. Celeste began there, as Celeste Classic, made in four days for a game jam.",
           ],
           [
-            "zep designed the palette for PICO-8 itself, trying many variations before settling on these 16. It holds cool and warm ramps, strong primaries for characters and pickups, and skin tones in pink and peach, so one palette can draw a forest, a dungeon or a face. That range is why artists use it for illustrations and in other engines too.",
+            "zep designed the palette for PICO-8 itself. It holds cool and warm ramps, strong primaries for characters and pickups, and skin tones in pink and peach, so one palette can draw a forest, a dungeon or a face. That range is why artists use it for illustrations and in other engines too.",
           ],
         ],
       },
@@ -217,7 +217,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         heading: "How PICO-8 uses its colors",
         paragraphs: [
           [
-            "Each color has a number from 0 to 15, shown in the table. Programs remap them with pal() to fade, flash or recolor sprites, and choose which are transparent with palt(). The screen always shows 16 colors at once.",
+            "Each color has a number from 0 to 15, shown in the table. Programs remap them with pal() to fade, flash or recolor sprites, and choose which are transparent with palt(). The screen shows at most 16 colors at once.",
           ],
           [
             "PICO-8 also has 16 hidden colors, numbered 128 to 143, that a cart can put on screen by remapping the display palette. They aren’t in the manual, though zep allows their use. PixelSynth’s preset sticks to the standard 16; add hidden ones through a ",
@@ -785,7 +785,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         heading: "One standard, many manufacturers",
         paragraphs: [
           [
-            "Microsoft and ASCII Corporation, led by Kazuhiko Nishi, announced MSX in 1983 as a common standard for home computers: any MSX machine, whether made by Sony, Panasonic, Philips or others, ran the same software. It sold best in Japan, the Netherlands, Spain and Brazil.",
+            "Microsoft and ASCII Corporation, led by Kazuhiko Nishi, announced MSX in 1983 as a common standard for home computers: any MSX machine, whether made by Sony, Panasonic, Philips or others, ran the same software. It did best in Japan, South Korea, Brazil and Argentina and, in Europe, in the Netherlands and Spain.",
           ],
           [
             "The first generation used the TMS9918, the same video chip as the TI-99/4A, the ColecoVision and Sega’s SG-1000, so all of them share this palette. MSX2 (1985) moved to the Yamaha V9938, which picks its colors from 512.",
@@ -961,9 +961,9 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
             "A real cyanotype is continuous tone, but its single blue makes it a natural fit for a short brightness palette: four tones of one hue read as one ink on paper, and dithering fills in the steps between them.",
           ],
           [
-            "PixelSynth matches this palette by brightness, so the darkest parts of the image become the deepest blue and highlights fall back to paper, whatever their original color. Soft algorithms like ",
+            "PixelSynth matches this palette by brightness, so the darkest parts of the image become the deepest blue and highlights fall back to paper, whatever their original color. ",
             algo("atkinson", "Atkinson"),
-            " keep the airy, washed-out highlights of a sun print.",
+            " lets the highlights go clean, like the airy ones of a sun print.",
           ],
         ],
       },

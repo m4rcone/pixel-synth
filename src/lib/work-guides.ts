@@ -76,7 +76,7 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     sources: [],
     shows: "A ring of liquid chrome floating on black",
     blurb:
-      "Chrome is all hard reflections, which is what a halftone likes: big dots in the soft parts, clean edges where the light turns. The background color prints the metal and the dot color the dark.",
+      "Chrome is all hard reflections, which is what a halftone likes: big dots in the soft parts, clean edges where the light turns. The dot color prints the metal and the background color the dark.",
     focus: { x: 0.07, y: 0.03 },
   },
   boombox: {
@@ -202,7 +202,8 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     by: "Photograph by Clem Onojeghuo",
     sources: [commons("Macro_of_vintage_grille_and_headlight_(Unsplash).jpg")],
     license: "CC0",
-    shows: "The grille and headlight of an orange 1938 Ford V8, up close",
+    shows:
+      "The grille and headlight of an orange vintage car with a V8 badge, up close",
     blurb:
       "Orange takes two inks, magenta dots over yellow. Cyan and black only come in for the gaps in the grille and the glass of the headlight.",
     focus: { x: 0.95, y: 0.45 },
@@ -239,7 +240,7 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     by: MADE_HERE,
     sources: [model("Chess Set", "chess_set")],
     license: "CC0",
-    shows: "Chess pieces close up, out of focus towards the back",
+    shows: "Chess pieces close up, out of focus toward the back",
     blurb:
       "One red on near-black. The blur of the lens becomes a gradient of dots, and Two-Row Sierra keeps the edges of the front pieces sharp.",
   },
@@ -305,13 +306,13 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     license: "CC0",
     shows: "An empty back street in Tokyo at night",
     blurb:
-      "Black, white, cyan and magenta: the four colors most PC games had in the early eighties. They suit a street at night better than they suited most games.",
+      "Black, white, cyan and magenta: the four colors many PC games had in the early eighties. They suit a street at night better than they suited most games.",
   },
   dunes: {
     by: MADE_HERE,
     sources: [model("Quiver Tree 02", "quiver_tree_02")],
     license: "CC0",
-    shows: "Two palms in the desert, with the sun low between them",
+    shows: "Two quiver trees in the desert, with the sun low between them",
     blurb:
       "Six colors chosen for one sunset, matched by color, at 320 × 180. The sky is four of them and a Bayer matrix.",
   },
@@ -411,7 +412,7 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
     sources: [],
     shows: "A ring of liquid metal, melting and closing again",
     blurb:
-      "Forty-eight frames in four blues. Bayer keeps its pattern in the same place from frame to frame, so the metal moves and the texture doesn’t.",
+      "Forty-eight frames in black, two blues and white. Bayer keeps its pattern in the same place from frame to frame, so the metal moves and the texture doesn’t.",
   },
   turntable: {
     by: MADE_HERE,

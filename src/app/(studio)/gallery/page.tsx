@@ -86,7 +86,7 @@ export default function GalleryPage() {
             <p className="text-body text-fg-muted max-w-2xl">
               {WORKS.length} pictures, all made with the editor.{" "}
               <span className="pointer-coarse:hidden">
-                Point at one to see what it was made from.
+                Point at a still one to see what it was made from.
               </span>{" "}
               Each has a page with its settings, and opens in the editor ready
               to change.

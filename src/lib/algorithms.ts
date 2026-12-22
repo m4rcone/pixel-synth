@@ -118,7 +118,7 @@ export const ALGORITHMS = [
     category: "error-diffusion",
     era: "classic",
     description:
-      "An optimized version of JJN with smaller weights. Produces sharper results with excellent detail preservation.",
+      "The reach of JJN with weights that are powers of two. Produces sharper results with excellent detail preservation.",
     complexity: "medium",
     year: "1981",
     author: "Peter Stucki",
@@ -413,7 +413,6 @@ export function getCategory(category: AlgorithmCategory) {
   return ALGORITHM_CATEGORIES.find((c) => c.id === category)!;
 }
 
-/** Name before the word "dithering": "Random Dither" reads "Random". */
 /** The palette an algorithm is shown with; null for 1-bit. */
 export function previewPalette(algorithm: AlgorithmInfo) {
   return algorithm.previewPalette ?? null;
@@ -427,6 +426,7 @@ export function unmixedAlgorithm(algorithm: AlgorithmInfo): Algorithm | null {
   return algorithm.unmixed ? (getAlgorithm(algorithm.unmixed) ?? null) : null;
 }
 
+/** Name before the word "dithering": "Random Dither" reads "Random". */
 export function ditheringName(algorithm: Pick<AlgorithmInfo, "name">) {
   return algorithm.name.replace(/ Dither$/, "");
 }

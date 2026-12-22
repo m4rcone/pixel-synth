@@ -115,9 +115,9 @@ export default function HomePage() {
             Start from an effect
           </h2>
           <p className="text-body text-fg-muted mt-4 mb-10 max-w-xl lg:mb-12">
-            Each has a page of settings that open on an image of yours.{" "}
+            Each has a page on how to make it, with the controls behind it.{" "}
             <span className="pointer-coarse:hidden">
-              Point at a picture to see what it was made from.
+              Point at a still picture to see what it was made from.
             </span>
           </p>
           <EffectsWall />

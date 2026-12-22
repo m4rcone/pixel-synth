@@ -169,10 +169,10 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
         ) : (
           "Cookie settings"
         )}
-        , here or at the bottom of the site’s pages, to reopen the banner.
-        Declining after accepting turns Google Analytics off and deletes its{" "}
-        <Code>_ga</Code> cookies on this site. Clearing the site’s data in your
-        browser also clears your choice, and the banner asks again.
+        , here or at the bottom of any page but the editor, to reopen the
+        banner. Declining after accepting turns Google Analytics off and deletes
+        its <Code>_ga</Code> cookies on this site. Clearing the site’s data in
+        your browser also clears your choice, and the banner asks again.
       </P>
     ),
   },
@@ -197,7 +197,8 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
         <Code>?s=</Code>, and never your image. Settings include what you type
         into them: the characters or the text of an ASCII look. Anyone you send
         the link to can read them, and when it is opened, the address is counted
-        with the visit, settings included.
+        with the visit, settings included. A look opened from the home page goes
+        to the editor the same way, with the words you typed there.
       </P>
     ),
   },
@@ -209,7 +210,10 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
         Apart from Google Analytics when you accept it, nothing on these pages
         loads from another site: fonts, images and the editor all come from
         pixelsynth.art. Links to GitHub and other sites lead to services with
-        their own privacy policies.
+        their own privacy policies. “Report a bug”, in the editor’s help, opens
+        GitHub’s form with your settings, the image’s size and your browser’s
+        version filled in: never the image, its name, your own colors or what
+        you typed.
       </P>
     ),
   },

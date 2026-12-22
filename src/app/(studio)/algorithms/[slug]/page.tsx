@@ -364,6 +364,8 @@ function animationLook(slug: AlgorithmId) {
   const method = getMethod(slug);
   // Dot diffusion's error stays near where it came from.
   if (method.kind === "dots") return "Flickers locally";
+  // An edge right at the bar it has to pass comes and goes.
+  if (slug === "edge-ascii") return "Mostly stable";
   return diffusesError(method) ? "Flickers" : "Stable";
 }
 

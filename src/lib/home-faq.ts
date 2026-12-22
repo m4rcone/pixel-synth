@@ -28,7 +28,7 @@ export const HOME_FAQ: FaqEntry[] = [
   {
     question: "Are my images uploaded?",
     answer: [
-      "No. The editor runs in your browser, so your image goes from your disk to the tab and no further. You can check: open one, turn off your connection and keep working. Plates and SVG are the exception, since each loads its code the first time you save one. The ",
+      "No. The editor runs in your browser, so your image goes from your disk to the tab and no further. You can check: open one, turn off your connection and keep working. Plates, SVG and animated GIFs are the exception, since each loads its code the first time you use it. The ",
       { text: "privacy page", href: "/privacy" },
       " lists what the site does count.",
     ],
@@ -36,7 +36,7 @@ export const HOME_FAQ: FaqEntry[] = [
   {
     question: "Which files can I open and save?",
     answer: [
-      `It opens PNG, JPEG, WebP, AVIF, BMP and GIF, and scales anything over ${MAX_IMAGE_SIZE} px down to that. It saves PNG, GIF, SVG, a ZIP with a file per ink and, for ASCII, plain text. PNGs and GIFs can come out ${ENLARGED.slice(0, -1).join(", ")} or ${ENLARGED.at(-1)} larger, with every pixel still a sharp square.`,
+      `It opens PNG, JPEG, WebP, AVIF, BMP and GIF, and scales anything over ${MAX_IMAGE_SIZE} px down to that. It saves PNG, GIF, SVG, a ZIP with a file per ink and, for ASCII, plain text. PNGs and GIFs can come out enlarged ${ENLARGED.slice(0, -1).join(", ")} or ${ENLARGED.at(-1)}, with every pixel still a sharp square.`,
     ],
   },
   {
@@ -56,7 +56,7 @@ export const HOME_FAQ: FaqEntry[] = [
       { text: "Stucki", href: "/algorithms/stucki" },
       " or ",
       { text: "Atkinson", href: "/algorithms/atkinson" },
-      ". Type the width in pixels your engraving needs in Output size, up to the image’s own, and its width in millimeters in Print size. Save the PNG at ×1: it carries that size for the laser software to read. Turn off the software’s own dithering, or it will dither the dots again.",
+      ". Type the width in pixels your engraving needs in Output size, up to the image’s own, and its width in millimeters in Print size. Save the PNG at ×1, not at the larger size Export suggests: it carries that width for the laser software to read. If ×1 isn’t on the list, turn Print size off, save it at ×1 and set the width in the laser software. Turn off the software’s own dithering, or it will dither the dots again.",
     ],
   },
   {

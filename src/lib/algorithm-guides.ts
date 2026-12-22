@@ -62,7 +62,7 @@ const COLOR_PALETTES: FaqPart[] = [
 ];
 
 const DIFFUSION_FLICKER: FaqPart[] = [
-  "Like every error diffusion, it flickers: a small change in one frame moves every later dot. For GIFs, ",
+  "Like most error diffusion, it flickers: a small change in one frame moves every later dot. For GIFs, ",
   algo("bayer-8-8"),
   " or ",
   algo("blue-noise"),
@@ -234,7 +234,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Is Stucki good for laser engraving?",
         answer: [
-          "Yes. It keeps fine detail and gives clean, well-separated dots. Stay in 1-bit, set Output size to one pixel per laser dot, turn on Print size with the width of the piece and save the PNG at ×1: laser software opens it at that width. Then turn its own dithering off.",
+          "Yes. It keeps fine detail and gives clean, well-separated dots. Stay in 1-bit, set Output size to one pixel per laser dot, turn on Print size with the width of the piece and save the PNG at ×1, not at the larger size Export suggests: laser software opens it at that width, one pixel per dot. Then turn its own dithering off.",
         ],
       },
       {
@@ -250,7 +250,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
     description:
       "Burkes dithering keeps Stucki’s weights on two rows instead of three, for nearly the same quality with less work. How it works, examples and a free online tool.",
     intro:
-      "Burkes is an error-diffusion algorithm by Daniel Burkes, shared in 1988 as a simplification of Stucki. It keeps Stucki’s first two rows of weights and drops the third, so each pixel’s error reaches 7 neighbors instead of 12. The result looks nearly the same as Stucki and renders noticeably faster.",
+      "Burkes is an error-diffusion algorithm by Daniel Burkes, shared in 1988 as a simplification of Stucki. It keeps Stucki’s first two rows of weights and drops the third, so each pixel’s error reaches 7 neighbors instead of 12. The result looks nearly the same as Stucki and renders a little faster.",
     method: [
       "Each pixel is rounded to the nearest available color and the error is split into 32nds: 8 and 4 go to the next two pixels on the same row, and 2, 4, 8, 4, 2 to the five pixels below, over two rows only.",
       "Dividing by 32 is a single bit shift, which Stucki’s 42 is not, and only one row ahead has to be kept in memory. Dropping the third row makes the texture slightly less smooth than Stucki’s in large gradients, but on most images the two are hard to tell apart.",
@@ -388,12 +388,12 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
 
   "sierra-lite": {
     description:
-      "Sierra Lite is the smallest error-diffusion filter: 3 neighbors, weights 2-1-1 over 4. Fast, with a Floyd–Steinberg-like look. See how it works and try it free.",
+      "Sierra Lite is among the smallest error-diffusion filters: 3 neighbors, weights 2-1-1 over 4. Fast, with a Floyd–Steinberg-like look. Free to try online.",
     intro:
       "Sierra Lite, also known as Filter Lite, is the smallest filter in Frankie Sierra’s family and one of the cheapest error-diffusion algorithms there is. Each pixel’s error goes to just three neighbors, which makes it very fast while staying close to Floyd–Steinberg in look.",
     method: [
       "Each pixel is rounded to the nearest available color and its error is split into quarters: half goes to the next pixel on the row, and the other half is shared by two pixels on the row below.",
-      "With so few neighbors the error doesn’t travel far, so the texture is a little coarser and more directional than Floyd–Steinberg’s, with more visible worms in flat areas. In exchange, it’s the fastest error diffusion in PixelSynth, and at small output sizes, where each dot is large anyway, the difference is hard to see.",
+      "With so few neighbors the error doesn’t travel far, so the texture is a little coarser and more directional than Floyd–Steinberg’s, with more visible worms in flat areas. In exchange, it’s among the fastest in PixelSynth, and at small output sizes, where each dot is large anyway, the difference is hard to see.",
     ],
     use: {
       bestFor: ["quick previews, very large images and fast iteration."],
@@ -432,7 +432,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
     description:
       "Atkinson dithering, the look of the original Macintosh: 6 neighbors and only 3/4 of the error kept, for crisp contrast. How it works, examples and a free tool.",
     intro:
-      "Atkinson dithering was written by Bill Atkinson at Apple for the original Macintosh in 1984, and it gave MacPaint and early Mac software their signature look. It diffuses only three quarters of each pixel’s error, so highlights and shadows clip to clean white and black while midtones keep a crisp, stippled texture.",
+      "Atkinson dithering was written by Bill Atkinson at Apple for the original Macintosh, released in 1984 with a screen that showed only black and white. It diffuses only three quarters of each pixel’s error, so highlights and shadows clip to clean white and black while midtones keep a crisp, stippled texture.",
     method: [
       "Each pixel is rounded to the nearest available color and 1/8 of its error goes to each of six neighbors: two to the right, three on the row below and one two rows down. That hands out 6/8 of the error; the remaining quarter is simply dropped.",
       "Dropping error means that near-black areas never build up enough brightness to place a white dot, and near-white areas never collect enough darkness for a black one. Small errors vanish instead of spreading, so the image gains contrast and clean flat areas, at the cost of detail in deep shadows and bright highlights.",
@@ -457,13 +457,13 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Why is Atkinson dithering called the Mac look?",
         answer: [
-          "Bill Atkinson wrote it for the original 1984 Macintosh, whose screen could show only black and white. MacPaint, HyperCard and countless early Mac images were dithered with it, so its crisp stipple became the look of the era.",
+          "Bill Atkinson, who also wrote MacPaint and HyperCard, designed it at Apple for the original Macintosh, whose screen could show only black and white. Its crisp stipple became the look of the era.",
         ],
       },
       {
         question: "Is Atkinson good for laser engraving?",
         answer: [
-          "Yes. Its clean, separated dots and solid blacks and whites engrave well. Stay in 1-bit, set Output size to one pixel per laser dot, turn on Print size with the width of the piece and save the PNG at ×1.",
+          "Yes. Its clean, separated dots and solid blacks and whites engrave well. Stay in 1-bit, set Output size to one pixel per laser dot, turn on Print size with the width of the piece and save the PNG at ×1, not at the larger size Export suggests.",
         ],
       },
     ],
@@ -627,7 +627,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       "Bayer 2×2 is the smallest ordered dithering matrix, from the method Bryce Bayer published at Kodak in 1973. It compares each pixel with one of just four thresholds, so it can show only five gray levels, each as a bold, regular pattern. The result is chunky and graphic, closer to a textile or a pixel-art tile than to a photo.",
     method: [
       "A 2×2 matrix of thresholds is tiled across the image. Each pixel is compared with the threshold at its position in the tile: brighter pixels turn white, darker ones black. Nothing is carried between pixels, so every pixel can be computed on its own, in any order.",
-      "The four ranks are placed so that each new level lights the pixel farthest from those already lit: a light gray lights one pixel per cell, 50% gives a perfect checkerboard, and the next level leaves just one pixel dark. With so few levels, gradients break into visible bands.",
+      "The four ranks are placed so that each new level lights the pixel farthest from those already lit: a dark gray lights one pixel per cell, 50% gives a perfect checkerboard, and the next level leaves just one pixel dark. With so few levels, gradients break into visible bands.",
     ],
     use: {
       bestFor: ["bold graphic looks, small icons and tiny pixel art."],
@@ -905,7 +905,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       "Joel Yliluoma’s ordered dithering for arbitrary palettes, published in 2011, answers the same question as Knoll’s: how to draw a color the palette lacks with a fixed pattern. For each color it picks the pair of palette colors and the share of each whose mix looks closest, penalizing pairs that are far apart, then lays the mix out with an 8×8 Bayer matrix. The patterns are calm, two-color and stable in animation.",
     method: [
       "For each color in the image, the algorithm tries pairs of palette colors at shares from 0 to 64 sixty-fourths. Each mix is scored by how different it looks from the target, plus a penalty that grows with how different its two colors are, and more so for uneven mixes, where a few stray pixels of a distant color would read as noise. The pair and share with the lowest score win.",
-      "Each pixel then shows the second color when its rank in the 8×8 Bayer matrix is below the share, and the first otherwise, so a share of 16 lights 16 of every 64 pixels. PixelSynth works each mix out once per color, among the six palette colors nearest to it, and measures differences in OKLab, a color space where distances follow how different colors look.",
+      "Each pixel then shows the second color when its rank in the 8×8 Bayer matrix is below the share, and the first otherwise, so a share of 16 lights 16 of every 64 pixels. PixelSynth works each mix out once per color, pairing the six palette colors nearest to it with any other, and measures differences in OKLab, a color space where distances follow how different colors look.",
       "In black and white, or with a palette matched by brightness, the best pair is always the two levels around the gray, so Yliluoma is exactly Bayer 8×8. The picture above uses the PICO-8 palette, matched by color.",
     ],
     use: {
@@ -971,7 +971,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         ".",
       ],
       watchOut: [
-        "the least detail of any algorithm, and blotchy areas; for a fine grain, pick ",
+        "little detail and blotchy areas; for a fine grain, pick ",
         algo("blue-noise"),
         ".",
       ],
@@ -1056,7 +1056,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
     method: [
       "The image is covered by a grid of cells, turned to the screen angle (45° by default, the classic angle for black ink, where rows of dots are least noticeable). Each cell holds one dot. Every pixel is ranked by how close it is to its cell’s center (measured to suit the dot shape), and it is inked when the image there is darker than its threshold, so the dot grows from the center as the tone darkens.",
       "Ranking pixels as they actually fall on the rotated grid keeps every gray level exact. In CMYK mode each ink gets its own screen at the classic angles, cyan 15°, magenta 75°, yellow 0° and black 45°, which overprint into small rosettes instead of moiré.",
-      "The shape decides how the dots meet. Round dots all touch their four neighbors at once, at half tone, which can show as a jump in a smooth gradient. The elliptical dot of print shops, the chain dot, touches along the screen first and across it later, so the midtones stay even. Square and diamond dots tile like a checkerboard at half tone, and the cross is a plus sign whose arms reach the neighbors’ past it, leaving squares of paper that close in.",
+      "The shape decides how the dots meet. Round dots all touch their four neighbors at once, at half tone, which can show as a jump in a smooth gradient. The elliptical dot of print shops, the chain dot, touches along the screen first and across it later, so the midtones stay even. Diamond dots meet corner to corner at half tone, like a checkerboard, while square ones never touch: the paper between them narrows to a grid of lines. The cross is a plus sign whose arms reach the neighbors’ past it, leaving squares of paper that close in.",
     ],
     use: {
       bestFor: [
@@ -1106,7 +1106,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Can I make CMYK halftones?",
         answer: [
-          "Yes. Set Color mode to CMYK: cyan, magenta, yellow and black are each screened at their classic angle and overprinted on white, like a four-color print. Export as Plates to get each ink’s screen as a file of its own, in black, for films or riso masters.",
+          "Yes. Choose CMYK under Color: cyan, magenta, yellow and black are each screened at their classic angle and overprinted on white, like a four-color print. Export as Plates to get each ink’s screen as a file of its own, in black, for films or riso masters.",
         ],
       },
       {
@@ -1194,7 +1194,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         ", and CMYK mode, where the four inks hatch at their own angles.",
       ],
       watchOut: [
-        "a small Screen size leaves only a few pixels per line, so the second set comes in abruptly; keep it at 8 px or more, or work on a larger image.",
+        "a small Screen size leaves only a few pixels per line, so the second set comes in abruptly; it is smoothest from 8 px up.",
       ],
       animation: [
         "Stable. The lines are fixed, so only their thickness changes where the image moves.",
