@@ -12,7 +12,7 @@ export const siteConfig = {
    * of their own in `pageUpdates`; used by the sitemap, the structured data
    * and the privacy page.
    */
-  updated: "2026-12-22",
+  updated: "2026-12-23",
   /** Pages updated since, by their English path. */
   pageUpdates: {} as Record<string, string>,
   links: {
