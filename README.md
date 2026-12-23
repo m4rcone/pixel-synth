@@ -84,7 +84,7 @@ Every page has its own metadata, Open Graph image and structured data; `/sitemap
 
 ### In Portuguese
 
-The home, the editor, the effects and the privacy page are also in Brazilian Portuguese, under `/pt-br`: `/pt-br/editor`, `/pt-br/efeitos`, `/pt-br/efeitos/reticula`, `/pt-br/privacidade`. The editor's deep links work there too (`/pt-br/editor?algorithm=atkinson`). The algorithms, the palettes and the gallery are only in English for now, and the links to them say so.
+Every page is also in Brazilian Portuguese, under `/pt-br`: `/pt-br/editor`, `/pt-br/efeitos/reticula`, `/pt-br/algoritmos/ruido-azul`, `/pt-br/paletas/cianotipo`, `/pt-br/galeria/watermelon`. `src/i18n/paths.ts` has the names that change; anchors and the editor's deep links keep their ids (`/pt-br/editor?algorithm=blue-noise`).
 
 Nobody is sent to a language: each page links to itself in the other one, and names it for search engines (`hreflang`). Changing language loads the page again, which closes the image open in the editor, so the editor asks first when it isn't saved.
 
