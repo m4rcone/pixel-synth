@@ -105,13 +105,13 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       },
     ],
     accuracy:
-      "The Game Boy has no RGB palette: its screen shows four levels of darkness and the green is the LCD’s own tint. These values, the common version (Lospec’s “Original Gameboy”), approximate how the original screen looks; others exist, like the darker, bluer #294139 to #7B8210 on Wikipedia. The Pocket shades follow Wikipedia’s list of console palettes.",
+      "The Game Boy has no RGB palette: its screen shows four levels of darkness and the green is the LCD’s own tint. These values, the common version (Lospec’s “Original Gameboy”), approximate how the original screen looks; others exist, like the lower-contrast #294139 to #7B8210 on Wikipedia. The Pocket shades follow Wikipedia’s list of console palettes.",
     sections: [
       {
         heading: "Where the Game Boy greens come from",
         paragraphs: [
           [
-            "Nintendo released the Game Boy in Japan on April 21, 1989, and in North America that July. Nintendo Research & Development 1, under Gunpei Yokoi and Satoru Okada, paired an inexpensive reflective STN LCD with four AA batteries, and the screen’s greenish tint became as recognizable as the games themselves. Together with the Game Boy Color, it sold an estimated 118.69 million units.",
+            "Nintendo released the Game Boy in Japan on April 21, 1989, and in North America that July. Nintendo Research & Development 1, under Gunpei Yokoi and Satoru Okada, paired an inexpensive reflective STN LCD with four AA batteries, and the screen’s greenish tint became as recognizable as the games themselves. Together with the Game Boy Color, it sold 118.69 million units, by Nintendo’s own count.",
           ],
           [
             "The screen can’t show color at all. Each of its 160 × 144 pixels is one of four levels of darkness, and the green comes from the LCD. The Game Boy Pocket of 1996 switched to an FSTN screen with a true black-and-white look, which is why its shades are much grayer, with only an olive hint.",
@@ -217,7 +217,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         heading: "How PICO-8 uses its colors",
         paragraphs: [
           [
-            "Each color has a number from 0 to 15, shown in the table. Programs remap them with pal() to fade, flash or recolor sprites, and choose which are transparent with palt(). The screen shows at most 16 colors at once.",
+            "Each color has a number from 0 to 15, in the order they have above. Programs remap them with pal() to fade, flash or recolor sprites, and choose which are transparent with palt(). The screen shows at most 16 colors at once.",
           ],
           [
             "PICO-8 also has 16 hidden colors, numbered 128 to 143, that a cart can put on screen by remapping the display palette. They aren’t in the manual, though zep allows their use. PixelSynth’s preset sticks to the standard 16; add hidden ones through a ",
@@ -239,7 +239,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         "To keep more detail, choose Palette under Color, then PICO-8, and set your own Output size. Each area takes the nearest of the 16 colors.",
       ],
       [
-        "For the size of a real cart, crop the image to a square with Crop and rotate and type 128 in Output size.",
+        "For the size of PICO-8’s own screen, crop the image to a square with Crop and rotate and type 128 in Output size.",
       ],
       [
         "Export at ×4 or ×8 to share it. At ×1 and 128 × 128, the PNG is ready for PICO-8’s import command, which loads it onto the sprite sheet.",
@@ -326,7 +326,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       {
         question: "How many colors are in the NES palette?",
         answer: [
-          "64 entries, of which about 54 are distinct; the rest repeat black or gray. A single screen shows at most 25 of them.",
+          "64 entries, of which about 54 are distinct; the rest repeat black, gray or white. A single screen shows at most 25 of them.",
         ],
       },
       {
@@ -824,7 +824,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       {
         question: "How many colors does the MSX have?",
         answer: [
-          "The first generation shows 15 fixed colors plus transparent. MSX2 and later pick 16 at a time from 512, so this palette is the MSX1 one.",
+          "The first generation shows 15 fixed colors plus transparent. From the MSX2 on, most modes pick up to 16 at a time from 512, and some show 256 or more: this palette is the MSX1’s.",
         ],
       },
       {

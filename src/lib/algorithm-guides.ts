@@ -705,7 +705,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Why is Bayer dithering used for games and GIFs?",
         answer: [
-          "It’s cheap, every pixel can be computed independently, and the pattern is fixed to the pixel grid, so moving sprites and animated frames don’t shimmer. The regular texture also compresses well.",
+          "It’s cheap, every pixel can be computed independently, and the pattern is fixed to the pixel grid, so whatever stays still doesn’t shimmer from frame to frame. The regular texture also compresses well.",
         ],
       },
       {
@@ -824,7 +824,10 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       watchOut: [
         "slightly less edge detail than error diffusion, since the mask doesn’t adapt to the image.",
       ],
-      animation: [ORDERED_STABLE, " The grain stays put, like a film grain."],
+      animation: [
+        ORDERED_STABLE,
+        " The grain stays put, like a still photo’s.",
+      ],
     },
     compare: [
       { slug: "blue-noise", look: "Fine even grain, no grid" },
@@ -884,7 +887,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
         question: "Why not just use Bayer with a color palette?",
         answer: [
           algo("bayer-4-4", "Bayer"),
-          " shifts every pixel by the same amount on all three channels, then takes the nearest color. With an uneven palette that pushes some colors toward the wrong hue. Knoll mixes the palette colors themselves, so each pattern averages to the color you started with.",
+          " shifts a pixel’s three channels by the same amount, then takes the nearest color. With an uneven palette that pushes some colors toward the wrong hue. Knoll mixes the palette colors themselves, so each pattern averages to the color you started with.",
         ],
       },
       {
@@ -1052,11 +1055,11 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
     description:
       "Halftone dithering: round, elliptical, square, diamond or cross dots on an angled screen, like newsprint and comics. Set size and angle, free in your browser.",
     intro:
-      "Halftone turns an image into a grid of dots that grow in the shadows and shrink in the highlights, the way newspapers, magazines and comics have printed photographs since the late 19th century; Frederic Ives patented an early halftone process in the 1880s. In PixelSynth you choose the screen size, the angle and the dot shape: round, elliptical, square, diamond or cross.",
+      "Halftone turns an image into a grid of dots that grow in the shadows and shrink in the highlights, the way newspapers and magazines have printed photographs since the late 19th century; Frederic Ives patented an early halftone process in the 1880s. In PixelSynth you choose the screen size, the angle and the dot shape: round, elliptical, square, diamond or cross.",
     method: [
       "The image is covered by a grid of cells, turned to the screen angle (45° by default, the classic angle for black ink, where rows of dots are least noticeable). Each cell holds one dot. Every pixel is ranked by how close it is to its cell’s center (measured to suit the dot shape), and it is inked when the image there is darker than its threshold, so the dot grows from the center as the tone darkens.",
       "Ranking pixels as they actually fall on the rotated grid keeps every gray level exact. In CMYK mode each ink gets its own screen at the classic angles, cyan 15°, magenta 75°, yellow 0° and black 45°, which overprint into small rosettes instead of moiré.",
-      "The shape decides how the dots meet. Round dots all touch their four neighbors at once, at half tone, which can show as a jump in a smooth gradient. The elliptical dot of print shops, the chain dot, touches along the screen first and across it later, so the midtones stay even. Diamond dots meet corner to corner at half tone, like a checkerboard, while square ones never touch: the paper between them narrows to a grid of lines. The cross is a plus sign whose arms reach the neighbors’ past it, leaving squares of paper that close in.",
+      "The shape decides how the dots meet. Round dots all touch their four neighbors at once, at 50% ink, which can show as a jump in a smooth gradient. The elliptical dot of print shops, the chain dot, touches along the screen first and across it later, so the midtones stay even. Diamond dots meet corner to corner at 50% ink, like a checkerboard, while square ones never touch: the paper between them narrows to a grid of lines. The cross is a plus sign whose arms only reach the neighbors’ past 50%, leaving squares of paper that close in.",
     ],
     use: {
       bestFor: [
@@ -1179,7 +1182,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
     intro:
       "Cross-hatch shades an image the way a pen or a burin does: parallel lines that thicken as the tone darkens and, in the shadows, a second set drawn across them. Set the line spacing and the angle; the second set always runs at a right angle to the first.",
     method: [
-      "The image is covered by a grid of cells, turned to the screen angle. A line runs through the middle of each cell, and every pixel is ranked by its distance to it. A second line crosses the cell at a right angle, and its pixels rank later: it only starts once the first lines cover 30% of the sheet. The first lines then wait until the second set is as thick, at about half tone, and from there both widen together. A pixel is inked when the image there is darker than its threshold.",
+      "The image is covered by a grid of cells, turned to the screen angle. A line runs through the middle of each cell, and every pixel is ranked by its distance to it. A second line crosses the cell at a right angle, and its pixels rank later: it only starts once the first lines cover 30% of the sheet. The first lines then wait until the second set is as thick, at about 50% ink, and from there both widen together. A pixel is inked when the image there is darker than its threshold.",
       "Ranking pixels as they actually fall on the rotated grid keeps every gray level exact, whatever the spacing: one set of lines in the highlights, a second set coming in through the midtones, and in the shadows a mesh whose squares of paper close in. In CMYK mode each ink is hatched at its own angle.",
     ],
     use: {

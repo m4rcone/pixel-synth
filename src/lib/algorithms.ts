@@ -106,7 +106,7 @@ export const ALGORITHMS = [
       "Spreads the error over 12 neighbors for smoother, more natural textures, at a slower speed.",
     complexity: "medium",
     year: "1976",
-    author: "J.F. Jarvis, C.N. Judice & W.H. Ninke",
+    author: "J. F. Jarvis, C. N. Judice & W. H. Ninke",
   },
   {
     slug: "stucki",
