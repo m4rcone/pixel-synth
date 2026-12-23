@@ -2,6 +2,7 @@ import { CrispPicture, type Focus } from "@/components/crisp-picture";
 import { LocaleLink } from "@/components/locale-link";
 import { focusRing } from "@/components/ui/link-styles";
 import type { Locale } from "@/i18n/locale";
+import { fitTitle } from "@/lib/fit-title";
 import { cn } from "@/lib/utils";
 
 /** On to the next page of the same kind, with its picture. */
@@ -36,9 +37,12 @@ export function NextPage({
           {...picture}
           className="h-72 shrink-0 lg:h-90 lg:w-120"
         />
-        <span className="flex flex-col gap-2">
+        <span className="@container flex flex-col gap-2 lg:grow">
           <span className="text-fg-muted">{label}</span>
-          <span className="font-display text-display group-hover:underline group-hover:underline-offset-8">
+          <span
+            style={fitTitle([name])}
+            className="font-display text-display-fit group-hover:underline group-hover:underline-offset-8"
+          >
             {name}
           </span>
           <span className="text-body text-fg-muted max-w-md">{line}</span>

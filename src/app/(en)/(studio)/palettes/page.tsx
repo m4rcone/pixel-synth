@@ -12,6 +12,7 @@ import { StructuredData } from "@/components/structured-data";
 import FIGURE_PALETTES from "@/data/figure-palettes.json";
 import { faqStructuredData, type FaqEntry } from "@/lib/faq";
 import { figureSettings, OWN_FIGURES, PALETTE_FIGURES } from "@/lib/figures";
+import { fitTitle } from "@/lib/fit-title";
 import { paletteDescription } from "@/lib/palette-descriptions";
 import { paletteGroupId, paletteHref } from "@/lib/palette-guides";
 import {
@@ -188,13 +189,14 @@ export default function PalettesPage() {
               >
                 <div
                   className={cn(
-                    "flex flex-col gap-3 px-4 pt-6 pb-10 lg:gap-4 lg:pt-8 lg:pr-8 lg:pl-(--gutter)",
+                    "@container flex flex-col gap-3 px-4 pt-6 pb-10 lg:gap-4 lg:pt-8 lg:pr-8 lg:pl-(--gutter)",
                     own && "max-lg:col-span-2",
                   )}
                 >
                   <h2
                     id={`group-${id}-heading`}
-                    className="font-display text-heading lg:text-title text-balance"
+                    style={fitTitle(SECTIONS.map(({ name }) => name))}
+                    className="font-display text-heading lg:text-title-fit text-balance"
                   >
                     {name}
                   </h2>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import type { Locale } from "@/i18n/locale";
+import { fitTitle } from "@/lib/fit-title";
 
 /**
  * The top of a page about one thing: what it is and how to try it on the
@@ -35,10 +36,11 @@ export function Cover({
       <div className="lg:order-last lg:col-span-7">{children}</div>
       <div className="max-lg:px-page flex flex-col gap-8 pt-5 lg:col-span-5 lg:justify-between lg:pt-8 lg:pr-10 lg:pb-14">
         <PageBreadcrumb locale={locale} trail={trail} page={page} />
-        <div className="flex flex-col gap-6">
+        <div className="@container flex flex-col gap-6">
           <h1
             tabIndex={-1}
-            className="font-display text-display text-balance focus:outline-hidden"
+            style={fitTitle([heading])}
+            className="font-display text-display-fit text-balance focus:outline-hidden"
           >
             {heading}
           </h1>

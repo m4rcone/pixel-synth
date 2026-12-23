@@ -76,6 +76,7 @@ export function PaletteCell({
             note="none"
             className={cn(
               "truncate group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0",
+              large && "max-sm:whitespace-normal",
               focusRing,
             )}
           >

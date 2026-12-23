@@ -21,6 +21,7 @@ import {
 } from "@/lib/algorithms";
 import { algorithmTexture } from "@/lib/algorithm-guides";
 import { faqStructuredData, type FaqEntry, type FaqPart } from "@/lib/faq";
+import { fitTitle } from "@/lib/fit-title";
 import { breadcrumbStructuredData, pageMetadata } from "@/lib/site";
 import { absoluteUrl, siteConfig } from "@/lib/site-config";
 import { specimen, SPECIMEN_SIZE, specimenAlt } from "@/lib/specimens";
@@ -174,6 +175,7 @@ const structuredData = [
 
 export default function AlgorithmsPage() {
   const families = algorithmsByCategory();
+  const headings = families.map(({ name }) => name);
 
   return (
     <>
@@ -212,6 +214,7 @@ export default function AlgorithmsPage() {
               status: `Showing the ${algorithms.length} ${name} algorithms`,
             }))}
           />
+          {/* A column is a quarter of the page, less the text's padding. */}
           {families.map(({ id, name, description, algorithms }) => (
             <FilterSection
               key={id}
@@ -228,7 +231,8 @@ export default function AlgorithmsPage() {
               >
                 <h2
                   id={`family-${id}-heading`}
-                  className="font-display text-heading lg:text-title text-balance"
+                  style={fitTitle(headings, "25vw - var(--gutter) - 2rem")}
+                  className="font-display text-heading lg:text-title-fit text-balance"
                 >
                   {name}
                 </h2>

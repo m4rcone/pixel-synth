@@ -71,7 +71,7 @@ test("no link inside the site is broken", async ({ request }) => {
 });
 
 for (const [kind, paths] of Object.entries(SITE)) {
-  test(`no page scrolls sideways, on a phone or a desktop: ${kind}`, async ({
+  test(`every page and its titles fit, on a phone or a desktop: ${kind}`, async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -79,10 +79,15 @@ for (const [kind, paths] of Object.entries(SITE)) {
       await page.goto(path);
       for (const width of [320, 360, 390, 640, 768, 1024, 1180, 1280, 1920]) {
         await page.setViewportSize({ width, height: 800 });
-        const needs = await page.evaluate(
-          () => document.documentElement.scrollWidth,
-        );
+        const { needs, cut } = await page.evaluate(() => ({
+          needs: document.documentElement.scrollWidth,
+          // A word wider than its column runs over the picture beside it.
+          cut: [...document.querySelectorAll("main .font-display")]
+            .filter((title) => title.scrollWidth > title.clientWidth + 8)
+            .map((title) => title.textContent),
+        }));
         expect(needs, `${path} at ${width} px`).toBeLessThanOrEqual(width);
+        expect(cut, `${path} at ${width} px`).toEqual([]);
       }
     }
   });
