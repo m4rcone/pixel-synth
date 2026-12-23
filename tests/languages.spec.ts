@@ -27,7 +27,7 @@ test("every page links to itself in the other language", async ({
   /** Where the page at `path` says it is in the other language. */
   const other = async (path: string, name: string) => {
     const html = await (await request.get(path)).text();
-    const links = html.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g);
+    const links = html.matchAll(/<a ([^>]*)>([^<]*)/g);
     return new Set(
       [...links]
         .filter(([, , text]) => text === name)
@@ -38,10 +38,8 @@ test("every page links to itself in the other language", async ({
     // The editor's is in its help and its menu, drawn as they open.
     if (path === "/editor") continue;
     const portuguese = localePath("pt-br", path);
-    expect(await other(path, "Português"), path).toEqual(new Set([portuguese]));
-    expect(await other(portuguese, "English"), portuguese).toEqual(
-      new Set([path]),
-    );
+    expect(await other(path, "pt-br"), path).toEqual(new Set([portuguese]));
+    expect(await other(portuguese, "en"), portuguese).toEqual(new Set([path]));
   }
 });
 
@@ -62,7 +60,7 @@ test("no page in one language leads to one in the other", async ({
           !href.startsWith("/pt-br") &&
           // A file, and the link that is there to change the language.
           !href.includes(".") &&
-          text !== "English",
+          text !== "en",
       );
     expect(english, path).toEqual([]);
   }
@@ -72,7 +70,7 @@ test("a page changes language, and the links go on in it", async ({ page }) => {
   await page.goto("/effects/halftone");
   await page
     .getByRole("banner")
-    .getByRole("link", { name: "Português" })
+    .getByRole("link", { name: "pt-br (Português)" })
     .click();
   await expect(page).toHaveURL(/\/pt-br\/efeitos\/reticula$/);
   expect(await language(page)).toBe("pt-BR");
@@ -97,7 +95,7 @@ test("a page changes language, and the links go on in it", async ({ page }) => {
   await expect(title).toHaveText("Dithering com ruído azul");
   await page
     .getByRole("contentinfo")
-    .getByRole("link", { name: "English" })
+    .getByRole("link", { name: "en (English)" })
     .click();
   await expect(page).toHaveURL(/\/algorithms\/blue-noise$/);
   expect(await language(page)).toBe("en");
@@ -311,7 +309,7 @@ test("changing the language asks before dropping unsaved work", async ({
   await expect(live(page)).toContainText("Rendered image is ready");
 
   const help = page.getByRole("button", { name: "Editor help" });
-  const portuguese = page.getByRole("link", { name: "Português" });
+  const portuguese = page.getByRole("link", { name: "pt-br (Português)" });
   await help.click();
   await portuguese.click();
   const question = page.getByRole("alertdialog", {
@@ -337,7 +335,7 @@ test("changing the language asks before dropping unsaved work", async ({
   await expect(live(page)).toContainText("A imagem está pronta");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: /^Menu da imagem/ }).click();
-  await page.getByRole("link", { name: "English" }).click();
+  await page.getByRole("link", { name: "en (English)" }).click();
   await page
     .getByRole("alertdialog", { name: "Sair sem salvar?" })
     .getByRole("button", { name: "Sair" })

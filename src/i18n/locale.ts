@@ -9,7 +9,7 @@ export type Locale = (typeof LOCALES)[number];
 /** Each as browsers, screen readers and search engines name it. */
 export const LANG: Record<Locale, string> = { en: "en", "pt-br": "pt-BR" };
 
-/** Each in its own words, for the links from one to the other. */
+/** Each in its own words, for the link from one to the other. */
 export const LANGUAGE_NAMES: Record<Locale, string> = {
   en: "English",
   "pt-br": "Português",
