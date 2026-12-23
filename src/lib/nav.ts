@@ -57,25 +57,16 @@ export const BAR: Record<
 };
 
 /**
- * What the editor's bar shows beside its tools as it gets wider: the site's
- * places (narrower, the image's menu has them, and the link to the other
- * language, which goes to the help), then the file pill at its center with
- * the image's sizes. Portuguese needs more room for each: its words are
- * longer, and three of its links say that they lead to English.
+ * From where the editor's bar has room for the file pill at its center, with
+ * the image's sizes: Portuguese needs more, its words for the tools are
+ * longer.
  */
-export const BAR_ROOM: Record<
-  Locale,
-  { places: string; menuPlaces: string; center: string; sizes: string }
-> = {
+export const PILL_ROOM: Record<Locale, { center: string; sizes: string }> = {
   en: {
-    places: "max-lg:hidden",
-    menuPlaces: "lg:hidden",
     center: "xl:absolute xl:left-1/2 xl:mx-0 xl:max-w-76 xl:-translate-x-1/2",
     sizes: "max-xl:hidden",
   },
   "pt-br": {
-    places: "max-xl:hidden",
-    menuPlaces: "xl:hidden",
     center:
       "wide:absolute wide:left-1/2 wide:mx-0 wide:max-w-76 wide:-translate-x-1/2",
     sizes: "max-wide:hidden",

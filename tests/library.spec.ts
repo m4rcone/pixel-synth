@@ -1,32 +1,12 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { localePath, TRANSLATED_PATHS } from "../src/i18n/paths";
-import { ALGORITHMS } from "../src/lib/algorithms";
-import { EFFECTS } from "../src/lib/effects";
-import { PALETTE_GUIDES } from "../src/lib/palette-guides";
-import { WORKS } from "../src/lib/works";
+import { LOCALES } from "../src/i18n/locale";
+import { localePath } from "../src/i18n/paths";
+import { SITE } from "../src/lib/__tests__/site-pages";
 import { canvasColors, imageFile } from "./helpers";
 
 // The site's own pages: effects, algorithms and palettes. The gallery and the
 // home have specs of their own.
-
-/** Every page but the editor, by kind. */
-const SITE = {
-  "the home and privacy": ["/", "/privacy"],
-  effects: ["/effects", ...EFFECTS.map(({ id }) => `/effects/${id}`)],
-  algorithms: [
-    "/algorithms",
-    ...ALGORITHMS.map(({ slug }) => `/algorithms/${slug}`),
-  ],
-  palettes: [
-    "/palettes",
-    ...PALETTE_GUIDES.map(({ slug }) => `/palettes/${slug}`),
-  ],
-  gallery: ["/gallery", ...WORKS.map(({ slug }) => `/gallery/${slug}`)],
-  "the pages in Portuguese": TRANSLATED_PATHS.filter(
-    (path) => path !== "/editor",
-  ).map((path) => localePath("pt-br", path)),
-};
 
 const live = (page: Page) => page.locator('[aria-live="polite"]');
 const algorithm = (page: Page) =>
@@ -36,61 +16,66 @@ const file = (page: Page) => page.getByRole("button", { name: /^Image menu/ });
 const photo = () =>
   imageFile("mine.png", 300, 200, (x, y) => [x % 256, (y * 2) % 256, 128]);
 
-test("no link inside the site is broken", async ({ request }) => {
-  // About a hundred pages: a development server renders each on request.
-  test.setTimeout(180_000);
-  const pages = new Map<string, string>();
-  const read = async (path: string) => {
-    if (!pages.has(path)) {
-      const response = await request.get(path);
-      expect(response.status(), path).toBe(200);
-      pages.set(path, await response.text());
-    }
-    return pages.get(path)!;
-  };
-  for (const path of Object.values(SITE).flat()) await read(path);
-
-  const links = new Set(
-    [...pages].flatMap(([path, html]) =>
-      [...html.matchAll(/<a[^>]* href="(\/[^"]*|#[^"]*)"/g)].map(([, href]) =>
-        (href.startsWith("#") ? path + href : href).replaceAll("&amp;", "&"),
-      ),
-    ),
-  );
-  for (const link of links) {
-    const { pathname, hash } = new URL(link, "https://site.test");
-    // The editor's settings have tests of their own; a picture is a file.
-    const html = pathname.includes(".")
-      ? (await request.get(pathname)).ok()
-        ? `id="${hash.slice(1)}"`
-        : ""
-      : await read(pathname);
-    if (hash) expect(html, link).toContain(`id="${hash.slice(1)}"`);
-    else expect(html, link).not.toBe("");
-  }
-});
-
-for (const [kind, paths] of Object.entries(SITE)) {
-  test(`every page and its titles fit, on a phone or a desktop: ${kind}`, async ({
-    page,
-  }) => {
-    test.setTimeout(120_000);
-    for (const path of paths) {
-      await page.goto(path);
-      for (const width of [320, 360, 390, 640, 768, 1024, 1180, 1280, 1920]) {
-        await page.setViewportSize({ width, height: 800 });
-        const { needs, cut } = await page.evaluate(() => ({
-          needs: document.documentElement.scrollWidth,
-          // A word wider than its column runs over the picture beside it.
-          cut: [...document.querySelectorAll("main .font-display")]
-            .filter((title) => title.scrollWidth > title.clientWidth + 8)
-            .map((title) => title.textContent),
-        }));
-        expect(needs, `${path} at ${width} px`).toBeLessThanOrEqual(width);
-        expect(cut, `${path} at ${width} px`).toEqual([]);
+for (const locale of LOCALES) {
+  test(`no link inside the site is broken (${locale})`, async ({ request }) => {
+    // About a hundred pages: a development server renders each on request.
+    test.setTimeout(180_000);
+    const pages = new Map<string, string>();
+    const read = async (path: string) => {
+      if (!pages.has(path)) {
+        const response = await request.get(path);
+        expect(response.status(), path).toBe(200);
+        pages.set(path, await response.text());
       }
+      return pages.get(path)!;
+    };
+    for (const path of Object.values(SITE).flat()) {
+      await read(localePath(locale, path));
+    }
+
+    const links = new Set(
+      [...pages].flatMap(([path, html]) =>
+        [...html.matchAll(/<a[^>]* href="(\/[^"]*|#[^"]*)"/g)].map(([, href]) =>
+          (href.startsWith("#") ? path + href : href).replaceAll("&amp;", "&"),
+        ),
+      ),
+    );
+    for (const link of links) {
+      const { pathname, hash } = new URL(link, "https://site.test");
+      // The editor's settings have tests of their own; a picture is a file.
+      const html = pathname.includes(".")
+        ? (await request.get(pathname)).ok()
+          ? `id="${hash.slice(1)}"`
+          : ""
+        : await read(pathname);
+      if (hash) expect(html, link).toContain(`id="${hash.slice(1)}"`);
+      else expect(html, link).not.toBe("");
     }
   });
+
+  for (const [kind, paths] of Object.entries(SITE)) {
+    test(`every page and its titles fit, on a phone or a desktop: ${kind} (${locale})`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      for (const path of paths) {
+        const address = localePath(locale, path);
+        await page.goto(address);
+        for (const width of [320, 360, 390, 640, 768, 1024, 1180, 1280, 1920]) {
+          await page.setViewportSize({ width, height: 800 });
+          const { needs, cut } = await page.evaluate(() => ({
+            needs: document.documentElement.scrollWidth,
+            // A word wider than its column runs over the picture beside it.
+            cut: [...document.querySelectorAll("main .font-display")]
+              .filter((title) => title.scrollWidth > title.clientWidth + 8)
+              .map((title) => title.textContent),
+          }));
+          expect(needs, `${address} at ${width} px`).toBeLessThanOrEqual(width);
+          expect(cut, `${address} at ${width} px`).toEqual([]);
+        }
+      }
+    });
+  }
 }
 
 test("an effect's name keeps to its column, beside the pictures", async ({

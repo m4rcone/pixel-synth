@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, use, type Context } from "react";
+import type { DemoTexts } from "@/i18n/en/demo";
 import type { EditorTexts } from "@/i18n/en/editor";
 import type { SiteTexts } from "@/i18n/en/site";
 import type { StudioTexts } from "@/i18n/en/studio";
@@ -27,6 +28,10 @@ export const useLocale = () => useSiteTexts().locale;
 /** On the studio's pages, which share the editor's state. */
 export const StudioContext = createContext<StudioTexts | null>(null);
 export const useStudioTexts = () => useTexts(StudioContext, "studio");
+
+/** On the algorithms' library alone: its error diffusion, slowed down. */
+export const DemoContext = createContext<DemoTexts | null>(null);
+export const useDemoTexts = () => useTexts(DemoContext, "demo");
 
 /** On the editor's page alone: its panel, menus and windows. */
 export const EditorTextsContext = createContext<EditorTexts | null>(null);

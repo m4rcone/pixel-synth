@@ -21,11 +21,10 @@ function shared(
   description: string,
   path: string,
 ): Pick<Metadata, "alternates" | "openGraph" | "twitter"> {
-  const languages = languageAlternates(path);
   return {
     alternates: {
       canonical: localePath(locale, path),
-      ...(languages && { languages }),
+      languages: languageAlternates(path),
     },
     openGraph: {
       title,

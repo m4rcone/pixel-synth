@@ -1,13 +1,12 @@
 import { CookieSettingsButton } from "@/components/analytics-consent";
 import { DitherBand } from "@/components/dither-band";
 import { LanguageLink } from "@/components/language-link";
-import { InEnglish, LocaleLink } from "@/components/locale-link";
+import { LocaleLink } from "@/components/locale-link";
 import { OpenImage } from "@/components/open-image";
 import { Button } from "@/components/ui/button";
 import { focusRing } from "@/components/ui/link-styles";
 import type { Locale } from "@/i18n/locale";
 import { panelTexts, shellTexts } from "@/i18n/pages";
-import { isTranslated } from "@/i18n/paths";
 import { ALGORITHMS } from "@/lib/algorithms";
 import { analyticsEnabled } from "@/lib/analytics";
 import { EFFECTS, effectHref, effectName } from "@/lib/effects";
@@ -97,23 +96,10 @@ const linkClass = cn(
   focusRing,
 );
 
-function FooterAnchor({
-  locale,
-  link,
-  note,
-}: {
-  locale: Locale;
-  link: FooterLink;
-  note?: "none";
-}) {
+function FooterAnchor({ locale, link }: { locale: Locale; link: FooterLink }) {
   if (!link.external) {
     return (
-      <LocaleLink
-        locale={locale}
-        href={link.href}
-        note={note}
-        className={linkClass}
-      >
+      <LocaleLink locale={locale} href={link.href} className={linkClass}>
         {link.label}
       </LocaleLink>
     );
@@ -166,51 +152,33 @@ export function SiteFooter({ locale }: { locale: Locale }) {
       <div className="bg-mat px-page flex flex-col gap-14 pt-14 pb-7 lg:gap-16 lg:pt-18">
         <nav aria-label={t.map}>
           <ul className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-4 xl:grid-cols-7">
-            {columns(locale).map((column) => {
-              // Its title says so, and not each of its links.
-              const inEnglish = column.links.every(
-                ({ href }) => !isTranslated(locale, href),
-              );
-              return (
-                <li
-                  key={column.title}
+            {columns(locale).map((column) => (
+              <li
+                key={column.title}
+                className={cn(
+                  "flex flex-col gap-4",
+                  column.wide && "col-span-2",
+                  column.only === "compact" && "xl:hidden",
+                  column.only === "full" && "max-xl:hidden",
+                )}
+              >
+                {/* A column title, not a heading: the site map stays out of
+                    each page's outline. */}
+                <p className="text-label text-fg">{column.title}</p>
+                <ul
                   className={cn(
-                    "flex flex-col gap-4",
-                    column.wide && "col-span-2",
-                    column.only === "compact" && "xl:hidden",
-                    column.only === "full" && "max-xl:hidden",
+                    "flex flex-col gap-1",
+                    column.wide && "grid grid-cols-2 gap-x-6",
                   )}
                 >
-                  {/* A column title, not a heading: the site map stays out of
-                    each page's outline. */}
-                  <p className="text-label text-fg">
-                    {column.title}
-                    {inEnglish && (
-                      <InEnglish
-                        locale={locale}
-                        className="text-fg-muted font-normal"
-                      />
-                    )}
-                  </p>
-                  <ul
-                    className={cn(
-                      "flex flex-col gap-1",
-                      column.wide && "grid grid-cols-2 gap-x-6",
-                    )}
-                  >
-                    {column.links.map((link) => (
-                      <li key={link.label}>
-                        <FooterAnchor
-                          locale={locale}
-                          link={link}
-                          note={inEnglish ? "none" : undefined}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              );
-            })}
+                  {column.links.map((link) => (
+                    <li key={link.label}>
+                      <FooterAnchor locale={locale} link={link} />
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
           </ul>
         </nav>
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
+import { useSiteTexts } from "@/i18n/texts";
 import { cn } from "@/lib/utils";
 
 export type Tile = {
@@ -44,7 +45,15 @@ const layout = (count: number) =>
  * code; its text is black or white, whichever contrasts more: always at
  * least 4.5:1.
  */
-export function ColorTiles({ name, tiles }: { name: string; tiles: Tile[] }) {
+export function ColorTiles({
+  label,
+  tiles,
+}: {
+  /** "Game Boy colors". */
+  label: string;
+  tiles: Tile[];
+}) {
+  const { copy: t } = useSiteTexts();
   // The last one pressed, for a moment, and whether its code was copied.
   const [pressed, setPressed] = useState<{ index: number; ok: boolean }>();
   const { list, tile } = layout(tiles.length);
@@ -68,10 +77,7 @@ export function ColorTiles({ name, tiles }: { name: string; tiles: Tile[] }) {
 
   return (
     <>
-      <ul
-        aria-label={`${name} colors`}
-        className={cn("border-line grid border-y", list)}
-      >
+      <ul aria-label={label} className={cn("border-line grid border-y", list)}>
         {tiles.map(({ hex, rgb, name, note, light }, index) => (
           // The strong ink is black inside `inverse`, white outside.
           <li key={index} className={cn("grid", light && "inverse")}>
@@ -101,12 +107,12 @@ export function ColorTiles({ name, tiles }: { name: string; tiles: Tile[] }) {
                   few && "max-md:items-end",
                 )}
               >
-                <span className="sr-only">Copy </span>
+                <span className="sr-only">{t.copy} </span>
                 {pressed?.index === index ? (
                   pressed.ok ? (
-                    "Copied"
+                    t.done
                   ) : (
-                    "Not copied"
+                    t.failed
                   )
                 ) : (
                   <span>
@@ -134,9 +140,7 @@ export function ColorTiles({ name, tiles }: { name: string; tiles: Tile[] }) {
       </ul>
       <p role="status" className="sr-only">
         {pressed &&
-          (pressed.ok
-            ? `${tiles[pressed.index].hex} copied`
-            : "The browser blocked the clipboard.")}
+          (pressed.ok ? t.copied(tiles[pressed.index].hex) : t.blocked)}
       </p>
     </>
   );

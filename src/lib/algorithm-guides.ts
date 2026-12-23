@@ -2,15 +2,14 @@
  * Long-form copy of each algorithm page (/algorithms/<slug>). The fact sheet,
  * the weight diagram and the pseudocode come from the catalog and the engine;
  * this holds the prose around them. Keep it true to what the engine does
- * (src/lib/editor/dither.ts, matrices.ts, screen.ts).
+ * (src/lib/editor/dither.ts, matrices.ts, screen.ts). The prose is here in
+ * English; i18n/pt-br/algorithm-guides.ts has it in Portuguese. Unit tests
+ * check the lengths, the links and that the two say the same things.
  */
 
-import {
-  ditheringName,
-  getAlgorithm,
-  type Algorithm,
-  type AlgorithmId,
-} from "@/lib/algorithms";
+import type { Locale } from "@/i18n/locale";
+import { ALGORITHM_WORDS as WORDS_PT_BR } from "@/i18n/pt-br/algorithm-guides";
+import { getAlgorithm, type AlgorithmId } from "@/lib/algorithms";
 import type { FaqEntry, FaqPart } from "@/lib/faq";
 import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
 import { paletteHref } from "@/lib/palette-guides";
@@ -32,6 +31,12 @@ export type AlgorithmGuide = {
   /** Comparison rows: this algorithm first, then three others. */
   compare: { slug: AlgorithmId; look: string }[];
   faq: FaqEntry[];
+};
+
+/** What a language writes of a guide: all of it but the choices behind it. */
+export type AlgorithmWords = Omit<AlgorithmGuide, "compare"> & {
+  /** How each one compared looks, in the guide's order, which names them. */
+  compare: string[];
 };
 
 const algo = (slug: AlgorithmId, text?: string): FaqPart => ({
@@ -1350,15 +1355,20 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
   },
 };
 
-export function getGuide(algorithm: Algorithm): AlgorithmGuide {
-  return ALGORITHM_GUIDES[algorithm.slug];
+/** An algorithm's guide in a language, over the English one's choices. */
+export function getGuide(slug: AlgorithmId, locale: Locale): AlgorithmGuide {
+  const guide = ALGORITHM_GUIDES[slug];
+  if (locale === "en") return guide;
+  const words = WORDS_PT_BR[slug];
+  return {
+    ...words,
+    compare: guide.compare.map(({ slug }, n) => ({
+      slug,
+      look: words.compare[n],
+    })),
+  };
 }
 
 /** What it draws like, in a few words: "Crisp, clean, detailed". */
-export const algorithmTexture = (algorithm: Algorithm) =>
-  getGuide(algorithm).compare[0].look;
-
-/** Page title, before the site name: "Atkinson Dithering: How It Works". */
-export function guideTitle(algorithm: Algorithm) {
-  return `${ditheringName({ name: algorithm.shortName })} Dithering: How It Works`;
-}
+export const algorithmTexture = (slug: AlgorithmId, locale: Locale) =>
+  getGuide(slug, locale).compare[0].look;

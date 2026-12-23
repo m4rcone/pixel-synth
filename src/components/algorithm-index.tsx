@@ -140,7 +140,6 @@ export function AlgorithmIndex({
                   <LocaleLink
                     locale={locale}
                     href={`/algorithms/${entry.slug}`}
-                    note="none"
                     onPointerEnter={(event) =>
                       event.pointerType === "mouse" && look(entry)
                     }

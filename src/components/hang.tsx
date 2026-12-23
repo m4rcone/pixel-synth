@@ -7,7 +7,7 @@ import { focusRing } from "@/components/ui/link-styles";
 import type { Locale } from "@/i18n/locale";
 import { hungPicture } from "@/lib/gallery-wall";
 import { cn } from "@/lib/utils";
-import { workAlt, workCaption } from "@/lib/work-guides";
+import { workAlt, workCaption, workTitle } from "@/lib/work-guides";
 import {
   isAnimated,
   isTransparent,
@@ -83,13 +83,12 @@ export function HungWork({
           <LocaleLink
             locale={locale}
             href={`/gallery/${work.slug}`}
-            note="tag"
             className={cn(
               "group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0",
               focusRing,
             )}
           >
-            {work.title}
+            {workTitle(work, locale)}
           </LocaleLink>
         </Heading>
         <p className="text-fg-muted mt-1 text-sm leading-relaxed">

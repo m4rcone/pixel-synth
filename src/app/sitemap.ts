@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { LOCALES } from "@/i18n/locale";
-import { isTranslated, languageAlternates, localePath } from "@/i18n/paths";
+import { languageAlternates, localePath } from "@/i18n/paths";
 import { ALGORITHMS } from "@/lib/algorithms";
 import { getEffectGuide } from "@/lib/effect-guides";
 import { effectHref, EFFECTS } from "@/lib/effects";
@@ -20,26 +20,20 @@ const cover = (slug: string) => workResult(getWork(slug)!).src;
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const page = (path: string, images: readonly string[] = []) => {
-    const languages = languageAlternates(path);
-    return LOCALES.filter((locale) => isTranslated(locale, path)).map(
-      (locale) => ({
-        url: absoluteUrl(localePath(locale, path)),
-        lastModified: new Date(pageUpdated(path)),
-        ...(languages && {
-          alternates: {
-            languages: Object.fromEntries(
-              Object.entries(languages).map(([language, address]) => [
-                language,
-                absoluteUrl(address),
-              ]),
-            ),
-          },
-        }),
-        ...(images.length > 0 && {
-          images: images.map((image) => absoluteUrl(image)),
-        }),
-      }),
+    const languages = Object.fromEntries(
+      Object.entries(languageAlternates(path)).map(([language, address]) => [
+        language,
+        absoluteUrl(address),
+      ]),
     );
+    return LOCALES.map((locale) => ({
+      url: absoluteUrl(localePath(locale, path)),
+      lastModified: new Date(pageUpdated(path)),
+      alternates: { languages },
+      ...(images.length > 0 && {
+        images: images.map((image) => absoluteUrl(image)),
+      }),
+    }));
   };
   const palettePictures = (presets: readonly { id: string }[]) =>
     presets.map(({ id }) => PALETTE_FIGURES[id as PresetId].src);

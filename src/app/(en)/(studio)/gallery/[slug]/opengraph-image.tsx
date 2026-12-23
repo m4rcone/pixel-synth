@@ -1,9 +1,9 @@
-import { CARD_SIZE, renderCard } from "@/lib/og-card";
-import { recipeColors } from "@/lib/recipe";
-import { getWorkGuide, workCaption } from "@/lib/work-guides";
-import { getWork, workResult, WORKS, workSettings } from "@/lib/works";
+import { galleryTexts } from "@/i18n/pages";
+import { getWork, WORKS } from "@/lib/works";
+import { CARD_SIZE } from "@/lib/og-card";
+import { workPageCard } from "@/lib/og-pages";
 
-export const alt = "A picture from the PixelSynth gallery and its colors";
+export const alt = galleryTexts("en").cardAlt;
 export const size = CARD_SIZE;
 export const contentType = "image/png";
 export const dynamicParams = false;
@@ -18,12 +18,5 @@ export default async function OpengraphImage({
   params: Promise<{ slug: string }>;
 }) {
   const work = getWork((await params).slug)!;
-  const { still, width, height } = workResult(work);
-  const { focus } = getWorkGuide(work.slug);
-  return renderCard({
-    title: work.title,
-    text: `${workCaption(work, "en")}.`,
-    pictures: [{ src: still, width, height, focus }],
-    colors: recipeColors(workSettings(work)),
-  });
+  return workPageCard(work, "en");
 }

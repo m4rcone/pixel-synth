@@ -4,7 +4,7 @@ import { CrispPicture } from "@/components/crisp-picture";
 import { Cover } from "@/components/cover";
 import { StripWork } from "@/components/hang";
 import { AlgorithmLinks, PaletteLinks } from "@/components/library-links";
-import { InEnglish, LocaleLink } from "@/components/locale-link";
+import { LocaleLink } from "@/components/locale-link";
 import { Loop } from "@/components/loop";
 import { OpenImage, PageDrop } from "@/components/open-image";
 import { NextPage } from "@/components/next-page";
@@ -391,17 +391,11 @@ function Related({ locale, guide }: { locale: Locale; guide: EffectGuide }) {
     <PageSection id="related-title" title={t.related}>
       <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2">
         <div>
-          <h3 className="text-section pb-3">
-            {t.algorithms}
-            <InEnglish locale={locale} className="text-fg-muted font-normal" />
-          </h3>
+          <h3 className="text-section pb-3">{t.algorithms}</h3>
           <AlgorithmLinks locale={locale} slugs={guide.algorithms} />
         </div>
         <div>
-          <h3 className="text-section pb-3">
-            {t.palettes}
-            <InEnglish locale={locale} className="text-fg-muted font-normal" />
-          </h3>
+          <h3 className="text-section pb-3">{t.palettes}</h3>
           <PaletteLinks locale={locale} ids={guide.palettes} />
         </div>
       </div>

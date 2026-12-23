@@ -4,9 +4,13 @@
  * which presets each page covers. Keep the facts sourced: the hardware notes
  * follow each system's reference (Pan Docs, NESdev, the PICO-8 manual, IBM's
  * CGA/EGA documentation and TI's TMS9918 datasheet as summarized on
- * Wikipedia); the print pages follow the history of each process.
+ * Wikipedia); the print pages follow the history of each process. The prose
+ * is here in English; i18n/pt-br/palette-guides.ts has it in Portuguese. Unit
+ * tests check the lengths, the links and that the two say the same things.
  */
 
+import type { Locale } from "@/i18n/locale";
+import { PALETTE_WORDS as WORDS_PT_BR } from "@/i18n/pt-br/palette-guides";
 import type { AlgorithmId } from "@/lib/algorithms";
 import type { FaqEntry, FaqPart } from "@/lib/faq";
 import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
@@ -17,16 +21,31 @@ import {
   type PalettePreset,
 } from "@/lib/palettes";
 
+/** URL segment: /palettes/<slug>. Public once shipped; never change one. */
+export type PaletteSlug =
+  | "game-boy"
+  | "pico-8"
+  | "nes"
+  | "commodore-64"
+  | "zx-spectrum"
+  | "cga"
+  | "ega"
+  | "apple-ii"
+  | "msx"
+  | "riso"
+  | "cyanotype"
+  | "newsprint"
+  | "sepia";
+
 export type PaletteGuide = {
-  /** URL segment: /palettes/<slug>. Public once shipped; never change it. */
-  slug: string;
+  slug: PaletteSlug;
   /** Display name: "Game Boy", used as "<name> Palette". */
   name: string;
   /** Meta description, at most 160 characters. */
   description: string;
   intro: string;
-  /** `label` names the hardware row: "Process" for print palettes. */
-  facts: { year: string; hardware: string; label?: "Hardware" | "Process" };
+  /** `kind` is what the second one is: a process, for the print palettes. */
+  facts: { year: string; hardware: string; kind?: "hardware" | "process" };
   /** Presets shown, the first one being the page's own. */
   palettes: {
     id: string;
@@ -42,8 +61,19 @@ export type PaletteGuide = {
   steps: FaqPart[][];
   /** Algorithms shown in the examples, with this palette. */
   examples: AlgorithmId[];
-  related: string[];
+  related: PaletteSlug[];
   faq: FaqEntry[];
+};
+
+/** What a language writes of a guide: all of it but the choices behind it. */
+export type PaletteWords = Omit<
+  PaletteGuide,
+  "slug" | "facts" | "palettes" | "examples" | "related"
+> & {
+  /** Beside the year, in the facts. */
+  hardware: string;
+  /** In the guide's order, which has their presets. */
+  palettes: Omit<PaletteGuide["palettes"][number], "id">[];
 };
 
 const algo = (slug: AlgorithmId, text: string): FaqPart => ({
@@ -847,7 +877,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     facts: {
       year: "1980s",
       hardware: "Riso digital duplicator",
-      label: "Process",
+      kind: "process",
     },
     palettes: [
       {
@@ -932,7 +962,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     facts: {
       year: "1842",
       hardware: "Iron salts and sunlight",
-      label: "Process",
+      kind: "process",
     },
     palettes: [
       {
@@ -1011,7 +1041,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     facts: {
       year: "1880",
       hardware: "Halftone on newsprint",
-      label: "Process",
+      kind: "process",
     },
     palettes: [{ id: "newsprint", names: ["Ink", "Newsprint"] }],
     accuracy:
@@ -1089,7 +1119,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     facts: {
       year: "1880s",
       hardware: "Silver sulfide toning",
-      label: "Process",
+      kind: "process",
     },
     palettes: [
       {
@@ -1161,15 +1191,29 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
   },
 ];
 
-const bySlug = new Map(PALETTE_GUIDES.map((guide) => [guide.slug, guide]));
+const bySlug = new Map<string, PaletteGuide>(
+  PALETTE_GUIDES.map((guide) => [guide.slug, guide]),
+);
 const byPalette = new Map(
   PALETTE_GUIDES.flatMap((guide) =>
     guide.palettes.map(({ id }) => [id, guide] as const),
   ),
 );
 
-export function getPaletteGuide(slug: string) {
-  return bySlug.get(slug);
+/** A page's guide in a language, over the English one's choices. */
+export function getPaletteGuide(
+  slug: string,
+  locale: Locale,
+): PaletteGuide | undefined {
+  const guide = bySlug.get(slug);
+  if (!guide || locale === "en") return guide;
+  const { hardware, palettes, ...words } = WORDS_PT_BR[guide.slug];
+  return {
+    ...guide,
+    ...words,
+    facts: { ...guide.facts, hardware },
+    palettes: guide.palettes.map((entry, n) => ({ ...entry, ...palettes[n] })),
+  };
 }
 
 /** The id of the /palettes section that holds a group: "consoles-computers". */
@@ -1188,10 +1232,6 @@ export function guidePresets(guide: PaletteGuide) {
   ) satisfies { preset: PalettePreset }[];
 }
 
-/** Page title, before the site name. */
-export const paletteGuideTitle = (guide: PaletteGuide) =>
-  `${guide.name} Palette: Hex Codes and Examples`;
-
 /** Lospec-style .hex file: one RRGGBB per line. */
 export function hexFile(preset: PalettePreset) {
   return preset.colors.map((c) => c.slice(1).toUpperCase()).join("\n") + "\n";
@@ -1203,17 +1243,27 @@ export function hexCodes(preset: PalettePreset) {
 }
 
 /** GIMP .gpl file, the format Lospec and most pixel art editors read. */
-export function gplFile(preset: PalettePreset, names?: readonly string[]) {
+export function gplFile(
+  { colors }: PalettePreset,
+  t: {
+    /** The palette's. */
+    name: string;
+    /** Each color's, where they have one. */
+    names?: readonly string[];
+    /** One's without a name, by its place. */
+    color: (index: number) => string;
+  },
+) {
   return [
     "GIMP Palette",
-    `Name: ${preset.name}`,
-    `Columns: ${Math.min(preset.colors.length, 16)}`,
+    `Name: ${t.name}`,
+    `Columns: ${Math.min(colors.length, 16)}`,
     "#",
-    ...preset.colors.map(
+    ...colors.map(
       (color, index) =>
         `${hexToRgb(color)
           .map((v) => String(v).padStart(3))
-          .join(" ")}\t${names?.[index] ?? `Color ${index}`}`,
+          .join(" ")}\t${t.names?.[index] ?? t.color(index)}`,
     ),
     "",
   ].join("\n");

@@ -11,6 +11,7 @@ for (const [library, href] of [
   ["/effects", "/effects/engraving"],
   ["/algorithms", "/algorithms/yliluoma"],
   ["/palettes", "/palettes/nes"],
+  ["/pt-br/galeria", "/pt-br/galeria/tiger"],
 ]) {
   test(`Back returns to the link that was followed: ${library}`, async ({
     page,

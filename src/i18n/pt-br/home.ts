@@ -91,7 +91,7 @@ export const HOME: HomeTexts = {
   palettes: {
     title: `${spellNumberCapital(PALETTE_PRESETS.length, "f")} paletas, ou as cores que você quiser`,
     presets:
-      "As cores de consoles, computadores domésticos e processos de impressão. A biblioteca de paletas, por enquanto em inglês, conta de onde cada uma vem e traz os códigos hex para copiar.",
+      "As cores de consoles, computadores domésticos e processos de impressão. A biblioteca de paletas conta de onde cada uma vem e traz os códigos hex para copiar.",
     own: `O editor também aceita de ${MIN_PALETTE_COLORS} a ${MAX_PALETTE_COLORS} cores tiradas da sua imagem, de uma lista de códigos hex ou de um arquivo de paleta baixado do Lospec.`,
   },
 
@@ -130,7 +130,7 @@ export const HOME: HomeTexts = {
 
   algorithms: {
     title: `${ALGORITHMS.length} algoritmos no mesmo rosto`,
-    text: "O dithering decide quais pixels recebem tinta, e cada algoritmo decide de um jeito. Cada um tem uma página que mostra como funciona, por enquanto em inglês.",
+    text: "O dithering decide quais pixels recebem tinta, e cada algoritmo decide de um jeito. A página de cada um mostra como ele funciona.",
     open: "Abrir no editor",
   },
 

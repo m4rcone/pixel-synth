@@ -1,20 +1,27 @@
 import { isValidElement } from "react";
 import { describe, expect, it } from "vitest";
+import { DEMO as DEMO_EN } from "@/i18n/en/demo";
 import { EDITOR as EDITOR_EN } from "@/i18n/en/editor";
 import { STUDIO as STUDIO_EN } from "@/i18n/en/studio";
 import type { Locale } from "@/i18n/locale";
 import {
+  algorithmTexts,
   effectTexts,
+  galleryTexts,
   homeTexts,
+  methodTexts,
+  paletteTexts,
   panelTexts,
   privacyTexts,
   recipeTexts,
   shellTexts,
   siteTexts,
 } from "@/i18n/pages";
+import { DEMO as DEMO_PT_BR } from "@/i18n/pt-br/demo";
 import { EDITOR as EDITOR_PT_BR } from "@/i18n/pt-br/editor";
-import { WORK_SHOWS } from "@/i18n/pt-br/works";
 import { STUDIO as STUDIO_PT_BR } from "@/i18n/pt-br/studio";
+import { WORK_TITLES } from "@/i18n/pt-br/work-titles";
+import { WORK_WORDS } from "@/i18n/pt-br/works";
 import { WORK_GUIDES } from "@/lib/work-guides";
 import { WORKS } from "@/lib/works";
 
@@ -22,9 +29,14 @@ import { WORKS } from "@/lib/works";
 const DICTIONARIES: [name: string, english: unknown, portuguese: unknown][] = [
   ["editor's", EDITOR_EN, EDITOR_PT_BR],
   ["studio's", STUDIO_EN, STUDIO_PT_BR],
+  ["demo's", DEMO_EN, DEMO_PT_BR],
   ...Object.entries({
+    "algorithms'": algorithmTexts,
     "effects'": effectTexts,
+    "gallery's": galleryTexts,
     "home's": homeTexts,
+    "methods'": methodTexts,
+    "palettes'": paletteTexts,
     "panel's": panelTexts,
     "privacy page's": privacyTexts,
     "recipes'": recipeTexts,
@@ -57,12 +69,12 @@ const SAME = new Set([
   ...["Bayer 2×2", "Bayer 4×4", "Bayer 8×8", "Yliluoma", "Void-and-Cluster"],
   ...["Game Boy", "Game Boy Pocket", "PICO-8", "Apple II hi-res", "CGA", "EGA"],
   ...["ZX Spectrum", "Commodore 64", "MSX", "NES", "Google Analytics"],
-  ...["ASCII", "CMYK", "PNG", "SVG", "GIF", "(GIF)"],
+  ...["ASCII", "CMYK", "PNG", "SVG", "GIF", "(GIF)", "CC0", "Sobel, 3×3"],
   "google-analytics",
   "Game Boy · Bayer 4×4 · 160 × 144",
   // Words Portuguese shares, or took from English.
-  ...["1-bit", "Pixel art", "Pixels", "Zoom", "Site", "Editor"],
-  ...["Original", "Magenta", "mm", "cm"],
+  ...["1-bit", "Pixel art", "Pixels", "pixel", "Zoom", "Site", "Editor"],
+  ...["Original", "Magenta", "Hardware", "mm", "cm"],
   // Keys.
   ...["Command", "Control", "Shift"],
 ]);
@@ -94,12 +106,15 @@ describe.each(DICTIONARIES)("the %s texts", (_, english, portuguese) => {
 });
 
 describe("the gallery's pictures", () => {
-  it("are described in every language", () => {
+  it("have a title and a description in every language", () => {
     const slugs = WORKS.map(({ slug }) => slug).sort();
-    expect(Object.keys(WORK_GUIDES).sort()).toEqual(slugs);
-    expect(Object.keys(WORK_SHOWS).sort()).toEqual(slugs);
+    for (const words of [WORK_GUIDES, WORK_WORDS, WORK_TITLES]) {
+      expect(Object.keys(words).sort()).toEqual(slugs);
+    }
     for (const slug of slugs) {
-      expect(WORK_SHOWS[slug], slug).not.toBe(WORK_GUIDES[slug].shows);
+      const { shows, blurb } = WORK_WORDS[slug];
+      expect(shows, slug).not.toBe(WORK_GUIDES[slug].shows);
+      expect(blurb, slug).not.toBe(WORK_GUIDES[slug].blurb);
     }
   });
 });

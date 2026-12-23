@@ -6,7 +6,6 @@ import { useCommandKey } from "@/hooks/use-command-key";
 import type { EditorTexts } from "@/i18n/en/editor";
 import { useEditorTexts, useLocale } from "@/i18n/texts";
 import { bugReportUrl, FEATURE_IDEA_URL } from "@/lib/feedback";
-import { BAR_ROOM } from "@/lib/nav";
 import { LanguageLink } from "@/components/language-link";
 import {
   Popover,
@@ -106,12 +105,7 @@ export function HelpPopover() {
         </dl>
         <FeedbackLinks />
         {/* In a narrower bar the image's menu has it, with the places. */}
-        <div
-          className={cn(
-            "border-line mt-4 border-t pt-3",
-            BAR_ROOM[locale].places,
-          )}
-        >
+        <div className="border-line mt-4 border-t pt-3 max-lg:hidden">
           <LanguageLink locale={locale} className={linkClass} />
         </div>
       </PopoverContent>

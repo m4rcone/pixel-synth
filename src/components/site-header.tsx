@@ -6,7 +6,7 @@ import { MobileNav } from "@/components/mobile-nav";
 import { Button } from "@/components/ui/button";
 import { focusRing } from "@/components/ui/link-styles";
 import type { Locale } from "@/i18n/locale";
-import { BAR, BAR_ROOM, navItems, type NavId } from "@/lib/nav";
+import { BAR, navItems, type NavId } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 /**
@@ -35,7 +35,6 @@ export function NavLinks({
               <LocaleLink
                 locale={locale}
                 href={item.href}
-                note="tag"
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex h-9 items-center gap-2 rounded-md px-2 text-sm font-medium transition-colors",
@@ -96,16 +95,14 @@ export function SiteHeader({
         {tools && (
           <span
             aria-hidden="true"
-            className={cn("bg-line mx-2 h-5 w-px", BAR_ROOM[locale].places)}
+            className="bg-line mx-2 h-5 w-px max-lg:hidden"
           />
         )}
         <NavLinks
           locale={locale}
           current={current}
           tight={tools}
-          className={
-            tools ? BAR_ROOM[locale].places : "max-md:hidden md:ml-4 lg:ml-8"
-          }
+          className={tools ? "max-lg:hidden" : "max-md:hidden md:ml-4 lg:ml-8"}
         />
         <div className="xs:gap-1 flex min-w-0 flex-1 items-center justify-end gap-0.5 sm:gap-2">
           {children ?? (

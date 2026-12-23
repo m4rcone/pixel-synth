@@ -67,7 +67,6 @@ export function MobileNav({
                   <LocaleLink
                     locale={locale}
                     href={item.href}
-                    note="tag"
                     aria-current={active ? "page" : undefined}
                     onClick={() => setOpen(false)}
                     className={cn(row, active ? "text-fg" : "text-fg-muted")}

@@ -71,11 +71,14 @@ const KEPT = "sectionFilter";
  */
 export function SectionFilterBar({
   label,
+  all,
   options,
   total,
 }: {
   /** Accessible name of the toggles: "Show algorithms". */
   label: string;
+  /** The one that shows every section. */
+  all: string;
   options: FilterOption[];
   /** Shown beside All. */
   total?: number;
@@ -106,7 +109,7 @@ export function SectionFilterBar({
         className="pl-page pr-page flex min-w-0 flex-1 gap-2 overflow-x-auto py-4"
       >
         <Chip pressed={!selected} onClick={() => pick(null)}>
-          All {total !== undefined && <Count>{total}</Count>}
+          {all} {total !== undefined && <Count>{total}</Count>}
         </Chip>
         {options.map((option) => (
           <Chip

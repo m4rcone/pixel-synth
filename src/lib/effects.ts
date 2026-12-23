@@ -1,5 +1,5 @@
 import type { Locale } from "@/i18n/locale";
-import { localePath } from "@/i18n/paths";
+import { slugFrom, slugIn } from "@/i18n/paths";
 
 /**
  * The effects the site presents, in the order it lists them: what people
@@ -40,7 +40,7 @@ export const effectHref = (id: EffectId) => `/effects/${id}`;
 
 /** The last part of an effect's address in a language. */
 export const effectSlug = (id: EffectId, locale: Locale) =>
-  localePath(locale, effectHref(id)).split("/").at(-1)!;
+  slugIn(locale, effectHref(id));
 
 export const effectBySlug = (slug: string, locale: Locale) =>
-  EFFECTS.find(({ id }) => effectSlug(id, locale) === slug);
+  getEffect(slugFrom(locale, "/effects", slug));

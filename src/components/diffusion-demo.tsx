@@ -5,6 +5,8 @@ import { Pause, Play } from "lucide-react";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
+import type { DemoTexts } from "@/i18n/en/demo";
+import { useDemoTexts } from "@/i18n/texts";
 
 const COLUMNS = 48;
 const ROWS = 32;
@@ -17,13 +19,13 @@ const END = PIXELS + 1.6 * SPEED;
 const SAMPLES = 4;
 
 type Kernel = {
-  id: string;
-  name: string;
+  id: keyof DemoTexts["notes"];
+  /** Its author's; without one, the texts name it. */
+  name?: string;
   short?: string;
   divisor: number;
   /** [dx, dy, weight]: the share of the error each neighbor gets. */
   taps: [number, number, number][];
-  note: string;
 };
 
 const KERNELS: Kernel[] = [
@@ -37,7 +39,6 @@ const KERNELS: Kernel[] = [
       [0, 1, 5],
       [1, 1, 1],
     ],
-    note: "The error’s share for each neighbor: all of it is passed on.",
   },
   {
     id: "atkinson",
@@ -51,7 +52,6 @@ const KERNELS: Kernel[] = [
       [1, 1, 1],
       [0, 2, 1],
     ],
-    note: "Six eighths of the error go on, the rest is dropped: lighter, crisper tones.",
   },
   {
     id: "jarvis-judice-ninke",
@@ -72,14 +72,11 @@ const KERNELS: Kernel[] = [
       [1, 2, 3],
       [2, 2, 1],
     ],
-    note: "Twelve neighbors on three rows share the error: smoother, slower.",
   },
   {
     id: "none",
-    name: "None",
     divisor: 1,
     taps: [],
-    note: "Nothing is passed on: each pixel is rounded alone, and the shading breaks into flat shapes.",
   },
 ];
 
@@ -173,6 +170,8 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
  * motion); the scrubber steps through it.
  */
 export function DiffusionDemo({ children }: { children?: ReactNode }) {
+  const t = useDemoTexts();
+  const nameOf = ({ name = t.none }: Kernel) => name;
   const reducedMotion = usePrefersReducedMotion();
   const [kernelId, setKernelId] = useState(KERNELS[0].id);
   const kernel = KERNELS.find((k) => k.id === kernelId) ?? KERNELS[0];
@@ -288,15 +287,20 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
   }
   const position =
     done < PIXELS
-      ? `Row ${Math.floor(done / COLUMNS) + 1} of ${ROWS}, pixel ${(done % COLUMNS) + 1} of ${COLUMNS}`
-      : `All ${PIXELS} pixels done`;
+      ? t.place(
+          Math.floor(done / COLUMNS) + 1,
+          ROWS,
+          (done % COLUMNS) + 1,
+          COLUMNS,
+        )
+      : t.finished(PIXELS);
 
   return (
     <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
       <div className="@container flex flex-col gap-6 lg:col-span-5">
         {children}
         <Segmented
-          label="Error diffusion"
+          label={t.kernels}
           options={KERNELS.map((k) => ({
             value: k.id,
             // The full name where the column holds it (not on phones, nor
@@ -307,7 +311,7 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
                 <span className="@md:hidden">{k.short}</span>
               </>
             ) : (
-              k.name
+              nameOf(k)
             ),
           }))}
           value={kernel.id}
@@ -316,12 +320,12 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
             // Playing, the scan starts over; paused, the result shows.
             setStep(playing ? 0 : PIXELS);
           }}
-          className="self-start max-sm:w-full"
+          className="max-xs:*:px-1.5 self-start max-sm:w-full"
         />
         <div className="flex flex-wrap items-start gap-5">
-          <KernelGrid kernel={kernel} />
+          <KernelGrid kernel={kernel} pixel={t.pixel} />
           <p className="text-fg-muted max-w-56 text-sm leading-relaxed">
-            {kernel.note}
+            {t.notes[kernel.id]}
           </p>
         </div>
       </div>
@@ -330,14 +334,18 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
         <canvas
           ref={canvas}
           role="img"
-          aria-label={`A shaded sphere, ${COLUMNS} by ${ROWS} pixels, dithered with ${kernel.name}: ${done} of ${PIXELS} pixels done.`}
+          aria-label={t.picture(
+            { columns: COLUMNS, rows: ROWS },
+            nameOf(kernel),
+            done,
+          )}
           className="pixelated aspect-3/2 w-full"
         />
         <div className="flex items-center gap-4">
           <Button
             variant="quiet"
             size="icon-sm"
-            aria-label={playing ? "Pause the scan" : "Play the scan"}
+            aria-label={playing ? t.pause : t.play}
             onClick={() => {
               if (!playing && done >= PIXELS) setStep(0);
               setChoice(!playing);
@@ -353,7 +361,7 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
           {/* Native, so the page doesn't load the slider's script. */}
           <input
             type="range"
-            aria-label="Pixels scanned"
+            aria-label={t.scanned}
             min={0}
             max={PIXELS}
             step={1}
@@ -369,8 +377,8 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
           <span>{position}</span>
           <span>
             {done > 0
-              ? `Brightness ${percent(toneIn / done)} in, ${percent(toneOut / done)} out`
-              : "Brightness – in, – out"}
+              ? t.brightness(percent(toneIn / done), percent(toneOut / done))
+              : t.brightness("–", "–")}
           </span>
         </figcaption>
       </figure>
@@ -379,7 +387,13 @@ export function DiffusionDemo({ children }: { children?: ReactNode }) {
 }
 
 /** The kernel's footprint: the pixel, done neighbors and each one's share. */
-function KernelGrid({ kernel }: { kernel: Kernel }) {
+function KernelGrid({
+  kernel,
+  pixel: name,
+}: {
+  kernel: Kernel;
+  pixel: string;
+}) {
   const xs = kernel.taps.map(([dx]) => dx);
   const ys = kernel.taps.map(([, dy]) => dy);
   const left = Math.min(0, ...xs);
@@ -402,7 +416,7 @@ function KernelGrid({ kernel }: { kernel: Kernel }) {
                 : "bg-well size-12"
           }
         >
-          {pixel ? "pixel" : tap ? `${tap[2]}/${kernel.divisor}` : null}
+          {pixel ? name : tap ? `${tap[2]}/${kernel.divisor}` : null}
         </span>,
       );
     }

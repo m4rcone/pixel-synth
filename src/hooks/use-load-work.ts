@@ -17,7 +17,7 @@ const TYPES = { jpg: "image/jpeg", png: "image/png", gif: "image/gif" };
  */
 export function useLoadWork() {
   const { openImage, setError } = useEditorActions();
-  const { problems } = useEditorTexts();
+  const { problems, workTitle } = useEditorTexts();
   const [loading, setLoading] = useState<string | null>(null);
 
   const loadWork = useCallback(
@@ -60,12 +60,13 @@ export function useLoadWork() {
           });
         }
       } catch (error) {
-        setError(loadErrorMessage(error, problems, problems.work(work.title)));
+        const failed = problems.work(workTitle(work));
+        setError(loadErrorMessage(error, problems, failed));
       } finally {
         setLoading(null);
       }
     },
-    [openImage, setError, problems],
+    [openImage, setError, problems, workTitle],
   );
 
   return { loadWork, loading };

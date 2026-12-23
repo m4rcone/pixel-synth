@@ -6,6 +6,7 @@ import { Divider, within } from "@/components/compare";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
+import { useSiteTexts } from "@/i18n/texts";
 import { pictureUrl } from "@/lib/picture-url";
 import { cn } from "@/lib/utils";
 
@@ -15,14 +16,9 @@ type Picture = {
   still: string;
 };
 
-type View = "original" | "split" | "result";
-
 /** The editor's own three. */
-const VIEWS = [
-  { value: "original", label: "Original" },
-  { value: "split", label: "Split" },
-  { value: "result", label: "Result" },
-] as const;
+const VIEWS = ["original", "split", "result"] as const;
+type View = (typeof VIEWS)[number];
 
 /**
  * A work as the editor shows an image: whole on the mat, at the largest
@@ -54,6 +50,7 @@ export function WorkViewer({
   alt: string;
   originalAlt: string;
 }) {
+  const { compare, playAnimation, pauseAnimation } = useSiteTexts();
   const [view, setView] = useState<View>("result");
   const [split, setSplit] = useState(50);
   const [dragging, setDragging] = useState(false);
@@ -159,8 +156,8 @@ export function WorkViewer({
       </div>
       <div className="border-line flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-y px-4 py-2 lg:border-b-0">
         <Segmented
-          label="Compare"
-          options={VIEWS}
+          label={compare.views}
+          options={VIEWS.map((value) => ({ value, label: compare[value] }))}
           value={view}
           onChange={setView}
           className="w-auto"
@@ -169,7 +166,7 @@ export function WorkViewer({
           <Button
             variant="quiet"
             size="icon"
-            aria-label={playing ? "Pause the animation" : "Play the animation"}
+            aria-label={playing ? pauseAnimation : playAnimation}
             onClick={() => setChoice(!playing)}
           >
             {playing ? (
@@ -184,7 +181,9 @@ export function WorkViewer({
           {shown !== null && (
             <span className="max-sm:hidden">
               {" "}
-              at {shown >= 1 ? `${shown}×` : `${Math.round(shown * 100)}%`}
+              {compare.at(
+                shown >= 1 ? `${shown}×` : `${Math.round(shown * 100)}%`,
+              )}
             </span>
           )}
         </p>

@@ -240,7 +240,7 @@ function WorkButton({
   busy: boolean;
   onClick: () => void;
 }) {
-  const { start } = useEditorTexts();
+  const { start, workTitle } = useEditorTexts();
   return (
     <button
       type="button"
@@ -269,7 +269,7 @@ function WorkButton({
               aria-hidden="true"
             />
           )}
-          {loading ? start.loading : work.title}
+          {loading ? start.loading : workTitle(work)}
         </span>
         {/* Wraps between its parts, never inside a size like "160 × 144". */}
         <span className="text-readout text-fg-muted">

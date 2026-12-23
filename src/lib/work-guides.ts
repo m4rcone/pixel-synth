@@ -1,18 +1,35 @@
 /**
  * The gallery's copy: what each picture shows, who made it, where it comes
  * from, and what its recipe does. The recipes live in works.ts and read
- * themselves out in the editor's words (recipe.ts); unit tests check that
- * every work has its entry here and that credits link to their source.
+ * themselves out in the editor's words (recipe.ts). The words are here in
+ * English; i18n/pt-br/works.ts has them in Portuguese. Unit tests check that
+ * every work has its entry in both and that credits link to their source.
  */
 
 import type { Focus } from "@/components/crisp-picture";
 import type { Locale } from "@/i18n/locale";
-import { WORK_SHOWS as SHOWS_PT_BR } from "@/i18n/pt-br/works";
+import { WORK_TITLES as TITLES_PT_BR } from "@/i18n/pt-br/work-titles";
+import { WORK_WORDS as WORDS_PT_BR } from "@/i18n/pt-br/works";
 import { recipeCaption } from "@/lib/recipe";
 import { siteConfig } from "@/lib/site-config";
 import { workSettings, type Work } from "@/lib/works";
 
-export type Credit = { name: string; href: string };
+/** Where a picture, or a model in it, comes from. */
+export type SourceSite =
+  | "polyHaven"
+  | "met"
+  | "nasa"
+  | "commons"
+  | "stocksnap"
+  | "rawpixel";
+
+/** A page there. Each language names it: `sources` in i18n's gallery.ts. */
+export type Credit = {
+  site: SourceSite;
+  /** A model's own name, or a picture's number in a collection. */
+  name: string;
+  href: string;
+};
 
 export type WorkGuide = {
   /** Who made the picture, and when. */
@@ -31,36 +48,45 @@ export type WorkGuide = {
   focus?: Focus;
 };
 
+/** What a language writes of a work: the rest is the same in all of them. */
+export type WorkWords = Pick<WorkGuide, "by" | "shows" | "blurb">;
+
 /** A scene built and rendered in 3D for this site. */
 const MADE_HERE = `Made for ${siteConfig.name}`;
 
 const model = (name: string, id: string): Credit => ({
-  name: `${name}, a 3D model from Poly Haven`,
+  site: "polyHaven",
+  name,
   href: `https://polyhaven.com/a/${id}`,
 });
 
 const met = (id: number): Credit => ({
-  name: `The Met, ${id}`,
+  site: "met",
+  name: String(id),
   href: `https://www.metmuseum.org/art/collection/search/${id}`,
 });
 
 const nasa = (id: string): Credit => ({
-  name: `NASA Image Library, ${id}`,
+  site: "nasa",
+  name: id,
   href: `https://images.nasa.gov/details/${id}`,
 });
 
 const commons = (file: string): Credit => ({
-  name: "Wikimedia Commons",
+  site: "commons",
+  name: "",
   href: `https://commons.wikimedia.org/wiki/File:${file}`,
 });
 
 const stocksnap = (page: string): Credit => ({
-  name: "StockSnap",
+  site: "stocksnap",
+  name: "",
   href: `https://stocksnap.io/photo/${page}`,
 });
 
 const rawpixel = (page: string): Credit => ({
-  name: "rawpixel",
+  site: "rawpixel",
+  name: "",
   href: `https://www.rawpixel.com/image/${page}`,
 });
 
@@ -436,13 +462,20 @@ export const WORK_GUIDES: Record<string, WorkGuide> = {
 };
 
 /** The copy of a work's page; every work has one (checked by a unit test). */
-export function getWorkGuide(slug: string): WorkGuide {
-  return WORK_GUIDES[slug];
+export function getWorkGuide(slug: string, locale: Locale): WorkGuide {
+  const guide = WORK_GUIDES[slug];
+  return locale === "en" ? guide : { ...guide, ...WORDS_PT_BR[slug] };
 }
+
+export const workTitle = ({ slug, title }: Work, locale: Locale) =>
+  locale === "en" ? title : TITLES_PT_BR[slug];
 
 /** What a work's picture shows, in the page's language. */
 export const workShows = (slug: string, locale: Locale) =>
-  locale === "en" ? WORK_GUIDES[slug].shows : SHOWS_PT_BR[slug];
+  getWorkGuide(slug, locale).shows;
+
+/** The part of a work a tight crop keeps. */
+export const workFocus = (slug: string) => WORK_GUIDES[slug].focus;
 
 /** The recipe of a work in one phrase, for captions. */
 export const workCaption = (work: Work, locale: Locale) =>

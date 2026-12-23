@@ -44,7 +44,6 @@ export function AlgorithmLinks({
             <LocaleLink
               locale={locale}
               href={`/algorithms/${slug}`}
-              note="none"
               className={row}
             >
               <span
@@ -82,12 +81,7 @@ export function PaletteLinks({
         const { colors } = getPalettePreset(id)!;
         return (
           <li key={id}>
-            <LocaleLink
-              locale={locale}
-              href={paletteHref(id)}
-              note="none"
-              className={row}
-            >
+            <LocaleLink locale={locale} href={paletteHref(id)} className={row}>
               <span
                 aria-hidden="true"
                 className="shrink-0"

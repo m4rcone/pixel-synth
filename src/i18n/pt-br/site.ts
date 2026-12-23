@@ -17,11 +17,16 @@ export const SITE: SiteTexts = {
     original: "Original",
     result: "Resultado",
     value: (percent) => `${percent}% do original`,
+    views: "Comparar",
+    split: "Dividir",
+    at: (scale) => `em ${scale}`,
   },
 
   strip: { back: "Obras anteriores", on: "Mais obras" },
 
   copy: {
+    copy: "Copiar",
+    copied: (code) => `${code} copiado`,
     done: "Copiado",
     failed: "Não copiou",
     blocked: "O navegador bloqueou a área de transferência.",

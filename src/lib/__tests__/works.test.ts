@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { LOCALES } from "@/i18n/locale";
+import { galleryTexts } from "@/i18n/pages";
 import { getAlgorithm } from "@/lib/algorithms";
 import { decodeSettings, encodeSettings } from "@/lib/editor/share";
 import { DEFAULT_SETTINGS } from "@/lib/editor/settings";
 import { isPaletteId } from "@/lib/palettes";
 import { getEffect } from "@/lib/effects";
-import { WORK_GUIDES } from "@/lib/work-guides";
+import { siteConfig } from "@/lib/site-config";
+import {
+  getWorkGuide,
+  WORK_GUIDES,
+  workAlt,
+  workTitle,
+} from "@/lib/work-guides";
 import {
   CARD_BOX,
   getWork,
@@ -122,25 +130,61 @@ describe("gallery works", () => {
   });
 });
 
-describe("gallery copy", () => {
-  it("has a guide for every work and no other", () => {
+describe.each(LOCALES)("gallery copy (%s)", (locale) => {
+  const t = galleryTexts(locale);
+
+  // Search engines truncate longer snippets.
+  it("fits each title and description in a search snippet", () => {
+    const { index } = t;
+    const pages = [
+      { title: index.title, description: index.description },
+      ...WORKS.map((work) => ({
+        title: t.title(
+          workTitle(work, locale),
+          getEffect(work.effect)!.name[locale],
+        ),
+        description: t.description(workAlt(work, locale)),
+      })),
+    ];
+    for (const { title, description } of pages) {
+      expect(`${title} | ${siteConfig.name}`.length, title).toBeLessThanOrEqual(
+        60,
+      );
+      expect(description.length, description).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it("credits each picture, with a license for what others made", () => {
+    for (const { slug } of WORKS) {
+      const guide = getWorkGuide(slug, locale);
+      expect(guide.by, slug).not.toBe("");
+      for (const { site, name, href } of guide.sources) {
+        expect(t.sources[site](name), slug).toMatch(/\p{L}$|\d$/u);
+        expect(href, slug).toMatch(/^https:\/\//);
+      }
+      expect(guide.license !== undefined, slug).toBe(guide.sources.length > 0);
+      if (guide.license) expect(t.licenses[guide.license], slug).toBeTruthy();
+    }
+  });
+
+  it("says what each shows, and how it was made", () => {
+    for (const { slug } of WORKS) {
+      const { shows, blurb } = getWorkGuide(slug, locale);
+      expect(shows, slug).toMatch(/^[\p{Lu}0-9].*[^.]$/u);
+      expect(blurb.length, slug).toBeGreaterThan(40);
+      expect(blurb.length, slug).toBeLessThanOrEqual(260);
+    }
+  });
+});
+
+describe("the gallery's sources", () => {
+  it("are a guide for every work and no other", () => {
     expect(Object.keys(WORK_GUIDES).sort()).toEqual(
       WORKS.map((work) => work.slug).sort(),
     );
   });
 
-  it("credits each picture, with a license for what others made", () => {
-    for (const [slug, guide] of Object.entries(WORK_GUIDES)) {
-      expect(guide.by, slug).not.toBe("");
-      for (const { name, href } of guide.sources) {
-        expect(name, slug).not.toBe("");
-        expect(href, slug).toMatch(/^https:\/\//);
-      }
-      expect(guide.license !== undefined, slug).toBe(guide.sources.length > 0);
-    }
-  });
-
-  it("comes from the collections the gallery names", () => {
+  it("are the collections the gallery names", () => {
     const hosts = new Set(
       Object.values(WORK_GUIDES).flatMap(({ sources }) =>
         sources.map(({ href }) => new URL(href).hostname),
@@ -154,14 +198,6 @@ describe("gallery copy", () => {
       "www.metmuseum.org",
       "www.rawpixel.com",
     ]);
-  });
-
-  it("says what each shows, and how it was made", () => {
-    for (const [slug, { shows, blurb }] of Object.entries(WORK_GUIDES)) {
-      expect(shows, slug).toMatch(/^[A-Z0-9].*[^.]$/);
-      expect(blurb.length, slug).toBeGreaterThan(40);
-      expect(blurb.length, slug).toBeLessThanOrEqual(260);
-    }
   });
 
   // The editor lists its three starters with it.

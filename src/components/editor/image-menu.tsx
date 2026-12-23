@@ -12,7 +12,7 @@ import {
   type SourceImage,
 } from "@/lib/editor/load-image";
 import { renderSize } from "@/lib/editor/settings";
-import { BAR_ROOM, navItems } from "@/lib/nav";
+import { navItems, PILL_ROOM } from "@/lib/nav";
 import { LanguageLink } from "@/components/language-link";
 import { LocaleLink } from "@/components/locale-link";
 import {
@@ -48,7 +48,7 @@ const item = cn(
 /**
  * The file pill: the image's name and sizes. It shrinks, truncating the
  * name, to leave the logo and links room; from lg it sits halfway between
- * them and the tools, and where there is room (BAR_ROOM) at the bar's
+ * them and the tools, and where there is room (PILL_ROOM) at the bar's
  * center, narrow enough to clear the links (wider from 2xl, where the center
  * is farther from them).
  */
@@ -88,7 +88,7 @@ export function ImageMenu() {
             type="button"
             className={cn(
               iconButton,
-              source && [pill, BAR_ROOM[locale].center],
+              source && [pill, PILL_ROOM[locale].center],
             )}
           >
             <Ellipsis
@@ -105,7 +105,7 @@ export function ImageMenu() {
                 <span
                   className={cn(
                     "text-readout text-fg-muted shrink-0",
-                    BAR_ROOM[locale].sizes,
+                    PILL_ROOM[locale].sizes,
                   )}
                 >
                   {source.pixels.width} × {source.pixels.height}
@@ -128,20 +128,12 @@ export function ImageMenu() {
         >
           <nav
             aria-label={menu.site}
-            className={cn(
-              "border-line mb-1.5 border-b pb-1.5",
-              BAR_ROOM[locale].menuPlaces,
-            )}
+            className="border-line mb-1.5 border-b pb-1.5 lg:hidden"
           >
             <ul>
               {navItems(locale).map((link) => (
                 <li key={link.id}>
-                  <LocaleLink
-                    locale={locale}
-                    href={link.href}
-                    note="tag"
-                    className={item}
-                  >
+                  <LocaleLink locale={locale} href={link.href} className={item}>
                     {link.label}
                   </LocaleLink>
                 </li>

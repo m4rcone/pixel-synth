@@ -26,11 +26,17 @@ export const SITE = {
     original: "Original",
     result: "Result",
     value: (percent: number) => `${percent}% original`,
+    /** The editor's three views, on a gallery work. */
+    views: "Compare",
+    split: "Split",
+    at: (scale: string) => `at ${scale}`,
   },
 
   strip: { back: "Previous works", on: "More works" },
 
   copy: {
+    copy: "Copy",
+    copied: (code: string) => `${code} copied`,
     done: "Copied",
     failed: "Not copied",
     blocked: "The browser blocked the clipboard.",

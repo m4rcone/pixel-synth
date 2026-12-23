@@ -68,6 +68,14 @@ test.describe("accessibility", () => {
     "/pt-br/efeitos",
     "/pt-br/efeitos/reticula",
     "/pt-br/efeitos/gif-com-dithering",
+    "/pt-br/algoritmos",
+    "/pt-br/algoritmos/pontos-aglomerados",
+    "/pt-br/algoritmos/ostromoukhov",
+    "/pt-br/algoritmos/ascii-com-contornos",
+    "/pt-br/paletas",
+    "/pt-br/paletas/game-boy",
+    "/pt-br/galeria",
+    "/pt-br/galeria/horse-in-motion",
     "/pt-br/privacidade",
   ]) {
     test(`has no axe violations on ${route}`, async ({ page }) => {
@@ -97,6 +105,9 @@ test.describe("accessibility", () => {
       "/pt-br",
       "/pt-br/efeitos",
       "/pt-br/efeitos/risografia",
+      "/pt-br/algoritmos/atkinson",
+      "/pt-br/paletas/riso",
+      "/pt-br/galeria/v8",
       "/pt-br/privacidade",
       "/pt-br/nao-existe",
     ]) {

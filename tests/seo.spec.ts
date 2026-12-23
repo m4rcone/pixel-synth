@@ -1,41 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { LANG, LOCALES, localeOf } from "../src/i18n/locale";
-import {
-  englishPath,
-  isTranslated,
-  languageAlternates,
-  localePath,
-  TRANSLATED_PATHS,
-} from "../src/i18n/paths";
-import { ALGORITHMS } from "../src/lib/algorithms";
-import { EFFECTS } from "../src/lib/effects";
-import { PALETTE_GUIDES } from "../src/lib/palette-guides";
+import { englishPath, languageAlternates, localePath } from "../src/i18n/paths";
+import { PAGES } from "../src/lib/__tests__/site-pages";
 import { pictureUrl } from "../src/lib/picture-url";
 import { siteConfig } from "../src/lib/site-config";
 import VERSIONS from "../src/data/picture-versions.json";
-import { WORKS } from "../src/lib/works";
 
-/** Every page, by its English address. */
-const PAGES = [
-  "/",
-  "/editor",
-  "/effects",
-  "/algorithms",
-  "/palettes",
-  "/gallery",
-  "/privacy",
-  ...EFFECTS.map((effect) => `/effects/${effect.id}`),
-  ...ALGORITHMS.map((algorithm) => `/algorithms/${algorithm.slug}`),
-  ...PALETTE_GUIDES.map((guide) => `/palettes/${guide.slug}`),
-  ...WORKS.map((work) => `/gallery/${work.slug}`),
-];
-
-/** And every address there is: a translated page has one in each language. */
-const ADDRESSES = LOCALES.flatMap((locale) =>
-  PAGES.filter((path) => isTranslated(locale, path)).map((path) =>
-    localePath(locale, path),
-  ),
-);
+/** Every address there is: a page has one in each language. */
+const inEveryLanguage = (pages: readonly string[]) =>
+  LOCALES.flatMap((locale) => pages.map((path) => localePath(locale, path)));
+const ADDRESSES = inEveryLanguage(PAGES);
 
 /** The pictures a tag asks for, the ones through the optimizer included. */
 const pictures = (tag: string) =>
@@ -81,8 +55,8 @@ test("a browser may keep a picture, but not the page beside it", async ({
 test("every page has what a search result shows, and only once", async ({
   request,
 }) => {
-  // About a hundred pages: a development server renders each on request.
-  test.setTimeout(180_000);
+  // Two hundred pages: a development server renders each on request.
+  test.setTimeout(240_000);
   const titles = new Map<string, string>();
   const descriptions = new Map<string, string>();
   for (const path of ADDRESSES) {
@@ -100,7 +74,7 @@ test("every page has what a search result shows, and only once", async ({
         ].map(([, language, url]) => [language, new URL(url).pathname]),
       ),
       path,
-    ).toEqual(languageAlternates(englishPath(path)) ?? {});
+    ).toEqual(languageAlternates(englishPath(path)));
     const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
     expect(canonical, path).toBe(`${siteConfig.url}${path}`.replace(/\/$/, ""));
 
@@ -150,9 +124,12 @@ test("an address that isn't there is a 404, and no page's double", async ({
   for (const address of [
     "/gallery/not-a-work",
     "/pt-br/efeitos/not-an-effect",
-    // A page that is only in English, and an address half in each language.
+    // Half in each language.
     "/pt-br/gallery",
-    "/pt-br/effects",
+    "/pt-br/algorithms/atkinson",
+    "/pt-br/algoritmos/blue-noise",
+    "/algorithms/ruido-azul",
+    "/pt-br/paletas/newsprint",
   ]) {
     const page = await request.get(address);
     expect(page.status(), address).toBe(404);
@@ -162,13 +139,12 @@ test("an address that isn't there is a 404, and no page's double", async ({
   }
 
   // Nor is there a social image for one.
-  for (const path of [
-    `/effects/${EFFECTS[0].id}`,
-    localePath("pt-br", `/effects/${EFFECTS[0].id}`),
-    `/algorithms/${ALGORITHMS[0].slug}`,
-    `/palettes/${PALETTE_GUIDES[0].slug}`,
-    `/gallery/${WORKS[0].slug}`,
-  ]) {
+  for (const path of inEveryLanguage([
+    "/effects/halftone",
+    "/algorithms/blue-noise",
+    "/palettes/newsprint",
+    "/gallery/v8",
+  ])) {
     const [, image] = (await (await request.get(path)).text()).match(
       /<meta property="og:image" content="([^"]+)"/,
     )!;
@@ -180,21 +156,21 @@ test("an address that isn't there is a 404, and no page's double", async ({
 });
 
 test("Open Graph images render", async ({ request }) => {
-  for (const path of [
+  for (const path of inEveryLanguage([
     "/",
+    "/editor",
     "/effects",
-    `/effects/${EFFECTS[0].id}`,
+    "/effects/halftone",
     "/algorithms",
-    `/algorithms/${ALGORITHMS[0].slug}`,
+    "/algorithms/two-row-sierra",
     "/palettes",
-    `/palettes/${PALETTE_GUIDES[0].slug}`,
+    "/palettes/game-boy",
     "/gallery",
     // A still, and an animation (its card is a still too).
     "/gallery/v8",
     "/gallery/horse-in-motion",
     "/privacy",
-    ...TRANSLATED_PATHS.map((path) => localePath("pt-br", path)),
-  ]) {
+  ])) {
     const html = await (await request.get(path)).text();
     const image = html.match(
       /<meta property="og:image" content="([^"]+)"/,
@@ -212,6 +188,7 @@ test("Open Graph images render", async ({ request }) => {
 test("what a page tells search engines is in its language", async ({
   request,
 }) => {
+  test.setTimeout(240_000);
   /** The sentences of a page's structured data: names and codes are short. */
   const sentences = async (path: string) => {
     const html = await (await request.get(path)).text();
@@ -229,7 +206,7 @@ test("what a page tells search engines is in its language", async ({
     }
     return found;
   };
-  for (const path of TRANSLATED_PATHS) {
+  for (const path of PAGES) {
     const english = await sentences(path);
     const portuguese = await sentences(localePath("pt-br", path));
     expect(portuguese.size, path).toBeGreaterThan(0);

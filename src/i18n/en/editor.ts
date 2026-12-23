@@ -25,7 +25,7 @@ import {
   type PaletteMatch,
 } from "@/lib/palettes";
 import { STARTERS, type StarterSlug } from "@/lib/starters";
-import { getWork } from "@/lib/works";
+import { getWork, type Work } from "@/lib/works";
 
 type ColorMode = ColorSettings["mode"];
 type Size = { width: number; height: number };
@@ -40,6 +40,8 @@ export const EDITOR = {
 
   heading: "PixelSynth editor",
   workspace: "Image editor workspace",
+  /** A gallery work's name. */
+  workTitle: ({ title }: Pick<Work, "slug" | "title">): string => title,
   dropToReplace: "Drop to replace the image. The settings stay.",
 
   /** Said as it happens, for who can't see it. */

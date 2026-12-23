@@ -1,5 +1,6 @@
 import type { EditorTexts, ExportPart } from "@/i18n/en/editor";
 import { PANEL } from "@/i18n/pt-br/panel";
+import { WORK_TITLES } from "@/i18n/pt-br/work-titles";
 import { MAX_SAVED_PRESETS } from "@/lib/editor/presets";
 import { MAX_PALETTE_COLORS, MIN_PALETTE_COLORS } from "@/lib/palettes";
 
@@ -17,6 +18,7 @@ export const EDITOR: EditorTexts = {
 
   heading: "Editor do PixelSynth",
   workspace: "Área de trabalho do editor",
+  workTitle: ({ slug }) => WORK_TITLES[slug],
   dropToReplace: "Solte para substituir a imagem. Os ajustes são mantidos.",
 
   says: {

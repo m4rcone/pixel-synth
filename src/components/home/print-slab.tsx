@@ -14,6 +14,7 @@ import {
   printPlate,
 } from "@/lib/figures";
 import { pictureUrl } from "@/lib/picture-url";
+import { workTitle } from "@/lib/work-guides";
 
 const { width, height } = PRINT;
 
@@ -36,7 +37,7 @@ export function PrintSlab({ locale }: { locale: Locale }) {
           src={PRINT.src}
           width={width}
           height={height}
-          alt={t.picture(work.title)}
+          alt={t.picture(workTitle(work, locale))}
           className="aspect-square bg-transparent lg:col-span-6"
         />
         <div className="flex flex-col gap-6 lg:col-span-5 lg:col-start-8 lg:self-end">

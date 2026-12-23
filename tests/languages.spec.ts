@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { localePath, TRANSLATED_PATHS } from "../src/i18n/paths";
+import { localePath } from "../src/i18n/paths";
+import { PAGES } from "../src/lib/__tests__/site-pages";
 import { canvasColors, canvasPrint, imageFile } from "./helpers";
 
 // The site in Portuguese, and the way from one language to the other. What
@@ -21,6 +22,8 @@ async function openSample(page: Page, query = "") {
 test("every page links to itself in the other language", async ({
   request,
 }) => {
+  // Two hundred pages: a development server renders each on request.
+  test.setTimeout(240_000);
   /** Where the page at `path` says it is in the other language. */
   const other = async (path: string, name: string) => {
     const html = await (await request.get(path)).text();
@@ -31,7 +34,7 @@ test("every page links to itself in the other language", async ({
         .map(([, attributes]) => attributes.match(/href="([^"]*)"/)![1]),
     );
   };
-  for (const path of TRANSLATED_PATHS) {
+  for (const path of PAGES) {
     // The editor's is in its help and its menu, drawn as they open.
     if (path === "/editor") continue;
     const portuguese = localePath("pt-br", path);
@@ -40,9 +43,28 @@ test("every page links to itself in the other language", async ({
       new Set([path]),
     );
   }
-  // A page that is only in English leads to the Portuguese home.
-  for (const path of ["/algorithms", "/palettes/game-boy", "/gallery/v8"]) {
-    expect(await other(path, "Português"), path).toEqual(new Set(["/pt-br"]));
+});
+
+test("no page in one language leads to one in the other", async ({
+  request,
+}) => {
+  test.setTimeout(240_000);
+  for (const path of PAGES) {
+    const html = await (await request.get(localePath("pt-br", path))).text();
+    const english = [...html.matchAll(/<a ([^>]*)>([^<]*)/g)]
+      .map(([, attributes, text]) => ({
+        href: attributes.match(/href="(\/[^"]*)"/)?.[1],
+        text,
+      }))
+      .filter(
+        ({ href, text }) =>
+          href &&
+          !href.startsWith("/pt-br") &&
+          // A file, and the link that is there to change the language.
+          !href.includes(".") &&
+          text !== "English",
+      );
+    expect(english, path).toEqual([]);
   }
 });
 
@@ -63,18 +85,99 @@ test("a page changes language, and the links go on in it", async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/\/pt-br\/efeitos$/);
   await expect(title).toHaveText(/ efeitos$/);
-  // What is still in English says so before it is followed.
-  await expect(
-    page.getByRole("banner").getByRole("link", { name: /em inglês/ }),
-  ).toHaveCount(3);
 
+  // To a page whose address changes its name too, and back to its own.
+  await page.goto("/pt-br/algoritmos");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Ruído azul", exact: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/pt-br\/algoritmos\/ruido-azul$/);
+  await expect(title).toHaveText("Dithering com ruído azul");
   await page
     .getByRole("contentinfo")
     .getByRole("link", { name: "English" })
     .click();
-  await expect(page).toHaveURL(/\/effects$/);
+  await expect(page).toHaveURL(/\/algorithms\/blue-noise$/);
   expect(await language(page)).toBe("en");
-  await expect(title).toHaveText(/ effects$/);
+  await expect(title).toHaveText("Blue Noise dithering");
+});
+
+test("the libraries work in Portuguese", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const status = (text: string) =>
+    page.getByRole("status").filter({ hasText: text });
+
+  await page.goto("/pt-br/algoritmos");
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("group", { name: "Mostrar algoritmos" })
+    .getByRole("button", { name: /^Ordenados/ })
+    .click();
+  await expect(status("Mostrando")).toHaveText(
+    "Mostrando 7 algoritmos: Ordenados",
+  );
+  const demo = page.getByRole("region", {
+    name: "Difusão de erro, um pixel por vez",
+  });
+  await demo.getByRole("figure").scrollIntoViewIfNeeded();
+  await demo.getByRole("button", { name: "Pausar a varredura" }).click();
+  await demo.getByRole("button", { name: "Atkinson" }).click();
+  await expect(
+    demo.getByRole("img", { name: /Difusão de erro: Atkinson\./ }),
+  ).toBeVisible();
+
+  await page.goto("/pt-br/paletas/game-boy");
+  await page.waitForLoadState("networkidle");
+  const codes = page.getByRole("region", { name: "Códigos hex" });
+  await codes
+    .getByRole("list", { name: "Cores da paleta Game Boy" })
+    .getByRole("button")
+    .first()
+    .click();
+  await expect(status("#0F380F")).toBeAttached();
+  await codes.getByRole("button", { name: "Copiar as 4" }).last().click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe("#181818\n#4A5138\n#8C926B\n#C5CAA4");
+  // The names of the colors go into the file, accents and all.
+  await page.goto("/pt-br/paletas/cianotipo");
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Baixar o .gpl" }).click();
+  expect(readFileSync(await (await download).path(), "utf8")).toMatch(
+    /^GIMP Palette\nName: Cianótipo\n[^]*\tAzul da Prússia\n/,
+  );
+});
+
+test("a gallery work goes to the Portuguese editor", async ({ page }) => {
+  await page.goto("/pt-br/galeria");
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("group", { name: "Mostrar obras por efeito" })
+    .getByRole("button", { name: /^Pixel art/ })
+    .click();
+  await page.getByRole("link", { name: "Bigodes", exact: true }).click();
+  await expect(page).toHaveURL(/\/pt-br\/galeria\/whiskers$/);
+  const work = page.getByRole("article", { name: "Bigodes" });
+  await work
+    .getByRole("group", { name: "Comparar" })
+    .getByRole("button", { name: "Dividir" })
+    .click();
+  await work
+    .getByRole("slider", { name: "Comparar com o original" })
+    .press("End");
+  await expect(work.getByRole("link", { name: "Baixar PNG" })).toHaveAttribute(
+    "download",
+    "whiskers-bayer-4-4-gameboy.png",
+  );
+
+  await work.getByRole("link", { name: "Abrir no editor" }).click();
+  await expect(page).toHaveURL(/\/pt-br\/editor$/);
+  await expect(live(page)).toContainText("A imagem está pronta");
+  await expect(page.getByRole("combobox", { name: "Paleta" })).toContainText(
+    "Game Boy",
+  );
 });
 
 test("an address under /pt-br that leads nowhere says so in Portuguese", async ({

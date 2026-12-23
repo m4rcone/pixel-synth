@@ -22,7 +22,7 @@ export function isKnownHref(href: string) {
         : !hash || isAlgorithmId(hash.replace("#algorithm-", ""));
     case "palettes":
       return slug
-        ? getPaletteGuide(slug) !== undefined
+        ? getPaletteGuide(slug, "en") !== undefined
         : !hash || isPaletteId(hash.replace("#palette-", ""));
     case "gallery":
       return !slug || getWork(slug) !== undefined;

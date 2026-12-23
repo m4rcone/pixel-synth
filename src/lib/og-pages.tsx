@@ -1,7 +1,18 @@
 import type { Locale } from "@/i18n/locale";
-import { effectTexts, homeTexts, privacyTexts, shellTexts } from "@/i18n/pages";
+import {
+  algorithmTexts,
+  effectTexts,
+  galleryTexts,
+  homeTexts,
+  paletteTexts,
+  privacyTexts,
+  shellTexts,
+} from "@/i18n/pages";
+import { algorithmTexture } from "@/lib/algorithm-guides";
+import type { Algorithm, AlgorithmId } from "@/lib/algorithms";
 import { getEffectGuide } from "@/lib/effect-guides";
 import { EFFECTS, type EffectId } from "@/lib/effects";
+import { PALETTE_FIGURES, type PresetId } from "@/lib/figures";
 import {
   CARD_SIZE,
   card,
@@ -10,17 +21,19 @@ import {
   renderCard,
   type CardPicture,
 } from "@/lib/og-card";
+import { guidePresets, type PaletteGuide } from "@/lib/palette-guides";
 import { recipeColors } from "@/lib/recipe";
+import { specimen, SPECIMEN_SIZE } from "@/lib/specimens";
 import { STAGE_LOOKS } from "@/lib/stage";
-import { getWorkGuide } from "@/lib/work-guides";
-import { getWork, workResult, workSettings } from "@/lib/works";
+import { workCaption, workFocus, workTitle } from "@/lib/work-guides";
+import { getWork, workResult, workSettings, type Work } from "@/lib/works";
 
-/** The social cards of the pages that are in more than one language. */
+/** The social card of every page, in its language. */
 
 /** A gallery work, as a card shows it. */
 function picture(slug: string): CardPicture {
   const { still, width, height } = workResult(getWork(slug)!);
-  return { src: still, width, height, focus: getWorkGuide(slug).focus };
+  return { src: still, width, height, focus: workFocus(slug) };
 }
 
 /** The band of pictures across the top of the home's. */
@@ -103,6 +116,73 @@ export function effectCard(id: EffectId, locale: Locale) {
     colors: recipeColors(workSettings(getWork(cover.work)!)),
   });
 }
+
+/** One algorithm of each family, and one more of the largest. */
+const ON_THE_CARD: AlgorithmId[] = [
+  "floyd-steinberg",
+  "bayer-4-4",
+  "halftone",
+  "line-screen",
+  "atkinson",
+  "ascii",
+];
+
+export const algorithmsCard = (locale: Locale) =>
+  renderCard({
+    ...algorithmTexts(locale).index.card,
+    pictures: ON_THE_CARD.map((id) => ({
+      src: specimen(id),
+      ...SPECIMEN_SIZE,
+      focus: { x: 0.36, y: 0.36 },
+    })),
+  });
+
+export const algorithmCard = (algorithm: Algorithm, locale: Locale) =>
+  renderCard({
+    ...algorithmTexts(locale).card(
+      algorithm,
+      algorithmTexture(algorithm.slug, locale),
+    ),
+    pictures: [
+      {
+        src: specimen(algorithm.slug),
+        ...SPECIMEN_SIZE,
+        focus: { x: 0.42, y: 0.4 },
+      },
+    ],
+  });
+
+export const palettesCard = (locale: Locale) =>
+  renderCard({
+    ...paletteTexts(locale).index.card,
+    pictures: (["gameboy", "pico8", "cga-cyan-magenta", "riso"] as const).map(
+      (id) => PALETTE_FIGURES[id],
+    ),
+  });
+
+export function paletteCard(guide: PaletteGuide, locale: Locale) {
+  const [{ preset }] = guidePresets(guide);
+  return renderCard({
+    ...paletteTexts(locale).card(guide.name, preset.colors.length),
+    pictures: [PALETTE_FIGURES[preset.id as PresetId]],
+    colors: preset.colors,
+  });
+}
+
+/** Four works that differ in subject, effect and color. */
+export const galleryCard = (locale: Locale) =>
+  renderCard({
+    ...galleryTexts(locale).index.card,
+    pictures: ["tiger", "watermelon", "liquid", "stately-saturn"].map(picture),
+  });
+
+export const workPageCard = (work: Work, locale: Locale) =>
+  renderCard({
+    title: workTitle(work, locale),
+    text: `${workCaption(work, locale)}.`,
+    pictures: [picture(work.slug)],
+    colors: recipeColors(workSettings(work)),
+  });
 
 /** A car under its cover. */
 export const privacyCard = (locale: Locale) =>

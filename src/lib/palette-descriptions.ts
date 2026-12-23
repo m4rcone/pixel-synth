@@ -1,11 +1,12 @@
-import type { PALETTE_PRESETS } from "./palettes";
-
-type PresetId = (typeof PALETTE_PRESETS)[number]["id"];
+import type { Locale } from "@/i18n/locale";
+import { PALETTE_DESCRIPTIONS as DESCRIPTIONS_PT_BR } from "@/i18n/pt-br/palette-descriptions";
+import type { PresetId } from "@/lib/figures";
 
 /**
  * What each preset palette is, in a sentence or two: the text of its card on
  * the palette pages. Kept apart from `palettes.ts`, which the editor and its
- * render worker load for the colors: neither has a use for the prose.
+ * render worker load for the colors: neither has a use for the prose. In
+ * English here and, translated, in i18n/pt-br/palette-descriptions.ts.
  */
 const PALETTE_DESCRIPTIONS: Record<PresetId, string> = {
   gameboy:
@@ -35,7 +36,5 @@ const PALETTE_DESCRIPTIONS: Record<PresetId, string> = {
   riso: "Riso’s Fluorescent Pink and Blue inks plus black, on an off-white paper.",
 };
 
-/** The description of the preset `id` (none for an id that is not one). */
-export function paletteDescription(id: string): string {
-  return (PALETTE_DESCRIPTIONS as Record<string, string>)[id] ?? "";
-}
+export const paletteDescription = (id: PresetId, locale: Locale) =>
+  ({ en: PALETTE_DESCRIPTIONS, "pt-br": DESCRIPTIONS_PT_BR })[locale][id];

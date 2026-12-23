@@ -6,6 +6,7 @@ import { homeTexts, panelTexts } from "@/i18n/pages";
 import { EDITOR_SHOT_WORK, EDITOR_SHOTS } from "@/lib/editor-shot";
 import { cn } from "@/lib/utils";
 import { pictureUrl } from "@/lib/picture-url";
+import { workTitle } from "@/lib/work-guides";
 import { getWork } from "@/lib/works";
 
 /** The panel's sections, top to bottom. */
@@ -38,7 +39,7 @@ export function EditorTour({ locale }: { locale: Locale }) {
           {}
           <img
             src={pictureUrl(desktop.src)}
-            alt={t.picture(work.title)}
+            alt={t.picture(workTitle(work, locale))}
             width={desktop.width}
             height={desktop.height}
             loading="lazy"

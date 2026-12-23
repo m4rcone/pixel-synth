@@ -120,7 +120,7 @@
      editor's bar drops Export's label. */
   --breakpoint-xs: 24.375rem;
   /* From here the editor's bar in Portuguese holds all it does in English:
-     its links are longer (BAR_ROOM in nav.ts). */
+     its words are longer (PILL_ROOM in nav.ts). */
   --breakpoint-wide: 87.5rem;
 
   /* The gallery's wall, as wide as its rows are composed for (1360 px). */

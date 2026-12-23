@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "@/i18n/locale";
-import { isTranslated, localePath } from "@/i18n/paths";
+import { localePath } from "@/i18n/paths";
 import { inStudio, keepsWork, navItems } from "@/lib/nav";
 
 /** The folders of a studio route group, as addresses. */
@@ -20,9 +20,7 @@ describe("the site's places", () => {
     "are the folders of the studio, which share the editor's state (%s)",
     (locale) => {
       const hrefs = ["/editor", ...navItems(locale).map(({ href }) => href)];
-      const here = hrefs
-        .filter((href) => isTranslated(locale, href))
-        .map((href) => localePath(locale, href));
+      const here = hrefs.map((href) => localePath(locale, href));
       expect(here.sort()).toEqual(
         locale === "en" ? places("(en)") : places(locale, `/${locale}`),
       );
@@ -36,6 +34,8 @@ describe("the site's places", () => {
       "/palettes/nes",
       "/pt-br/editor",
       "/pt-br/efeitos/reticula",
+      "/pt-br/algoritmos/ruido-azul",
+      "/pt-br/galeria/v8",
     ]) {
       expect(inStudio(path), path).toBe(true);
     }
@@ -53,10 +53,9 @@ describe("the site's places", () => {
 
   it("keep what is open in the editor, within a language", () => {
     expect(keepsWork("/editor", "/effects/halftone")).toBe(true);
-    expect(keepsWork("/pt-br/editor", "/pt-br/efeitos")).toBe(true);
+    expect(keepsWork("/pt-br/editor", "/pt-br/galeria/v8")).toBe(true);
     expect(keepsWork("/editor", "/")).toBe(false);
-    // Another language is another document, and so are the pages that are
-    // only in English.
+    // Another language is another document.
     expect(keepsWork("/editor", "/pt-br/editor")).toBe(false);
     expect(keepsWork("/pt-br/editor", "/gallery")).toBe(false);
   });
