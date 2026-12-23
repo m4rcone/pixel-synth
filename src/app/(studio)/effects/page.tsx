@@ -105,11 +105,11 @@ export default function EffectsPage() {
                   "border-line flex flex-col gap-2 border-t p-4 md:pl-(--gutter) lg:gap-3 lg:pt-8",
                 )}
               >
-                <h2 className="font-display text-heading lg:text-title text-balance">
+                <h2 className="font-display text-heading xl:text-title text-balance">
                   <Link
                     href={effectHref(id)}
                     className={cn(
-                      "group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0 after:z-1 lg:group-hover:underline-offset-8",
+                      "group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0 after:z-1 xl:group-hover:underline-offset-8",
                       focusRing,
                     )}
                   >

@@ -86,7 +86,7 @@ export function AlgorithmIndex({
   }, []);
 
   return (
-    <div className="grid gap-x-16 gap-y-8 lg:grid-cols-12">
+    <div className="grid grid-cols-1 gap-x-16 gap-y-8 lg:grid-cols-12">
       <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-12">
         {children}
         <figure className="sticky-specimen flex flex-col gap-4">

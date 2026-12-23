@@ -84,6 +84,36 @@ for (const [kind, paths] of Object.entries(SITE)) {
   });
 }
 
+test("an effect's name keeps to its column, beside the pictures", async ({
+  page,
+}) => {
+  await page.goto("/effects");
+  for (const width of [640, 768, 1024, 1180, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const over = await page.locator("main li h2").evaluateAll((names) =>
+      names
+        .filter((name) => {
+          const text = document.createRange();
+          text.selectNodeContents(name);
+          const column = name.parentElement!.getBoundingClientRect();
+          return text.getBoundingClientRect().right > column.right;
+        })
+        .map((name) => name.textContent),
+    );
+    expect(over, `${width} px`).toEqual([]);
+  }
+});
+
+test("the home's list of algorithms keeps to a small phone's margins", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  const row = await page.locator("[data-algorithm]").first().boundingBox();
+  expect(row!.x).toBeGreaterThanOrEqual(16);
+  expect(row!.x + row!.width).toBeLessThanOrEqual(320 - 16);
+});
+
 test("an effect's settings go to the editor with the visitor's image", async ({
   page,
 }) => {
