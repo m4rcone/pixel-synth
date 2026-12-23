@@ -1,0 +1,27 @@
+{
+  "gzipKB": {
+    "/": 64,
+    "/algorithms": 76,
+    "/algorithms/[slug]": 80,
+    "/editor": 137,
+    "/effects": 74,
+    "/effects/[slug]": 80,
+    "/gallery": 75,
+    "/gallery/[slug]": 82,
+    "/palettes": 74,
+    "/palettes/[slug]": 76,
+    "/privacy": 53,
+    "/pt-br": 64,
+    "/pt-br/algoritmos": 76,
+    "/pt-br/algoritmos/[slug]": 80,
+    "/pt-br/editor": 137,
+    "/pt-br/efeitos": 74,
+    "/pt-br/efeitos/[slug]": 80,
+    "/pt-br/galeria": 75,
+    "/pt-br/galeria/[slug]": 82,
+    "/pt-br/paletas": 74,
+    "/pt-br/paletas/[slug]": 76,
+    "/pt-br/privacidade": 53,
+    "worker": 32
+  }
+}

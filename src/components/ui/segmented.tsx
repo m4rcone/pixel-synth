@@ -1,11 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type SegmentedProps<T extends string> = {
   /** Accessible name of the group. */
   label: string;
-  options: readonly { value: T; label: string; disabled?: boolean }[];
+  /** A label can hold an icon; give it text too, if only for screen readers. */
+  options: readonly { value: T; label: ReactNode; disabled?: boolean }[];
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
@@ -26,8 +28,8 @@ export function Segmented<T extends string>({
       role="group"
       aria-label={label}
       className={cn(
-        "border-input inline-flex w-full gap-0.5 border p-0.5",
-        disabled && "opacity-45",
+        "bg-sunken inline-flex w-full gap-0.5 rounded-full p-0.75",
+        disabled && "opacity-40",
         className,
       )}
     >
@@ -39,11 +41,11 @@ export function Segmented<T extends string>({
           disabled={disabled || option.disabled}
           onClick={() => option.value !== value && onChange(option.value)}
           className={cn(
-            "focus-visible:outline-safelight h-8 flex-1 px-3 text-sm font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed",
-            option.disabled && !disabled && "opacity-45",
+            "focus-visible:outline-focus text-label inline-flex h-7.5 flex-1 items-center justify-center gap-1.5 rounded-full px-3 whitespace-nowrap transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-1 disabled:cursor-not-allowed max-sm:px-2",
+            option.disabled && !disabled && "opacity-40",
             option.value === value
-              ? "bg-paper text-ink"
-              : "text-paper-dim hover:text-paper-hot",
+              ? "bg-primary text-on-primary"
+              : "text-fg-muted hover:text-fg",
           )}
         >
           {option.label}

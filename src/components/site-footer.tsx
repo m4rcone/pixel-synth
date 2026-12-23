@@ -1,126 +1,215 @@
-import Link from "next/link";
 import { CookieSettingsButton } from "@/components/analytics-consent";
+import { DitherBand } from "@/components/dither-band";
+import { LanguageLink } from "@/components/language-link";
+import { LocaleLink } from "@/components/locale-link";
+import { OpenImage } from "@/components/open-image";
+import { Button } from "@/components/ui/button";
+import { focusRing } from "@/components/ui/link-styles";
+import type { Locale } from "@/i18n/locale";
+import { panelTexts, shellTexts } from "@/i18n/pages";
 import { ALGORITHMS } from "@/lib/algorithms";
-import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
+import { analyticsEnabled } from "@/lib/analytics";
+import { EFFECTS, effectHref, effectName } from "@/lib/effects";
+import { BUG_REPORT_URL, FEATURE_IDEA_URL } from "@/lib/feedback";
 import { paletteHref } from "@/lib/palette-guides";
 import { PALETTE_PRESETS } from "@/lib/palettes";
-import { analyticsEnabled } from "@/lib/analytics";
-import { BUG_REPORT_URL, FEATURE_IDEA_URL } from "@/lib/feedback";
-import { siteConfig } from "@/lib/site";
+import { siteConfig } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
-const COLUMNS: {
-  title: string;
-  links: { label: string; href: string; external?: boolean }[];
-}[] = [
-  {
-    title: "Editor",
-    links: [
-      { label: "Open the editor", href: "/editor" },
-      { label: "Try the sample", href: "/editor?sample=1" },
-      { label: "Try an animated GIF", href: "/editor?sample=animated" },
-      { label: "Pixel art preset", href: PIXEL_ART_LINK },
-    ],
-  },
-  {
-    title: `${ALGORITHMS.length} algorithms`,
-    links: ALGORITHMS.map((algorithm) => ({
-      label: algorithm.shortName,
-      href: `/algorithms/${algorithm.slug}`,
-    })),
-  },
-  {
-    title: `${PALETTE_PRESETS.length} palettes`,
-    links: PALETTE_PRESETS.map((palette) => ({
-      label: palette.name,
-      href: paletteHref(palette.id),
-    })),
-  },
-  {
-    title: "About",
-    links: [
-      {
-        label: "Source on GitHub",
-        href: siteConfig.links.repository,
-        external: true,
-      },
-      { label: "Suggest a feature", href: FEATURE_IDEA_URL, external: true },
-      { label: "Report a bug", href: BUG_REPORT_URL, external: true },
-      {
-        label: "Support on Ko-fi",
-        href: siteConfig.links.support,
-        external: true,
-      },
-    ],
-  },
-];
+type FooterLink = { label: string; href: string; external?: boolean };
 
-const linkClass =
-  "text-paper-dim hover:text-paper-hot focus-visible:ring-safelight  text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none";
+type Column = {
+  title: string;
+  links: FooterLink[];
+  /** Two columns of links. */
+  wide?: boolean;
+  /** Only the compact map (below xl) or only the full one. */
+  only?: "compact" | "full";
+};
+
+function columns(locale: Locale): Column[] {
+  const t = shellTexts(locale).footer;
+  const { algorithms, palettes } = panelTexts(locale);
+  return [
+    {
+      title: t.editor,
+      links: [
+        { label: t.openEditor, href: "/editor" },
+        { label: t.sampleImage, href: "/editor?sample=1" },
+        { label: t.sampleGif, href: "/editor?sample=animated" },
+        { label: t.gallery, href: "/gallery" },
+      ],
+    },
+    {
+      title: t.effects,
+      links: EFFECTS.map(({ id }) => ({
+        label: effectName(id, locale),
+        href: effectHref(id),
+      })),
+    },
+    // Below xl the library is two links; from xl, every algorithm and palette
+    // (in the page either way, so each page links to all of them).
+    {
+      title: t.library,
+      only: "compact",
+      links: [
+        { label: t.countAlgorithms(ALGORITHMS.length), href: "/algorithms" },
+        { label: t.countPalettes(PALETTE_PRESETS.length), href: "/palettes" },
+      ],
+    },
+    {
+      title: t.algorithms,
+      wide: true,
+      only: "full",
+      links: ALGORITHMS.map(({ slug }) => ({
+        label: algorithms[slug],
+        href: `/algorithms/${slug}`,
+      })),
+    },
+    {
+      title: t.palettes,
+      wide: true,
+      only: "full",
+      links: PALETTE_PRESETS.map(({ id }) => ({
+        label: palettes[id],
+        href: paletteHref(id),
+      })),
+    },
+    {
+      title: t.about,
+      links: [
+        {
+          label: t.source,
+          href: siteConfig.links.repository,
+          external: true,
+        },
+        { label: t.idea, href: FEATURE_IDEA_URL, external: true },
+        { label: t.bug, href: BUG_REPORT_URL, external: true },
+        { label: t.privacy, href: "/privacy" },
+      ],
+    },
+  ];
+}
+
+const linkClass = cn(
+  "text-fg-muted hover:text-fg rounded-sm text-sm leading-6 transition-colors",
+  focusRing,
+);
+
+function FooterAnchor({ locale, link }: { locale: Locale; link: FooterLink }) {
+  if (!link.external) {
+    return (
+      <LocaleLink locale={locale} href={link.href} className={linkClass}>
+        {link.label}
+      </LocaleLink>
+    );
+  }
+  return (
+    <a
+      href={link.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={linkClass}
+    >
+      {link.label}
+      <span className="sr-only"> {shellTexts(locale).newTab}</span>
+    </a>
+  );
+}
 
 /**
- * Site index for the landing and the catalog pages (not the editor): every
- * algorithm and palette, so each page links to all of them.
+ * The end of every page but the editor's. A dithered seam into a light slab
+ * with the way to open an image, another seam down into the mat, then the
+ * site map (from xl every algorithm and palette, below it their two indexes)
+ * and the wordmark across the whole column.
  */
-export function SiteFooter({ className }: { className?: string }) {
+export function SiteFooter({ locale }: { locale: Locale }) {
+  const t = shellTexts(locale).footer;
   return (
-    <footer className={cn("border-line border-t pt-10 pb-7", className)}>
-      <nav aria-label="Site map">
-        <ul className="grid grid-cols-2 gap-8 sm:grid-cols-4">
-          {COLUMNS.map((column) => (
-            <li key={column.title} className="flex flex-col gap-3">
-              {/* A column title, not a heading: the site map stays out of
-                  each page's outline. */}
-              <p className="text-caps text-paper">{column.title}</p>
-              <ul className="flex flex-col gap-2">
-                {column.links.map((link) => (
-                  <li key={link.label}>
-                    {link.external ? (
-                      <a
-                        href={link.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={linkClass}
-                      >
-                        {link.label}
-                        <span className="sr-only"> (opens in a new tab)</span>
-                      </a>
-                    ) : (
-                      <Link href={link.href} className={linkClass}>
-                        {link.label}
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="border-line text-paper-dim mt-10 flex flex-col gap-2 border-t pt-7 text-sm sm:flex-row sm:justify-between">
-        <p>
-          © 2026 PixelSynth: Dithering & Pixel Art Tool
-          {analyticsEnabled() && (
-            <>
-              {" · "}
+    <footer className="flex flex-col">
+      <DitherBand from="bg-paper" to="bg-ink" />
+      <section
+        aria-labelledby="footer-cta"
+        className="inverse px-page flex flex-col gap-8 py-14 lg:py-18"
+      >
+        <h2 id="footer-cta" className="font-display text-display text-balance">
+          {t.title}
+        </h2>
+        <div className="flex flex-col gap-x-8 gap-y-6 lg:flex-row lg:items-center">
+          <div className="flex flex-wrap gap-2.5">
+            <OpenImage />
+            <Button asChild size="lg" variant="outline">
+              <LocaleLink locale={locale} href="/editor">
+                {t.openEditor}
+              </LocaleLink>
+            </Button>
+          </div>
+          <p className="text-fg-muted">{t.promise}</p>
+        </div>
+      </section>
+      <DitherBand from="bg-ink" to="bg-mat" />
+
+      <div className="bg-mat px-page flex flex-col gap-14 pt-14 pb-7 lg:gap-16 lg:pt-18">
+        <nav aria-label={t.map}>
+          <ul className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-4 xl:grid-cols-7">
+            {columns(locale).map((column) => (
+              <li
+                key={column.title}
+                className={cn(
+                  "flex flex-col gap-4",
+                  column.wide && "col-span-2",
+                  column.only === "compact" && "xl:hidden",
+                  column.only === "full" && "max-xl:hidden",
+                )}
+              >
+                {/* A column title, not a heading: the site map stays out of
+                    each page's outline. */}
+                <p className="text-label text-fg">{column.title}</p>
+                <ul
+                  className={cn(
+                    "flex flex-col gap-1",
+                    column.wide && "grid grid-cols-2 gap-x-6",
+                  )}
+                >
+                  {column.links.map((link) => (
+                    <li key={link.label}>
+                      <FooterAnchor locale={locale} link={link} />
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="flex flex-col gap-6">
+          <div className="@container">
+            <p
+              aria-hidden="true"
+              className="text-wordmark-fill text-fg select-none"
+            >
+              PixelSynth
+            </p>
+          </div>
+          <div className="text-hint text-fg-muted flex flex-wrap gap-x-6 gap-y-2">
+            <p>© 2026 PixelSynth</p>
+            <LanguageLink
+              locale={locale}
+              className={cn(
+                "hover:text-fg rounded-sm transition-colors",
+                focusRing,
+              )}
+            />
+            {analyticsEnabled() && (
               <CookieSettingsButton
-                className={cn(linkClass, "cursor-pointer")}
+                className={cn(
+                  "hover:text-fg cursor-pointer rounded-sm transition-colors",
+                  focusRing,
+                )}
               />
-            </>
-          )}
-        </p>
-        <p>
-          Free, no ads, runs in your browser.{" "}
-          <a
-            href={siteConfig.links.support}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(linkClass, "text-paper")}
-          >
-            Buy me a coffee →
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        </p>
+            )}
+          </div>
+        </div>
       </div>
     </footer>
   );

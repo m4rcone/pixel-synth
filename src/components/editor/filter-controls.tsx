@@ -1,20 +1,25 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
+import { CENTERED, DECIMALS, WHOLE, type Readout } from "@/lib/editor/readouts";
 import {
   DEFAULT_FILTERS,
   FILTER_LIMITS,
   type Filters,
 } from "@/lib/editor/settings";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Fold } from "./fold";
+import { InfoTip } from "./info-tip";
+import { SeedField } from "./seed-field";
 import { SliderField } from "./slider-field";
 
 type FilterField = {
   key: keyof Filters;
-  label: string;
   step?: number;
-  /** Formats the stored value (brightness is shown centered on 0). */
-  format?: (value: number) => string;
+  /** How the stored value reads (brightness, centered on 0). */
+  readout?: Readout;
   /** Slider position ↔ stored value, for a slider that isn't linear. */
   scale?: {
     toSlider: (value: number) => number;
@@ -27,8 +32,6 @@ type FilterField = {
    */
   limit?: (value: number, filters: Filters) => number;
 };
-
-const decimals = (v: number) => v.toFixed(2);
 
 // Gamma on a log scale, so 1 sits in the middle of 1/3 … 3.
 const LOG_3 = Math.log(3);
@@ -46,39 +49,30 @@ const gammaScale = {
 
 /** Shown at all times: the three that change a dither the most often. */
 const MAIN_FIELDS: FilterField[] = [
-  { key: "contrast", label: "Contrast" },
-  {
-    key: "brightness",
-    label: "Brightness",
-    format: (v) => decimals(v - 1),
-  },
-  { key: "gamma", label: "Gamma", format: decimals, scale: gammaScale },
+  { key: "contrast" },
+  { key: "brightness", readout: CENTERED },
+  { key: "gamma", scale: gammaScale },
 ];
 
-/** Behind "More filters": levels points, color and texture. */
+/** Behind "More filters", after Invert: levels points, color and texture. */
 const MORE_FIELDS: FilterField[] = [
   {
     key: "blackPoint",
-    label: "Black point",
     step: 1,
-    format: String,
+    readout: WHOLE,
     limit: (v, f) => Math.min(v, f.whitePoint - 1),
   },
   {
     key: "whitePoint",
-    label: "White point",
     step: 1,
-    format: String,
+    readout: WHOLE,
     limit: (v, f) => Math.max(v, f.blackPoint + 1),
   },
-  {
-    key: "saturation",
-    label: "Saturation",
-    format: (v) => decimals(v - 1),
-  },
-  { key: "sharpen", label: "Sharpen" },
-  { key: "noise", label: "Noise" },
-  { key: "blur", label: "Blur" },
+  { key: "saturation", readout: CENTERED },
+  { key: "sharpen" },
+  { key: "noise" },
+  { key: "blur" },
+  { key: "edges" },
 ];
 
 const identity = { toSlider: (v: number) => v, fromSlider: (v: number) => v };
@@ -86,7 +80,10 @@ const identity = { toSlider: (v: number) => v, fromSlider: (v: number) => v };
 export function FilterControls() {
   const { status, settings } = useEditorState();
   const { update, commit } = useEditorActions();
+  const { adjust: t, panel } = useEditorTexts();
   const disabled = status === "empty";
+  // Before an image loads, settings are stored and rendered on arrival.
+  const apply = status === "ready" ? commit : update;
 
   // Limits apply to the latest filters, as the update runs.
   const setFilter =
@@ -97,52 +94,64 @@ export function FilterControls() {
 
   const field = ({
     key,
-    label,
     step = 0.01,
-    format = decimals,
+    readout = DECIMALS,
     scale = identity,
     limit,
   }: FilterField) => (
     <SliderField
       key={key}
       id={`filter-${key}`}
-      label={label}
+      label={panel.filters[key]}
       value={scale.toSlider(settings.filters[key])}
       defaultValue={scale.toSlider(DEFAULT_FILTERS[key])}
       min={scale.toSlider(FILTER_LIMITS[key].min)}
       max={scale.toSlider(FILTER_LIMITS[key].max)}
       step={step}
       disabled={disabled}
-      format={(position) => format(scale.fromSlider(position))}
+      readout={{
+        show: (position) => readout.show(scale.fromSlider(position)),
+        read: (shown) => scale.toSlider(readout.read(shown)),
+      }}
       onChange={(position) =>
         update(setFilter(key, scale.fromSlider(position), limit))
       }
       onCommit={(position) =>
         commit(setFilter(key, scale.fromSlider(position), limit))
       }
+      // The one whose name doesn't say what it does.
+      info={key === "edges" ? t.edgesInfo : undefined}
     />
   );
-  // Said on the closed disclosure, so hidden changes are never a surprise.
-  const changed = MORE_FIELDS.filter(
-    ({ key }) => settings.filters[key] !== DEFAULT_FILTERS[key],
-  ).length;
+  const changed =
+    MORE_FIELDS.filter(
+      ({ key }) => settings.filters[key] !== DEFAULT_FILTERS[key],
+    ).length + Number(settings.invert);
 
   return (
     <div className="flex flex-col gap-3">
       {MAIN_FIELDS.map(field)}
-      <details className="group">
-        <summary className="text-label text-paper-dim hover:text-paper-hot focus-visible:ring-safelight flex h-8 cursor-pointer list-none items-center gap-2 transition-colors focus-visible:ring-2 focus-visible:outline-hidden">
-          <ChevronRight
-            aria-hidden="true"
-            className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+      <Fold title={t.more} changed={changed}>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="filter-invert"
+            checked={settings.invert}
+            onCheckedChange={(checked) => apply({ invert: checked === true })}
+            disabled={disabled}
+            aria-describedby="filter-invert-hint"
           />
-          More filters
-          {changed > 0 && (
-            <span className="text-paper ml-auto">{changed} changed</span>
-          )}
-        </summary>
-        <div className="flex flex-col gap-3 pt-2">{MORE_FIELDS.map(field)}</div>
-      </details>
+          <Label htmlFor="filter-invert" className="text-label">
+            {panel.invert}
+          </Label>
+          <InfoTip label={panel.invert}>{t.invertInfo}</InfoTip>
+          <p id="filter-invert-hint" className="sr-only">
+            {t.invertInfo}
+          </p>
+        </div>
+        {MORE_FIELDS.map(field)}
+        {/* The noise is seeded: a new seed, a new grain. */}
+        {settings.filters.noise > 0 && <SeedField id="filter-seed" />}
+      </Fold>
     </div>
   );
 }

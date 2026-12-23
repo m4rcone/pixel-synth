@@ -3,9 +3,13 @@
 import { useState } from "react";
 import { Link2 } from "lucide-react";
 import { useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts, useLocale } from "@/i18n/texts";
+import { localePath } from "@/i18n/paths";
 import { settingsUrl } from "@/lib/editor/share";
 import { track } from "@/lib/track";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { iconButton } from "./history-buttons";
 import {
   Popover,
   PopoverContent,
@@ -15,22 +19,26 @@ import {
 /** Copies a link that reopens the editor with the current settings. */
 export function ShareSettings() {
   const { status } = useEditorState();
+  const { bar, share } = useEditorTexts();
 
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Share settings"
+          aria-label={share.name}
           disabled={status === "empty"}
-          className="text-paper-dim hover:text-paper-hot hover:bg-accent focus-visible:ring-safelight grid size-9 place-items-center transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45"
+          className={cn(iconButton, "xl:flex xl:w-auto xl:gap-1.5 xl:px-3")}
         >
           <Link2 className="size-4.5" aria-hidden="true" />
+          <span aria-hidden="true" className="text-label max-xl:hidden">
+            {bar.share}
+          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        aria-label="Share settings"
+        aria-label={share.name}
         // Start on the copy button, not on the (auto-selecting) link field.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
@@ -48,7 +56,10 @@ export function ShareSettings() {
 function ShareLink() {
   const { settings } = useEditorState();
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
-  const url = settingsUrl(window.location.origin, settings);
+  const { share } = useEditorTexts();
+  // It opens the editor in the language it was copied in.
+  const editor = localePath(useLocale(), "/editor");
+  const url = settingsUrl(window.location.origin, settings, editor);
 
   async function copy() {
     try {
@@ -64,30 +75,27 @@ function ShareLink() {
   return (
     <>
       <div className="flex flex-col gap-1">
-        <p className="font-medium">Share these settings</p>
-        <p className="text-paper-dim leading-relaxed">
-          The link reopens the editor with the same look for any image. It never
-          includes your image.
-        </p>
+        <p className="font-medium">{share.title}</p>
+        <p className="text-fg-muted leading-relaxed">{share.text}</p>
       </div>
       <label htmlFor="share-settings-url" className="sr-only">
-        Settings link
+        {share.link}
       </label>
       <input
         id="share-settings-url"
         readOnly
         value={url}
         onFocus={(event) => event.currentTarget.select()}
-        className="border-input bg-ink-sunken text-readout text-paper focus-visible:ring-safelight h-9 w-full border px-2 focus-visible:ring-2 focus-visible:outline-none"
+        className="border-input text-readout text-fg focus-visible:outline-focus h-9 w-full rounded-md border bg-transparent px-2 outline-none focus-visible:outline-2"
       />
       <Button id="share-settings-copy" onClick={copy} className="w-full">
-        {copied === "yes" ? "Link copied" : "Copy link"}
+        {copied === "yes" ? share.copied : share.copy}
       </Button>
-      <p aria-live="polite" className="text-label text-paper-dim min-h-4">
+      <p aria-live="polite" className="text-label text-fg-muted min-h-4">
         {copied === "yes"
-          ? "Link copied to the clipboard."
+          ? share.done
           : copied === "failed"
-            ? "Couldn’t copy automatically. The link is selected: copy it with your keyboard."
+            ? share.failed
             : ""}
       </p>
     </>

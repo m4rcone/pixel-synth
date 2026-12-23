@@ -7,10 +7,13 @@
 /** Not a GIF, or damaged before its first complete frame. */
 export class GifFormatError extends Error {}
 
-/** The GIF has more frames or pixels than the caller allows. */
+/**
+ * The GIF has more frames or pixels than the caller allows: `pixels` counts
+ * every decoded frame, `screen` the canvas each frame is composited on.
+ */
 export class GifLimitError extends Error {
   constructor(
-    readonly limit: "frames" | "pixels",
+    readonly limit: "frames" | "pixels" | "screen",
     readonly max: number,
   ) {
     super(`GIF over the ${limit} limit (${max})`);

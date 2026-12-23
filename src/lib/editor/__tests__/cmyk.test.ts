@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ALGORITHMS } from "@/lib/algorithms";
 import {
   ditherCmyk,
   inkAngle,
@@ -7,7 +8,7 @@ import {
   OVERPRINTS,
   separate,
 } from "../cmyk";
-import { dither } from "../dither";
+import { dither, getMethod } from "../dither";
 import { renderPixels } from "../pipeline";
 import { createPixels, type Pixels } from "../pixels";
 import {
@@ -112,6 +113,52 @@ describe("CMYK dithering", () => {
     }
   });
 
+  it("prints as much along the top as below, with every error diffusion", () => {
+    // Left to gather its error from nothing, an ink this light would start
+    // several rows down.
+    const width = 400;
+    for (const { slug } of ALGORITHMS) {
+      if (getMethod(slug).kind !== "diffusion") continue;
+      for (const [mode, gray] of [
+        ["cmyk", 224],
+        ["rgb", 32],
+      ] as const) {
+        const { data } = renderPixels(
+          solid([gray, gray, gray], width),
+          {
+            ...DEFAULT_SETTINGS,
+            algorithm: slug,
+            color: { ...DEFAULT_SETTINGS.color, mode },
+          },
+          { dither: true },
+        ).pixels;
+        const tone = (from: number, to: number) => {
+          let sum = 0;
+          for (let i = from * width * 4; i < to * width * 4; i += 4) {
+            sum += data[i] + data[i + 1] + data[i + 2];
+          }
+          return sum / ((to - from) * width * 3);
+        };
+        const top = tone(0, 8);
+        const settled = tone(100, 300);
+        expect(Math.abs(top - settled), `${slug} in ${mode}`).toBeLessThan(5);
+      }
+    }
+  });
+
+  it("starts the same way whatever the image's height", () => {
+    // The rows above come from the image: over and over when it has few.
+    const settings = cmyk({ algorithm: "floyd-steinberg" });
+    for (const height of [1, 5, 33]) {
+      const src = { ...solid([224, 224, 224], 200), height };
+      src.data = src.data.slice(0, 200 * height * 4);
+      const { pixels } = renderPixels(src, settings, { dither: true });
+      expect(pixels.height).toBe(height);
+      const inked = pixels.data.filter((v, i) => i % 4 !== 3 && v < 255).length;
+      expect(inked / (200 * height), `${height} rows`).toBeGreaterThan(0.1);
+    }
+  });
+
   it("prints no black at 0%, and grays in black alone at 100%", () => {
     const [, , , noBlack] = coverage(solid([90, 90, 90]), cmyk({}, 0));
     expect(noBlack).toBe(0);
@@ -137,9 +184,11 @@ describe("CMYK dithering", () => {
     expect(out.data.filter((_, i) => i % 4 === 3).every((a) => a === 90)).toBe(
       true,
     );
-    const rendered = renderPixels(src, settings, { dither: true });
+    // The pipeline makes alpha binary first; opaque pixels stay as they are.
+    const opaque = solid([40, 160, 220], 16, 255);
+    const rendered = renderPixels(opaque, settings, { dither: true });
     expect(rendered.palette).toBeNull();
-    expect(rendered.pixels.data).toEqual(out.data);
+    expect(rendered.pixels.data).toEqual(ditherCmyk(opaque, settings).data);
   });
 
   it("overprints the inks by multiplying them on white paper", () => {

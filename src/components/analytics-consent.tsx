@@ -2,7 +2,12 @@
 
 import Script from "next/script";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { LocaleLink } from "@/components/locale-link";
+import { LogoMark } from "@/components/logo";
 import { Button } from "@/components/ui/button";
+import { textLink } from "@/components/ui/link-styles";
+import { useSiteTexts } from "@/i18n/texts";
+import { cn } from "@/lib/utils";
 import { GA_MEASUREMENT_ID } from "@/lib/analytics";
 
 type Consent = "granted" | "denied";
@@ -37,11 +42,17 @@ function emit() {
 }
 
 function subscribe(listener: () => void) {
+  // The choice was changed in another tab: it is this one's too.
+  const follow = ({ key }: StorageEvent) => {
+    if (key !== STORAGE_KEY && key !== null) return;
+    apply(readConsent());
+    listener();
+  };
   listeners.add(listener);
-  window.addEventListener("storage", listener);
+  window.addEventListener("storage", follow);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", listener);
+    window.removeEventListener("storage", follow);
   };
 }
 
@@ -70,6 +81,17 @@ function clearAnalyticsCookies() {
   }
 }
 
+/** Turns GA on or off in this tab, where it may already be running. */
+function apply(consent: Consent | null) {
+  const granted = consent === "granted";
+  const flags = window as unknown as Record<string, unknown>;
+  flags[`ga-disable-${GA_MEASUREMENT_ID}`] = !granted;
+  window.gtag?.("consent", "update", {
+    analytics_storage: granted ? "granted" : "denied",
+  });
+  if (!granted) clearAnalyticsCookies();
+}
+
 function choose(consent: Consent) {
   memoryConsent = consent;
   try {
@@ -77,18 +99,11 @@ function choose(consent: Consent) {
   } catch {
     // Kept in memory for this page view.
   }
-  // GA may already be running (the choice was changed from the settings).
-  const disableKey = `ga-disable-${GA_MEASUREMENT_ID}`;
-  if (consent === "denied") {
-    (window as unknown as Record<string, unknown>)[disableKey] = true;
-    window.gtag?.("consent", "update", { analytics_storage: "denied" });
-    clearAnalyticsCookies();
-  } else {
-    (window as unknown as Record<string, unknown>)[disableKey] = false;
-    window.gtag?.("consent", "update", { analytics_storage: "granted" });
-  }
+  apply(consent);
   settingsOpen = false;
-  returnFocus?.focus();
+  // The button pressed goes with the banner: its focus goes to the page.
+  const next = returnFocus ?? document.getElementById("main-content");
+  next?.focus({ preventScroll: true });
   returnFocus = null;
   emit();
 }
@@ -136,6 +151,7 @@ gtag('config', '${GA_MEASUREMENT_ID}');`}
 }
 
 function ConsentBanner({ reopened }: { reopened: boolean }) {
+  const { consent: t, locale } = useSiteTexts();
   const firstButton = useRef<HTMLButtonElement>(null);
 
   // Opened on request (not on page load): take focus to the choice.
@@ -145,25 +161,46 @@ function ConsentBanner({ reopened }: { reopened: boolean }) {
 
   return (
     <section
-      aria-label="Analytics cookies"
-      className="border-line-strong bg-ink-raised fixed inset-x-4 bottom-4 z-50 flex flex-col gap-4 border p-4 sm:left-auto sm:max-w-sm"
+      aria-labelledby="consent-title"
+      className="bg-raised text-fg shadow-panel fixed inset-x-4 bottom-4 z-50 flex flex-col gap-3 rounded-xl p-4 sm:left-auto sm:max-w-sm"
     >
-      <p className="text-paper text-sm leading-relaxed">
-        PixelSynth uses Google Analytics cookies to count visits and see which
-        pages are used. Your images never leave your device either way.
-      </p>
-      <div className="flex flex-wrap gap-3">
-        <Button
-          ref={firstButton}
-          size="sm"
-          variant="outline"
-          onClick={() => choose("denied")}
+      <h2 id="consent-title" className="text-label flex items-center gap-2.5">
+        <LogoMark className="size-4" />
+        {t.title}
+      </h2>
+      <p className="text-fg-muted text-sm leading-relaxed">{t.text}</p>
+      {/* Two equal choices: neither is the filled one. The privacy link sits
+          left of them, and under them on phones. */}
+      <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+        <LocaleLink
+          locale={locale}
+          href="/privacy"
+          className={cn(
+            textLink,
+            "text-sm max-sm:order-last max-sm:self-center",
+          )}
         >
-          Decline
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => choose("granted")}>
-          Accept
-        </Button>
+          {t.privacy}
+        </LocaleLink>
+        <div className="flex gap-2">
+          <Button
+            ref={firstButton}
+            size="sm"
+            variant="outline"
+            className="max-sm:flex-1"
+            onClick={() => choose("denied")}
+          >
+            {t.decline}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="max-sm:flex-1"
+            onClick={() => choose("granted")}
+          >
+            {t.accept}
+          </Button>
+        </div>
       </div>
     </section>
   );
@@ -171,13 +208,14 @@ function ConsentBanner({ reopened }: { reopened: boolean }) {
 
 /** Footer control that reopens the banner. */
 export function CookieSettingsButton({ className }: { className?: string }) {
+  const { settings } = useSiteTexts().consent;
   return (
     <button
       type="button"
       className={className}
       onClick={(event) => openConsentSettings(event.currentTarget)}
     >
-      Cookie settings
+      {settings}
     </button>
   );
 }

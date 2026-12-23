@@ -8,12 +8,22 @@ const twMerge = extendTailwindMerge({
     classGroups: {
       "font-size": [
         "text-label",
-        "text-caps",
+        "text-hint",
+        "text-section",
         "text-readout",
+        "text-ui",
+        "text-eyebrow",
         "text-display",
+        "text-display-fit",
         "text-title",
+        "text-title-fit",
         "text-heading",
+        "text-heading-fit",
+        "text-body",
+        "text-cta",
+        "text-wordmark-fill",
       ],
+      shadow: [{ shadow: ["panel"] }],
     },
   },
 });

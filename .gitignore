@@ -42,7 +42,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local agent tooling (CLAUDE.md and .claude/commands are versioned)
+# local agent tooling (CLAUDE.md and .claude/commands are versioned; `next dev`
+# writes AGENTS.md on every start)
+AGENTS.md
 docs/
 .claude/settings.local.json
 .claude/skills/

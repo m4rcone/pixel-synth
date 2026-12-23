@@ -4,7 +4,7 @@ import { MAX_PALETTE_COLORS } from "@/lib/palettes";
 
 const colors = (text: string) => {
   const result = parsePalette(text);
-  return result.ok ? result.colors : result.error;
+  return result.ok ? result.colors : `${result.found} found`;
 };
 
 describe("parsePalette", () => {
@@ -85,10 +85,11 @@ describe("parsePalette", () => {
   });
 
   it("rejects text with fewer than two colors", () => {
-    expect(parsePalette("https://lospec.com/palette-list/sweetie-16").ok).toBe(
-      false,
-    );
-    expect(colors("#123456")).toMatch(/at least 2/);
+    expect(parsePalette("https://lospec.com/palette-list/sweetie-16")).toEqual({
+      ok: false,
+      found: 0,
+    });
+    expect(parsePalette("#123456")).toEqual({ ok: false, found: 1 });
   });
 
   it("skips out-of-range decimal channels", () => {

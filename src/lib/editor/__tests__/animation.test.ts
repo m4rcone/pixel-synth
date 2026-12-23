@@ -3,8 +3,10 @@ import {
   animationSize,
   decodeAnimation,
   encodeAnimation,
+  encodeAnimationFrames,
   MAX_ANIMATION_FRAMES,
   MAX_ANIMATION_PIXELS,
+  MAX_GIF_SCREEN_PIXELS,
   MIN_ANIMATION_SIDE,
 } from "../animation";
 import {
@@ -15,7 +17,7 @@ import {
 import { decodeGif } from "../gif/decode";
 import { GifLimitError, TooManyColorsError } from "../gif/errors";
 import { renderAnimation, renderPixels } from "../pipeline";
-import { createPixels, hexToRgb, type Pixels } from "../pixels";
+import { createPixels, createRandom, hexToRgb, type Pixels } from "../pixels";
 import { MAX_IMAGE_SIZE } from "../resize";
 import { DEFAULT_SETTINGS, type EditorSettings } from "../settings";
 
@@ -71,6 +73,28 @@ describe("renderAnimation", () => {
     for (const frame of out) {
       for (const color of colorsOf(frame)) expect(allowed).toContain(color);
     }
+  });
+
+  it("takes From image's colors from the whole animation", () => {
+    // Longer than the frames it samples, the last color late to appear.
+    const colors = ["#c81e1e", "#1ec81e", "#1e1ec8"];
+    const flat = [10, 7, 3].flatMap((count, n) =>
+      Array.from({ length: count }, () => {
+        const pixels = createPixels(8, 8);
+        for (let i = 0; i < pixels.data.length; i += 4) {
+          pixels.data.set([...hexToRgb(colors[n]), 255], i);
+        }
+        return pixels;
+      }),
+    );
+    const { palette } = renderAnimation(
+      flat,
+      paletteSettings({ palette: "extracted", extractCount: 3 }),
+      { dither: true },
+    );
+    expect(palette!.map((color) => color.toLowerCase()).sort()).toEqual(
+      [...colors].sort(),
+    );
   });
 
   it("renders a single frame exactly like renderPixels", () => {
@@ -132,6 +156,33 @@ describe("animationSize", () => {
 });
 
 describe("encodeAnimation", () => {
+  it("asks for frames one at a time, in order, and writes the same GIF", () => {
+    const settings = paletteSettings({ palette: "pico8" });
+    const rendered = renderAnimation(frames(5, 20, 10), settings, {
+      dither: true,
+    }).frames;
+    const delays = [100, 200, 50, 70, 90];
+    const asked: number[] = [];
+    const progress: number[] = [];
+    const bytes = encodeAnimationFrames(
+      rendered.length,
+      (index) => {
+        asked.push(index);
+        return rendered[index];
+      },
+      delays,
+      0,
+      2,
+      (done, total) => {
+        expect(total).toBe(5);
+        progress.push(done);
+      },
+    );
+    expect(asked).toEqual([0, 1, 2, 3, 4]);
+    expect(progress).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(bytes).toEqual(encodeAnimation(rendered, delays, 0, 2));
+  });
+
   it("round trips rendered frames, enlarged, with timing and loop", () => {
     const settings = paletteSettings({ palette: "pico8" });
     const rendered = renderAnimation(frames(4, 20, 10), settings, {
@@ -155,6 +206,19 @@ describe("encodeAnimation", () => {
         }
       }
     });
+  });
+
+  it("tells colors apart by any of their channels", () => {
+    // Every mix of three levels, time and again, each after many others.
+    const levels = [0, 1, 128];
+    const random = createRandom(1);
+    const level = () => levels[Math.floor(random() * levels.length)];
+    const frame = createPixels(40, 20);
+    for (let i = 0; i < frame.data.length; i += 4) {
+      frame.data.set([level(), level(), level(), 255], i);
+    }
+    const [decoded] = decodeGif(encodeAnimation([frame], [100], 0)).frames;
+    expect(decoded.data).toEqual(frame.data);
   });
 
   it("maps pixels below half alpha to transparency", () => {
@@ -185,6 +249,19 @@ describe("encodeAnimation", () => {
     expect(
       decodeAnimation(encodeAnimation([rendered[0]], [100], 0)),
     ).toBeNull();
+  });
+
+  it("refuses a screen past the screen limit before decoding", () => {
+    const rendered = frames(2, 4, 4).map(
+      (f) => renderPixels(f, DEFAULT_SETTINGS, { dither: true }).pixels,
+    );
+    const bytes = encodeAnimation(rendered, [100, 100], 0);
+    // Logical screen size, little-endian, right after "GIF89a".
+    bytes.set([6000 & 255, 6000 >> 8, 5000 & 255, 5000 >> 8], 6);
+    expect(6000 * 5000).toBeGreaterThan(MAX_GIF_SCREEN_PIXELS);
+    expect(() => decodeAnimation(bytes)).toThrow(
+      expect.objectContaining({ limit: "screen" }),
+    );
   });
 });
 

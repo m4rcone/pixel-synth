@@ -6,6 +6,7 @@ import { encodeGif } from "../src/lib/editor/gif/encode";
 import { hexToRgb } from "../src/lib/editor/pixels";
 import { ANIMATED_SAMPLE } from "../src/lib/samples";
 import { getPalettePreset } from "../src/lib/palettes";
+import { dropFile } from "./helpers";
 
 const FRAMES = ANIMATED_SAMPLE.frames;
 
@@ -96,6 +97,19 @@ test("an animated GIF can be dropped or picked like any image", async ({
     buffer: await response.body(),
   });
   await expect(counter(page)).toHaveText(`Frame 1 of ${FRAMES}`);
+
+  // Dropped over the one that is open, at another frame.
+  await page.getByRole("slider", { name: "Frame" }).press("ArrowRight");
+  await expect(counter(page)).toHaveText(`Frame 2 of ${FRAMES}`);
+  await dropFile(
+    page,
+    `public${ANIMATED_SAMPLE.src}`,
+    page.getByRole("application"),
+  );
+  await expect(
+    page.getByRole("button", { name: /^Image menu\W+whale\.gif/ }),
+  ).toBeVisible();
+  await expect(counter(page)).toHaveText(`Frame 1 of ${FRAMES}`);
 });
 
 test("every frame renders on arrival, then saves as an animated GIF", async ({
@@ -103,8 +117,8 @@ test("every frame renders on arrival, then saves as an animated GIF", async ({
 }) => {
   await openSample(page, "&palette=gameboy");
 
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Save animation" });
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Export" });
   await expect(
     dialog.getByRole("button", { name: "Animated GIF" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -118,9 +132,7 @@ test("every frame renders on arrival, then saves as an animated GIF", async ({
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save GIF" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe(
-    "pixelsynth-floyd-steinberg-gameboy-2x.gif",
-  );
+  expect(file.suggestedFilename()).toBe("whale-floyd-steinberg-gameboy-2x.gif");
 
   const gif = decodeGif(new Uint8Array(readFileSync((await file.path())!)));
   expect(gif.frames).toHaveLength(FRAMES);
@@ -142,7 +154,7 @@ test("every frame renders on arrival, then saves as an animated GIF", async ({
   expect(offPalette).toBe(0);
 
   // The shown frame still saves as a PNG.
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   await dialog.getByRole("button", { name: "PNG (this frame)" }).click();
   const png = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save PNG" }).click();
@@ -156,7 +168,10 @@ test("error diffusion on an animation suggests stable algorithms", async ({
   await expect(
     page.getByRole("combobox", { name: "Algorithm" }),
   ).toHaveAccessibleDescription(/shimmer between frames/);
-  await page.goto("/editor?sample=animated&algorithm=bayer-8-8");
+  await openSample(page, "&algorithm=bayer-8-8");
+  await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
+    "Bayer 8×8",
+  );
   await expect(page.getByText(/shimmer between frames/)).toHaveCount(0);
 });
 
@@ -197,7 +212,7 @@ for (const viewport of [
     await openSample(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Export", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Animated GIF" }),
     ).toHaveAttribute("aria-pressed", "true");
@@ -212,13 +227,17 @@ test("the animated sample takes a pending pixel art preset", async ({
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/editor?preset=pixel-art");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Try an animated sample" }).click();
+  await page
+    .getByRole("button", { name: "animated sample", exact: true })
+    .click();
 
   // 360×240 → 136×91, every frame rendered with the preset.
   await expect(page.locator('[aria-live="polite"]')).toContainText(
     "Animation ready.",
   );
-  await expect(page.getByLabel("Output size")).toHaveValue("136");
+  await expect(
+    page.getByRole("spinbutton", { name: "Output size" }),
+  ).toHaveValue("136");
   await expect(page.getByRole("combobox", { name: "Algorithm" })).toHaveText(
     "Bayer 2×2",
   );

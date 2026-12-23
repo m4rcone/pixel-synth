@@ -12,7 +12,7 @@ export function ColorInput({
     <input
       type="color"
       className={cn(
-        "border-line-strong block size-8 shrink-0 cursor-pointer border bg-transparent p-0.5 disabled:cursor-not-allowed disabled:opacity-50",
+        "border-input block size-8 shrink-0 cursor-pointer rounded-md border bg-transparent p-0.5 disabled:cursor-not-allowed disabled:opacity-50 [&::-webkit-color-swatch]:rounded-sm [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0",
         className,
       )}
       {...props}

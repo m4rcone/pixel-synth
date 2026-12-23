@@ -4,21 +4,36 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
+import { useCanvasContext, type Point } from "@/contexts/canvas-context";
+import { shownResult, useEditorState } from "@/contexts/editor-context";
 import {
-  clampZoom,
-  useCanvasContext,
-  ZOOM_STEP,
-  type Point,
-} from "@/contexts/canvas-context";
-import { frameResult, useEditorState } from "@/contexts/editor-context";
-import {
-  frameLabel,
   useAnimationControls,
   useAnimationPlayback,
 } from "@/hooks/use-animation-playback";
+import { useCanvasZoom } from "@/hooks/use-canvas-zoom";
+import { useEditorTexts } from "@/i18n/texts";
+import { drawPart } from "@/lib/editor/draw-part";
+import {
+  canvasSide,
+  clampPosition,
+  formatZoom,
+  placeImage,
+  rescalePosition,
+  wheelZoom,
+  zoomAround,
+  ZOOM_PRESETS,
+  ZOOM_STEP,
+} from "@/lib/editor/zoom";
+
+const chip = "bg-surface/85 text-section text-fg px-2 py-1";
+
+/** The canvas element's id, to move focus to it. */
+export const CANVAS_ID = "editor-canvas";
 
 type CanvasProps = {
   onStatusChange?: (message: string) => void;
@@ -26,59 +41,131 @@ type CanvasProps = {
 
 const PAN_STEP = 25;
 const LARGE_PAN_STEP = 100;
-const WHEEL_ZOOM = 1.1;
-/** Share of the viewport the image fills at zoom 100%. */
-const FIT_PADDING = 0.92;
 /** Distance in px within which a press grabs the split divider. */
 const DIVIDER_GRAB = 16;
 const SPLIT_STEP = 0.05;
 /** Checkerboard behind transparent pixels: cell size (CSS px) and shades. */
 const CHECKER_CELL = 8;
-// Neutral grays, like the image well: no tint over the user's colors.
+// Neutral grays, like the image well: no tint over the user's colors. The
+// gallery's `bg-checker` draws the same (--checker-light, --checker-dark).
 const CHECKER_SHADES = ["#303030", "#1a1a1a"];
 
+/**
+ * A browser or system shortcut, which the canvas leaves alone: Cmd/Ctrl+1
+ * to 8 switch tabs, Cmd/Ctrl+0 and Cmd/Ctrl+minus zoom the page, Cmd+[ goes
+ * back, and on Windows and Linux Alt+digit switches tabs and Alt+arrows go
+ * back and forward. AltGr, or Option on a Mac, types the brackets on some
+ * layouts: those still move the divider.
+ */
+function isShortcut(event: KeyboardEvent) {
+  if (event.getModifierState("AltGraph")) return false;
+  if (event.ctrlKey || event.metaKey) return true;
+  return event.altKey && event.key !== "[" && event.key !== "]";
+}
+
 let checkerTile: HTMLCanvasElement | null = null;
-function checkerPattern(ctx: CanvasRenderingContext2D) {
-  if (!checkerTile) {
+/** The checkerboard, its cells {@link CHECKER_CELL} CSS px on this screen. */
+function checkerPattern(ctx: CanvasRenderingContext2D, dpr: number) {
+  const cell = Math.max(1, Math.round(CHECKER_CELL * dpr));
+  if (checkerTile?.width !== cell * 2) {
     checkerTile = document.createElement("canvas");
-    checkerTile.width = checkerTile.height = CHECKER_CELL * 2;
+    checkerTile.width = checkerTile.height = cell * 2;
     const tile = checkerTile.getContext("2d")!;
     tile.fillStyle = CHECKER_SHADES[0];
-    tile.fillRect(0, 0, CHECKER_CELL * 2, CHECKER_CELL * 2);
+    tile.fillRect(0, 0, cell * 2, cell * 2);
     tile.fillStyle = CHECKER_SHADES[1];
-    tile.fillRect(0, 0, CHECKER_CELL, CHECKER_CELL);
-    tile.fillRect(CHECKER_CELL, CHECKER_CELL, CHECKER_CELL, CHECKER_CELL);
+    tile.fillRect(0, 0, cell, cell);
+    tile.fillRect(cell, cell, cell, cell);
   }
   return ctx.createPattern(checkerTile, "repeat");
 }
 
-type Size = { width: number; height: number };
+/**
+ * Copies of a tile the canvas draws one by one, at most: past that the tile
+ * is small on screen, and is scaled once and laid as a pattern.
+ */
+const DRAWN_COPIES = 64;
+
+let scaledTile: {
+  bitmap: ImageBitmap;
+  smooth: boolean;
+  canvas: HTMLCanvasElement;
+} | null = null;
+/** A tile at the size it is shown, kept while the same one is on screen. */
+function scaleTile(
+  bitmap: ImageBitmap,
+  width: number,
+  height: number,
+  smooth: boolean,
+) {
+  if (
+    scaledTile?.bitmap !== bitmap ||
+    scaledTile.smooth !== smooth ||
+    scaledTile.canvas.width !== width ||
+    scaledTile.canvas.height !== height
+  ) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingEnabled = smooth;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    scaledTile = { bitmap, smooth, canvas };
+  }
+  return scaledTile.canvas;
+}
 
 /**
- * Pan/zoom viewport for the editor image. Zoom 100% fits the image in the
- * view; `position` is the pan offset from that centered placement. Upscaled
- * pixels are drawn nearest-neighbor so dither patterns stay crisp.
+ * Pan/zoom viewport for the editor image. The zoom counts screen pixels per
+ * rendered pixel (see `useCanvasZoom`); `position` is the pan offset from
+ * the centered placement, never so far that the image leaves the view. The
+ * image is drawn on whole device pixels and enlarged nearest-neighbor, so
+ * dither patterns stay crisp and 1:1 is exact.
+ * A seamless tile fills the view with its repeats, so its seams can be seen
+ * (or not).
  */
 export function Canvas({ onStatusChange }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointers = useRef(new Map<number, Point>());
-  const pinchDistance = useRef<number | null>(null);
+  /** How far apart the two fingers of a pinch are, and their middle. */
+  const pinch = useRef<(Point & { distance: number }) | null>(null);
   const draggingDivider = useRef(false);
-  const [view, setView] = useState<Size>({ width: 0, height: 0 });
 
   const {
-    position,
+    position: panned,
     setPosition,
-    zoom,
     setZoom,
+    view,
+    setView,
     resetView,
-    showProcessed,
+    compare,
     split,
     setSplit,
+    peeking,
   } = useCanvasContext();
+  const {
+    zoom: zoomSetting,
+    current: zoom,
+    fit,
+    result: resultSize,
+    dpr,
+    zoomTo,
+    zoomBy,
+  } = useCanvasZoom();
+  // The canvas's size in device pixels as the browser snaps it, where the
+  // browser tells (see `canvasSide`): a backing store of exactly that size
+  // is shown without resampling, so 1:1 stays exact at fractional ratios
+  // (browser zoom).
+  const [deviceSize, setDeviceSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const state = useEditorState();
   const { source, result } = state;
+  const texts = useEditorTexts();
+  const { canvas: t, playback } = texts;
   useAnimationPlayback();
   const {
     animation,
@@ -90,135 +177,263 @@ export function Canvas({ onStatusChange }: CanvasProps) {
   } = useAnimationControls();
   // The shown frame, before and after.
   const original = animation ? animation.bitmaps[frameIndex] : source?.bitmap;
-  const processed = frameResult(state, frameIndex);
-  const splitting = split !== null && !!result && !!source;
+  const crop = source?.part?.crop;
+  // While a control is dragged, a quick preview stands in for it.
+  const processed = shownResult(state, frameIndex);
+  // Space held shows the original whatever the comparison.
+  const splitting = compare === "split" && !peeking && !!result && !!source;
+  const showsResult =
+    !peeking && compare !== "original" && !!processed && !splitting;
   const image = splitting
     ? (processed ?? original)
-    : (showProcessed && processed) || original || null;
-
-  // Layout always uses the source's size: a result rendered at a lower
-  // processing scale is stretched over the same rectangle, so toggling and
-  // the split view line up exactly.
-  const frame = source
-    ? { width: source.pixels.width, height: source.pixels.height }
-    : null;
-  const fit = frame
-    ? Math.min(view.width / frame.width, view.height / frame.height) *
-      FIT_PADDING
-    : 1;
-  const scale = fit * zoom;
+    : (showsResult ? processed : original) || null;
+  // A tile is shown the way it will be used: repeated.
+  const repeats = showsResult && state.settings.tile !== "off";
+  // Whatever moved it (a drag, a zoom, a smaller view), some of the image
+  // stays in sight. A tile fills the view wherever it is.
+  const keepInView = (at: Point, atZoom: number) =>
+    repeats ? at : clampPosition(at, atZoom, resultSize, view, dpr);
+  const { x: panX, y: panY } = keepInView(panned, zoom);
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      setView({ width, height });
+    const canvas = canvasRef.current;
+    if (!el || !canvas) return;
+    const observer = new ResizeObserver((entries) => {
+      // Drawn at the new size before the browser paints it: a frame late,
+      // the old drawing would show stretched, all along the panel's slide.
+      flushSync(() => {
+        for (const entry of entries) {
+          if (entry.target === canvas) {
+            const box = entry.devicePixelContentBoxSize?.[0];
+            if (box) {
+              setDeviceSize({ width: box.inlineSize, height: box.blockSize });
+            }
+          } else {
+            const { width, height } = entry.contentRect;
+            setView({ width, height });
+          }
+        }
+      });
     });
     observer.observe(el);
+    try {
+      observer.observe(canvas, { box: "device-pixel-content-box" });
+    } catch {
+      // Not supported: the size is rounded from the CSS size.
+    }
     return () => observer.disconnect();
-  }, []);
+  }, [setView]);
+
+  const { width: resultWidth, height: resultHeight } = resultSize;
+
+  // At a set zoom, a render of another size (another processing scale, or
+  // its undo) keeps the point of the image at the view's center in place.
+  const laidOut = useRef(resultSize);
+  useLayoutEffect(() => {
+    const previous = laidOut.current;
+    laidOut.current = resultSize;
+    if (zoomSetting === "fit") return;
+    if (
+      previous.width === resultSize.width &&
+      previous.height === resultSize.height
+    ) {
+      return;
+    }
+    setPosition((p) => rescalePosition(p, previous, resultSize));
+    // The size, not the object rebuilt on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultSize.width, resultSize.height, zoomSetting, setPosition]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
     // Resizing reallocates the backing store: only when the size changes,
     // not on every pan or animation frame.
-    const pixelWidth = Math.round(view.width * dpr);
-    const pixelHeight = Math.round(view.height * dpr);
+    const pixelWidth = canvasSide(view.width, dpr, deviceSize?.width);
+    const pixelHeight = canvasSide(view.height, dpr, deviceSize?.height);
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, view.width, view.height);
-    if (!image || !frame) return;
+    // The image is placed in device pixels, on whole ones.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+    if (!image) return;
 
-    const width = frame.width * scale;
-    const height = frame.height * scale;
-    const left = (view.width - width) / 2 + position.x;
-    const top = (view.height - height) / 2 + position.y;
-    // Smooth only when shrinking; enlarged pixels stay crisp. A
-    // checkerboard shows through transparent pixels.
+    // The original is laid over the result's rectangle, so switching
+    // between them and the split view line up exactly.
+    const { left, top, width, height } = placeImage(
+      zoom,
+      { width: resultWidth, height: resultHeight },
+      { width: pixelWidth, height: pixelHeight },
+      { x: panX, y: panY },
+      dpr,
+    );
+    // Smooth only when shrinking (in device pixels); enlarged pixels stay
+    // crisp. A checkerboard shows through transparent pixels.
     const draw = (bitmap: ImageBitmap) => {
-      const checker = checkerPattern(ctx);
+      // The original is all of the image: only its part shows.
+      const part = bitmap === original ? crop : undefined;
+      const checker = checkerPattern(ctx, dpr);
       if (checker) {
         ctx.fillStyle = checker;
         ctx.fillRect(left, top, width, height);
       }
-      ctx.imageSmoothingEnabled = width < bitmap.width;
+      ctx.imageSmoothingEnabled = width < (part ?? bitmap).width;
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(bitmap, left, top, width, height);
+      drawPart(ctx, bitmap, part, { left, top, width, height });
     };
-    draw(image);
+    // A tile's copies are all the same pixels, each on whole device pixels:
+    // no seam is the canvas's own.
+    const drawRepeated = (bitmap: ImageBitmap) => {
+      const tileWidth = Math.max(1, Math.round(width));
+      const tileHeight = Math.max(1, Math.round(height));
+      const checker = checkerPattern(ctx, dpr);
+      if (checker) {
+        ctx.fillStyle = checker;
+        ctx.fillRect(0, 0, pixelWidth, pixelHeight);
+      }
+      const smooth = tileWidth < bitmap.width;
+      ctx.imageSmoothingEnabled = smooth;
+      ctx.imageSmoothingQuality = "high";
+      // The first copy that reaches into the view, from the top left.
+      const startX = left - Math.ceil(left / tileWidth) * tileWidth;
+      const startY = top - Math.ceil(top / tileHeight) * tileHeight;
+      const copies =
+        Math.ceil((pixelWidth - startX) / tileWidth) *
+        Math.ceil((pixelHeight - startY) / tileHeight);
+      if (copies <= DRAWN_COPIES) {
+        for (let y = startY; y < pixelHeight; y += tileHeight) {
+          for (let x = startX; x < pixelWidth; x += tileWidth) {
+            ctx.drawImage(bitmap, x, y, tileWidth, tileHeight);
+          }
+        }
+        return;
+      }
+      const pattern = ctx.createPattern(
+        scaleTile(bitmap, tileWidth, tileHeight, smooth),
+        "repeat",
+      );
+      if (!pattern) return;
+      ctx.save();
+      // A pattern starts at the origin: moved to the first copy's corner.
+      ctx.translate(startX, startY);
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, pixelWidth - startX, pixelHeight - startY);
+      ctx.restore();
+    };
+    if (repeats) drawRepeated(image);
+    else draw(image);
 
-    if (splitting && source) {
+    if (splitting && original) {
       // Original on the left of the divider, processed on the right.
-      const dividerX = Math.round(view.width * split);
+      const dividerX = Math.round(pixelWidth * split);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, dividerX, view.height);
+      ctx.rect(0, 0, dividerX, pixelHeight);
       ctx.clip();
-      ctx.clearRect(0, 0, dividerX, view.height);
-      draw(original!);
+      ctx.clearRect(0, 0, dividerX, pixelHeight);
+      draw(original);
       ctx.restore();
-      // Paper divider with a square grip: the console has no round shapes.
-      // The grip is dark with a paper edge, so it shows on black and white.
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // An ink divider with a round grip, edged in paper so both show on
+      // black and on white.
       const styles = getComputedStyle(canvas);
-      const paper = styles.getPropertyValue("--paper");
+      const sheet = styles.getPropertyValue("--fg");
+      const board = styles.getPropertyValue("--surface");
+      const x = dividerX / dpr;
       ctx.save();
       ctx.globalAlpha = 0.9;
-      ctx.fillStyle = paper;
-      ctx.fillRect(dividerX - 0.5, 0, 1, view.height);
+      ctx.fillStyle = sheet;
+      ctx.fillRect(x - 0.5, 0, 1, view.height);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = styles.getPropertyValue("--ink");
-      ctx.fillRect(dividerX - 6, view.height / 2 - 6, 12, 12);
-      ctx.strokeStyle = paper;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(dividerX - 5.5, view.height / 2 - 5.5, 11, 11);
+      ctx.beginPath();
+      ctx.arc(x, view.height / 2, 7, 0, Math.PI * 2);
+      ctx.fillStyle = sheet;
+      ctx.fill();
+      ctx.strokeStyle = board;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
       ctx.restore();
     }
-    // frame is derived from source.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [image, view, scale, position, splitting, split, source, original]);
+  }, [
+    image,
+    view,
+    deviceSize,
+    dpr,
+    zoom,
+    resultWidth,
+    resultHeight,
+    panX,
+    panY,
+    splitting,
+    split,
+    original,
+    crop,
+    repeats,
+  ]);
 
-  /** Zoom by `factor`, keeping the point under (x, y) fixed on screen. */
-  function zoomAround(factor: number, x: number, y: number) {
-    if (!frame) return;
-    const next = clampZoom(zoom * factor);
-    const nextScale = fit * next;
-    const left = (view.width - frame.width * scale) / 2 + position.x;
-    const top = (view.height - frame.height * scale) / 2 + position.y;
-    const u = (x - left) / scale;
-    const v = (y - top) / scale;
-    setZoom(next);
-    setPosition({
-      x: x - u * nextScale - (view.width - frame.width * nextScale) / 2,
-      y: y - v * nextScale - (view.height - frame.height * nextScale) / 2,
-    });
+  // Where the next event of a gesture starts from: several can come before
+  // React renders the first (both fingers of a pinch move within a frame),
+  // so each one starts from what the last one left, not from what is drawn.
+  const live = useRef({ zoom, position: { x: panX, y: panY } });
+  useLayoutEffect(() => {
+    live.current = { zoom, position: { x: panX, y: panY } };
+  });
+
+  /** Pans by a distance; where the image ends up, kept in the view. */
+  function panBy(dx: number, dy: number) {
+    const { zoom, position } = live.current;
+    const next = keepInView({ x: position.x + dx, y: position.y + dy }, zoom);
+    live.current = { zoom, position: next };
+    setPosition(next);
+    return next;
+  }
+
+  /** Zooms by `factor`, what is at `from` in the view going to `to`. */
+  function zoomFrom(factor: number, from: Point, to = from) {
+    const next = zoomAround(live.current, factor, { view, fit, from, to });
+    next.position = keepInView(next.position, next.zoom);
+    live.current = next;
+    setZoom(next.zoom);
+    setPosition(next.position);
   }
 
   // Wheel listeners must be non-passive to prevent page scroll.
-  const zoomAroundRef = useRef(zoomAround);
+  const zoomFromRef = useRef(zoomFrom);
   useEffect(() => {
-    zoomAroundRef.current = zoomAround;
+    zoomFromRef.current = zoomFrom;
   });
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const onWheel = (event: WheelEvent) => {
+      // A sideways scroll too, though it doesn't zoom: over the image it
+      // must not take the browser back a page.
       event.preventDefault();
+      const factor = wheelZoom(event);
+      if (factor === 1) return;
       const rect = el.getBoundingClientRect();
-      zoomAroundRef.current(
-        event.deltaY > 0 ? 1 / WHEEL_ZOOM : WHEEL_ZOOM,
-        event.clientX - rect.left,
-        event.clientY - rect.top,
-      );
+      zoomFromRef.current(factor, {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+      });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
+
+  /** The two fingers on the canvas, as a pinch; null with one, or more. */
+  function measurePinch(rect: DOMRect) {
+    if (pointers.current.size !== 2) return null;
+    const [a, b] = [...pointers.current.values()];
+    return {
+      distance: Math.hypot(a.x - b.x, a.y - b.y),
+      x: (a.x + b.x) / 2 - rect.left,
+      y: (a.y + b.y) / 2 - rect.top,
+    };
+  }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -230,6 +445,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       x: event.clientX,
       y: event.clientY,
     });
+    pinch.current = measurePinch(rect);
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -245,43 +461,41 @@ export function Canvas({ onStatusChange }: CanvasProps) {
     }
 
     if (pointers.current.size === 2) {
-      // Pinch to zoom around the midpoint of both fingers.
-      const [a, b] = [...pointers.current.values()];
-      const distance = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinchDistance.current) {
-        const rect = event.currentTarget.getBoundingClientRect();
-        zoomAround(
-          distance / pinchDistance.current,
-          (a.x + b.x) / 2 - rect.left,
-          (a.y + b.y) / 2 - rect.top,
-        );
+      // The image follows the fingers: it grows as they spread, and what is
+      // under their middle stays there.
+      const before = pinch.current;
+      const now = measurePinch(event.currentTarget.getBoundingClientRect())!;
+      pinch.current = now;
+      if (before?.distance && now.distance) {
+        zoomFrom(now.distance / before.distance, before, now);
       }
-      pinchDistance.current = distance;
       return;
     }
 
-    setPosition((p) => ({
-      x: p.x + current.x - previous.x,
-      y: p.y + current.y - previous.y,
-    }));
+    if (pointers.current.size === 1) {
+      panBy(current.x - previous.x, current.y - previous.y);
+    }
   }
 
   function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
     pointers.current.delete(event.pointerId);
-    pinchDistance.current = null;
+    pinch.current = measurePinch(event.currentTarget.getBoundingClientRect());
     draggingDivider.current = false;
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (isShortcut(event)) return;
     const step = event.shiftKey ? LARGE_PAN_STEP : PAN_STEP;
-    const pan = (dx: number, dy: number, direction: string) => {
-      setPosition((p) => ({ x: p.x + dx, y: p.y + dy }));
-      onStatusChange?.(`Canvas panned ${direction}.`);
+    const pan = (dx: number, dy: number, way: keyof typeof t.panned) => {
+      const from = live.current.position;
+      const to = panBy(dx, dy);
+      const moved = to.x !== from.x || to.y !== from.y;
+      onStatusChange?.(moved ? t.panned[way] : t.edge);
     };
-    const zoomBy = (factor: number) => {
-      const next = clampZoom(zoom * factor);
-      setZoom(next);
-      onStatusChange?.(`Zoom ${Math.round(next * 100)}%.`);
+    const zoomed = (next: number | "fit") => {
+      const read = texts.panel.readout(formatZoom(next === "fit" ? fit : next));
+      const { fitted, at } = texts.zoom;
+      onStatusChange?.(next === "fit" ? fitted(read) : at(read));
     };
 
     switch (event.key) {
@@ -299,27 +513,33 @@ export function Canvas({ onStatusChange }: CanvasProps) {
         break;
       case "+":
       case "=":
-        zoomBy(ZOOM_STEP);
+        zoomed(zoomBy(ZOOM_STEP));
         break;
       case "-":
-        zoomBy(1 / ZOOM_STEP);
+        zoomed(zoomBy(1 / ZOOM_STEP));
         break;
       case "0":
         resetView();
-        onStatusChange?.("Canvas view reset.");
+        zoomed("fit");
+        break;
+      case "1":
+      case "2":
+      case "4":
+      case "8":
+        zoomed(zoomTo(Number(event.key) as (typeof ZOOM_PRESETS)[number]));
         break;
       case ",":
       case ".": {
         if (!animation) return;
         const next = stepFrame(event.key === "." ? 1 : -1);
-        onStatusChange?.(`${frameLabel(next, count)}.`);
+        onStatusChange?.(`${playback.frame(next + 1, count)}.`);
         break;
       }
       case "k":
       case "K":
         if (!animation) return;
         togglePlaying();
-        onStatusChange?.(playing ? "Animation paused." : "Animation playing.");
+        onStatusChange?.(playing ? playback.paused : playback.playing);
         break;
       case "[":
       case "]": {
@@ -329,7 +549,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
           Math.max(0, split + (event.key === "]" ? SPLIT_STEP : -SPLIT_STEP)),
         );
         setSplit(next);
-        onStatusChange?.(`Divider at ${Math.round(next * 100)}%.`);
+        onStatusChange?.(t.divider(Math.round(next * 100)));
         break;
       }
       default:
@@ -343,16 +563,19 @@ export function Canvas({ onStatusChange }: CanvasProps) {
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       ref={containerRef}
+      id={CANVAS_ID}
       role="application"
-      aria-roledescription="interactive image canvas"
+      aria-roledescription={t.role}
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
       aria-label={
         splitting
-          ? "Split comparison canvas, original on the left"
-          : showProcessed && result
-            ? "Processed image canvas"
-            : "Original image canvas"
+          ? t.split
+          : repeats
+            ? t.tiled
+            : showsResult
+              ? t.result
+              : t.original
       }
       aria-describedby="canvas-keyboard-instructions"
       onKeyDown={handleKeyDown}
@@ -360,21 +583,26 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      className="focus-visible:ring-ring relative h-75 min-w-0 cursor-grab touch-none overflow-hidden select-none focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset active:cursor-grabbing md:h-125 lg:h-full"
+      className="focus-visible:ring-focus h-canvas relative min-w-0 cursor-grab touch-none overflow-hidden select-none focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset active:cursor-grabbing"
     >
       <p id="canvas-keyboard-instructions" className="sr-only">
-        Interactive image preview. Use arrow keys to pan, Shift plus arrow keys
-        to pan farther, plus or equals to zoom in, minus to zoom out, and 0 to
-        reset the view. In split view, the left and right square brackets move
-        the divider.
-        {animation &&
-          " In an animation, comma and period step one frame back or forward, and K plays or pauses."}
+        {animation ? `${t.keys} ${t.animationKeys}` : t.keys}
       </p>
       <canvas
         ref={canvasRef}
         aria-hidden="true"
         className="absolute inset-0 size-full"
       />
+      {/* What each side shows, in the corners of the view. */}
+      {(splitting || (peeking && !!original)) && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-3 bottom-3 flex justify-between"
+        >
+          <span className={chip}>{texts.compare.original}</span>
+          {splitting && <span className={chip}>{texts.compare.result}</span>}
+        </div>
+      )}
     </div>
   );
 }

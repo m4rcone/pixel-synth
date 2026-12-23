@@ -1,15 +1,19 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useOptionPreview } from "@/hooks/use-option-preview";
+import { useEditorTexts } from "@/i18n/texts";
+import { WHOLE } from "@/lib/editor/readouts";
 import { DEFAULT_SETTINGS, type ColorSettings } from "@/lib/editor/settings";
 import {
   DYNAMIC_PALETTES,
   defaultMatch,
   getPalettePreset,
   isPaletteId,
+  type PaletteId,
   MAX_PALETTE_COLORS,
   MIN_PALETTE_COLORS,
   PALETTE_GROUPS,
@@ -30,39 +34,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CmykControls } from "./cmyk-controls";
+import { CmykControls, RgbControls } from "./cmyk-controls";
+import { Fold } from "./fold";
+import { InfoTip } from "./info-tip";
+import { KnockoutControls } from "./knockout-controls";
+import { MisregisterControls } from "./misregister-controls";
 import { PaletteImport } from "./palette-import";
 import { SliderField } from "./slider-field";
 import { ToneControls } from "./tone-controls";
 
-const MODES = [
-  { value: "mono", label: "1-bit" },
-  { value: "palette", label: "Palette" },
-  { value: "cmyk", label: "CMYK" },
-] as const;
-
-const MATCHES = [
-  { value: "color", label: "Color" },
-  { value: "brightness", label: "Brightness" },
-] as const;
-
-const MATCH_HINTS: Record<PaletteMatch, string> = {
-  color: "Each pixel takes the closest palette color. Best for many hues.",
-  brightness:
-    "Image brightness runs through the palette from darkest to lightest. Best for single-hue palettes.",
-};
+const MATCHES: PaletteMatch[] = ["color", "brightness"];
 
 const PALETTE_OPTIONS = PALETTE_GROUPS.map((group) => ({
   group,
   items: [
     ...PALETTE_PRESETS.filter((p) => p.group === group).map((p) => ({
       id: p.id,
-      name: p.name,
       colors: p.colors as readonly string[],
     })),
     ...DYNAMIC_PALETTES.filter((p) => p.group === group).map((p) => ({
       id: p.id,
-      name: p.name,
       colors: [] as readonly string[],
     })),
   ],
@@ -70,11 +61,13 @@ const PALETTE_OPTIONS = PALETTE_GROUPS.map((group) => ({
 
 /**
  * The Color section: monochrome (1-bit + tone mapping), dither to a palette,
- * or CMYK process inks.
+ * CMYK process inks or RGB lights; with more than one ink, how far off
+ * register they print; and a color to leave out of the print.
  */
 export function ColorControls() {
   const { status, settings } = useEditorState();
   const { update, commit } = useEditorActions();
+  const { color: t, controls, panel } = useEditorTexts();
   const disabled = status === "empty";
   const apply = status === "ready" ? commit : update;
   const setColor = (patch: Partial<ColorSettings>) =>
@@ -83,8 +76,13 @@ export function ColorControls() {
   return (
     <div className="flex flex-col gap-4">
       <Segmented
-        label="Color mode"
-        options={MODES}
+        label={panel.colorMode}
+        options={[
+          { value: "mono", label: panel.oneBit },
+          { value: "palette", label: panel.palette },
+          { value: "cmyk", label: "CMYK" },
+          { value: "rgb", label: "RGB" },
+        ]}
         value={settings.color.mode}
         onChange={(mode) => setColor({ mode })}
         disabled={disabled}
@@ -93,9 +91,19 @@ export function ColorControls() {
         <ToneControls />
       ) : settings.color.mode === "cmyk" ? (
         <CmykControls />
+      ) : settings.color.mode === "rgb" ? (
+        <RgbControls />
       ) : (
         <PaletteControls disabled={disabled} setColor={setColor} />
       )}
+      <MisregisterControls />
+      <Fold
+        title={controls.moreOptions}
+        about={t.more}
+        changed={Number(settings.knockout.enabled)}
+      >
+        <KnockoutControls />
+      </Fold>
     </div>
   );
 }
@@ -110,8 +118,14 @@ function PaletteControls({
   const { status, settings, resultPalette } = useEditorState();
   const { update, commit } = useEditorActions();
   const { color } = settings;
+  const { list, content, option } = useOptionPreview();
+  const { panel, palette: t, paletteImport } = useEditorTexts();
+  const pick = (id: PaletteId) => ({ palette: id, match: defaultMatch(id) });
   // Announces the last import; cleared once the colors are edited.
   const [imported, setImported] = useState("");
+  // Extract and Edit go once pressed: the focus moves to the palette they
+  // set, just before the controls that come with it.
+  const select = useRef<HTMLButtonElement>(null);
 
   // Colors to show: the preset, the custom list, or what the last render
   // extracted from the image.
@@ -125,29 +139,41 @@ function PaletteControls({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="palette" className="text-label text-paper-dim">
-          Palette
+        <Label htmlFor="palette" className="text-label text-fg-muted">
+          {panel.palette}
         </Label>
         <Select
+          {...list}
           value={color.palette}
           onValueChange={(id) => {
             if (!isPaletteId(id)) return;
             setImported("");
-            setColor({ palette: id, match: defaultMatch(id) });
+            setColor(pick(id));
           }}
           disabled={disabled}
         >
-          <SelectTrigger id="palette" className="w-full">
-            <SelectValue placeholder="Choose a palette" />
+          <SelectTrigger ref={select} id="palette" className="w-full">
+            <SelectValue placeholder={t.choose} />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent {...content}>
             {PALETTE_OPTIONS.map(({ group, items }) => (
               <SelectGroup key={group}>
-                <SelectLabel>{group}</SelectLabel>
+                <SelectLabel>{panel.paletteGroups[group]}</SelectLabel>
                 {items.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
+                  <SelectItem
+                    key={item.id}
+                    value={item.id}
+                    // The one chosen stays as it is: choosing it again
+                    // changes nothing, not even how it is matched.
+                    {...option(({ color }) => ({
+                      color:
+                        color.palette === item.id
+                          ? color
+                          : { ...color, ...pick(item.id) },
+                    }))}
+                  >
                     <span className="flex w-full items-center justify-between gap-3">
-                      {item.name}
+                      {panel.palettes[item.id]}
                       {item.colors.length > 0 && (
                         <SwatchStrip colors={item.colors} className="w-16" />
                       )}
@@ -161,28 +187,26 @@ function PaletteControls({
         {shown.length > 0 ? (
           <div className="flex flex-col gap-1">
             <SwatchStrip colors={shown} />
-            <span className="text-readout text-paper-dim">
-              {shown.length} colors
+            <span className="text-readout text-fg-muted">
+              {t.count(shown.length)}
             </span>
           </div>
         ) : (
-          <span className="text-paper-dim text-hint">
-            Colors appear after the next render.
-          </span>
+          <span className="text-fg-muted text-hint">{t.later}</span>
         )}
       </div>
 
       {color.palette === "extracted" && (
         <SliderField
           id="extract-count"
-          label="Colors"
+          label={t.extractCount}
           value={color.extractCount}
           defaultValue={DEFAULT_SETTINGS.color.extractCount}
           min={MIN_PALETTE_COLORS}
           max={MAX_PALETTE_COLORS}
           step={1}
           disabled={disabled}
-          format={(v) => String(v)}
+          readout={WHOLE}
           onChange={(extractCount) =>
             update(({ color }) => ({ color: { ...color, extractCount } }))
           }
@@ -207,45 +231,63 @@ function PaletteControls({
       )}
 
       <div className="flex flex-col gap-2">
-        <span className="text-label text-paper-dim">Match by</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-label text-fg-muted">{panel.matchBy}</span>
+          <InfoTip label={panel.matchBy}>
+            <span className="flex flex-col gap-2">
+              {MATCHES.map((match) => (
+                <span key={match}>
+                  <strong className="font-semibold">
+                    {panel.matches[match]}:
+                  </strong>{" "}
+                  {t.matchInfo[match]}
+                </span>
+              ))}
+            </span>
+          </InfoTip>
+        </div>
         <Segmented
-          label="Match by"
-          options={MATCHES}
+          label={panel.matchBy}
+          options={MATCHES.map((value) => ({
+            value,
+            label: panel.matches[value],
+          }))}
           value={color.match}
           onChange={(match) => setColor({ match })}
           disabled={disabled}
         />
-        <p className="text-paper-dim text-hint">{MATCH_HINTS[color.match]}</p>
       </div>
 
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">
           {color.palette !== "extracted" && (
             <Button
-              variant="outline"
+              variant="quiet"
               size="sm"
               disabled={disabled}
               onClick={() => {
                 setImported("");
                 setColor({ palette: "extracted", match: "color" });
+                select.current?.focus({ preventScroll: true });
               }}
             >
-              Extract from image
+              {t.extract}
             </Button>
           )}
           {color.palette !== "custom" && (
             <Button
-              variant="outline"
+              variant="quiet"
               size="sm"
               disabled={disabled || shown.length < MIN_PALETTE_COLORS}
-              onClick={() =>
+              onClick={() => {
                 setColor({
                   palette: "custom",
                   custom: shown.slice(0, MAX_PALETTE_COLORS),
-                })
-              }
+                });
+                select.current?.focus({ preventScroll: true });
+              }}
             >
-              Edit colors
+              {t.edit}
             </Button>
           )}
           <PaletteImport
@@ -256,17 +298,12 @@ function PaletteControls({
                 custom: colors,
                 match: defaultMatch("custom"),
               });
-              setImported(
-                `Imported ${colors.length} colors${name ? ` from ${name}` : ""}.` +
-                  (found > colors.length
-                    ? ` Kept the first ${colors.length} of ${found}.`
-                    : ""),
-              );
+              setImported(paletteImport.done(colors.length, name, found));
             }}
           />
         </div>
         {/* Always rendered, so screen readers track it before a message. */}
-        <p role="status" className="text-paper-dim text-hint">
+        <p role="status" className="text-fg-muted text-hint">
           {imported}
         </p>
       </div>
@@ -289,16 +326,26 @@ function CustomPaletteEditor({
   render?: () => void;
 }) {
   // Native color pickers fire continuously; render once they settle.
-  const settle = useDebouncedCallback(() => render?.(), 150);
+  // Flushed on unmount: a pending render must not be dropped.
+  const settle = useDebouncedCallback(() => render?.(), 150, {
+    flushOnExit: true,
+  });
+  const list = useRef<HTMLUListElement>(null);
+  const { palette: t } = useEditorTexts();
+  /** For a button that goes with its own change, once it is in. */
+  const focusColor = (index: number) =>
+    requestAnimationFrame(() =>
+      list.current?.querySelectorAll("input")[index]?.focus(),
+    );
 
   return (
     <fieldset className="flex flex-col gap-2" disabled={disabled}>
-      <legend className="text-label text-paper-dim mb-2">Custom colors</legend>
-      <ul className="flex flex-wrap gap-2">
+      <legend className="text-label text-fg-muted mb-2">{t.custom}</legend>
+      <ul ref={list} className="flex flex-wrap gap-2">
         {colors.map((color, index) => (
           <li key={index} className="group relative">
             <label className="sr-only" htmlFor={`custom-color-${index}`}>
-              Color {index + 1}
+              {t.colorNumber(index + 1)}
             </label>
             <ColorInput
               id={`custom-color-${index}`}
@@ -313,11 +360,21 @@ function CustomPaletteEditor({
             {colors.length > MIN_PALETTE_COLORS && (
               <button
                 type="button"
-                onClick={() => onCommit(colors.filter((_, i) => i !== index))}
-                aria-label={`Remove color ${index + 1}`}
+                onClick={() => {
+                  const rest = colors.filter((_, i) => i !== index);
+                  onCommit(rest);
+                  // The next color takes over the button, but for the last
+                  // one, or at the fewest colors, which have none.
+                  if (
+                    index === rest.length ||
+                    rest.length <= MIN_PALETTE_COLORS
+                  )
+                    focusColor(Math.min(index, rest.length - 1));
+                }}
+                aria-label={t.removeColor(index + 1)}
                 // 20px, with a 24px hit area (WCAG 2.5.8); always shown on
                 // touch screens, where there is no hover to reveal it.
-                className="bg-ink-raised border-input text-paper-dim hover:text-paper-hot focus-visible:ring-safelight absolute -top-2 -right-2 grid size-5 place-items-center border opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 before:absolute before:-inset-0.5 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:opacity-100"
+                className="bg-raised border-input text-fg-muted hover:text-fg-strong focus-visible:ring-focus absolute -top-2 -right-2 grid size-5 place-items-center border opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 before:absolute before:-inset-0.5 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:opacity-100"
               >
                 <X className="size-3" aria-hidden="true" />
               </button>
@@ -328,18 +385,20 @@ function CustomPaletteEditor({
           <li>
             <button
               type="button"
-              onClick={() => onCommit([...colors, colors.at(-1) ?? "#ffffff"])}
-              aria-label="Add color"
-              className="border-input text-paper-dim hover:text-paper-hot hover:border-paper/60 focus-visible:ring-safelight grid size-8 place-items-center border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed"
+              onClick={() => {
+                onCommit([...colors, colors.at(-1) ?? "#ffffff"]);
+                if (colors.length + 1 >= MAX_PALETTE_COLORS)
+                  focusColor(colors.length);
+              }}
+              aria-label={t.addColor}
+              className="border-input text-fg-muted hover:text-fg-strong hover:border-fg-muted focus-visible:ring-focus grid size-8 place-items-center rounded-md border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed"
             >
               <Plus className="size-4" aria-hidden="true" />
             </button>
           </li>
         )}
       </ul>
-      <p className="text-paper-dim text-hint">
-        Saved in this browser. {MIN_PALETTE_COLORS}–{MAX_PALETTE_COLORS} colors.
-      </p>
+      <p className="text-fg-muted text-hint">{t.kept}</p>
     </fieldset>
   );
 }

@@ -3,13 +3,19 @@ import { encodeGif } from "./gif/encode";
 import {
   MAX_ANIMATION_FRAMES,
   MAX_ANIMATION_PIXELS,
+  MAX_GIF_SCREEN_PIXELS,
   MIN_ANIMATION_SIDE,
 } from "./animation-limits";
 import { GifLimitError, TooManyColorsError } from "./gif/errors";
 import type { Pixels } from "./pixels";
 import { MAX_IMAGE_SIZE } from "./resize";
 
-export { MAX_ANIMATION_FRAMES, MAX_ANIMATION_PIXELS, MIN_ANIMATION_SIDE };
+export {
+  MAX_ANIMATION_FRAMES,
+  MAX_ANIMATION_PIXELS,
+  MAX_GIF_SCREEN_PIXELS,
+  MIN_ANIMATION_SIDE,
+};
 
 export type Animation = {
   /** Every frame, coalesced, all the same size. */
@@ -52,10 +58,14 @@ export function animationSize(width: number, height: number, frames: number) {
 export function decodeAnimation(bytes: Uint8Array): Animation | null {
   const info = readGifInfo(bytes);
   if (info.frames <= 1) return null;
+  if (info.width * info.height > MAX_GIF_SCREEN_PIXELS) {
+    throw new GifLimitError("screen", MAX_GIF_SCREEN_PIXELS);
+  }
   const size = animationSize(info.width, info.height, info.frames);
   const gif = decodeGif(bytes, {
     maxFrames: MAX_ANIMATION_FRAMES,
     maxPixels: MAX_ANIMATION_PIXELS,
+    maxScreenPixels: MAX_GIF_SCREEN_PIXELS,
     size,
   });
   if (gif.frames.length <= 1) return null;
@@ -82,13 +92,39 @@ export function encodeAnimation(
   factor = 1,
   onProgress?: (done: number, total: number) => void,
 ): Uint8Array<ArrayBuffer> {
-  const { width, height } = frames[0];
+  return encodeAnimationFrames(
+    frames.length,
+    (index) => frames[index],
+    delays,
+    loop,
+    factor,
+    onProgress,
+  );
+}
+
+/**
+ * {@link encodeAnimation} for `count` frames asked for one at a time, in
+ * order (`frameAt` can render each just then): only their color indices
+ * stay in memory. `onProgress` reports the writing, after every frame was
+ * read.
+ */
+export function encodeAnimationFrames(
+  count: number,
+  frameAt: (index: number) => Pixels,
+  delays: number[],
+  loop: number,
+  factor = 1,
+  onProgress?: (done: number, total: number) => void,
+): Uint8Array<ArrayBuffer> {
+  const first = frameAt(0);
+  const { width, height } = first;
   const lookup = new Map<number, number>();
   const palette: number[] = [];
   const TRANSPARENT = -1;
   let transparentIndex: number | undefined;
 
-  const indexed = frames.map(({ data }) => {
+  const indexed = Array.from({ length: count }, (_, f) => {
+    const { data } = f === 0 ? first : frameAt(f);
     const indices = new Uint8Array(width * height);
     for (let p = 0, i = 0; p < indices.length; p++, i += 4) {
       const key =
@@ -117,7 +153,7 @@ export function encodeAnimation(
   // Enlarged one frame at a time, as the encoder asks for it.
   function* enlarged() {
     for (let f = 0; f < indexed.length; f++) {
-      onProgress?.(f, frames.length);
+      onProgress?.(f, count);
       yield {
         indices:
           factor > 1 ? enlarge(indexed[f], width, height, factor) : indexed[f],
@@ -133,7 +169,7 @@ export function encodeAnimation(
     loop,
     transparentIndex,
   });
-  onProgress?.(frames.length, frames.length);
+  onProgress?.(count, count);
   return bytes;
 }
 

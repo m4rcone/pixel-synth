@@ -1,31 +1,18 @@
 import { MARK_CELLS } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
-/** The Bayer-ramp mark (src/lib/brand.ts) in a hairline frame. */
+/** The Bayer-ramp mark (src/lib/brand.ts): a 4×4 threshold map's ramp. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 4 4"
       aria-hidden="true"
-      className={cn("size-6 shrink-0", className)}
+      shapeRendering="crispEdges"
+      className={cn("size-5 shrink-0", className)}
     >
-      <rect
-        x="0.5"
-        y="0.5"
-        width="23"
-        height="23"
-        fill="none"
-        stroke="var(--line-strong)"
-      />
       <g fill="currentColor">
         {MARK_CELLS.map(([x, y]) => (
-          <rect
-            key={`${x}-${y}`}
-            x={4 + x * 4}
-            y={4 + y * 4}
-            width="4"
-            height="4"
-          />
+          <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" />
         ))}
       </g>
     </svg>
@@ -33,19 +20,13 @@ export function LogoMark({ className }: { className?: string }) {
 }
 
 /** Mark + wordmark. The visible name doubles as the link's accessible name. */
-export function Logo({
-  className,
-  wordmarkClassName,
-}: {
-  className?: string;
-  wordmarkClassName?: string;
-}) {
+export function Logo({ wordmarkClassName }: { wordmarkClassName?: string }) {
   return (
-    <span className={cn("flex items-center gap-2.5", className)}>
-      <LogoMark />
+    <span className="flex items-center gap-2.5">
+      <LogoMark className="max-md:size-4.5" />
       <span
         className={cn(
-          "tracking-caps text-sm leading-none font-semibold uppercase",
+          "font-display text-body tracking-wordmark leading-5 font-bold md:text-lg md:leading-5",
           wordmarkClassName,
         )}
       >

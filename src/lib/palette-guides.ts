@@ -4,25 +4,48 @@
  * which presets each page covers. Keep the facts sourced: the hardware notes
  * follow each system's reference (Pan Docs, NESdev, the PICO-8 manual, IBM's
  * CGA/EGA documentation and TI's TMS9918 datasheet as summarized on
- * Wikipedia); the print pages follow the history of each process.
+ * Wikipedia); the print pages follow the history of each process. The prose
+ * is here in English; i18n/pt-br/palette-guides.ts has it in Portuguese. Unit
+ * tests check the lengths, the links and that the two say the same things.
  */
 
+import type { Locale } from "@/i18n/locale";
+import { PALETTE_WORDS as WORDS_PT_BR } from "@/i18n/pt-br/palette-guides";
 import type { AlgorithmId } from "@/lib/algorithms";
 import type { FaqEntry, FaqPart } from "@/lib/faq";
 import { PIXEL_ART_LINK } from "@/lib/editor/pixel-art";
 import { hexToRgb } from "@/lib/editor/pixels";
-import { getPalettePreset, type PalettePreset } from "@/lib/palettes";
+import {
+  getPalettePreset,
+  type PaletteGroup,
+  type PalettePreset,
+} from "@/lib/palettes";
+
+/** URL segment: /palettes/<slug>. Public once shipped; never change one. */
+export type PaletteSlug =
+  | "game-boy"
+  | "pico-8"
+  | "nes"
+  | "commodore-64"
+  | "zx-spectrum"
+  | "cga"
+  | "ega"
+  | "apple-ii"
+  | "msx"
+  | "riso"
+  | "cyanotype"
+  | "newsprint"
+  | "sepia";
 
 export type PaletteGuide = {
-  /** URL segment: /palettes/<slug>. Public once shipped; never change it. */
-  slug: string;
+  slug: PaletteSlug;
   /** Display name: "Game Boy", used as "<name> Palette". */
   name: string;
   /** Meta description, at most 160 characters. */
   description: string;
   intro: string;
-  /** `label` names the hardware row: "Process" for print palettes. */
-  facts: { year: string; hardware: string; label?: "Hardware" | "Process" };
+  /** `kind` is what the second one is: a process, for the print palettes. */
+  facts: { year: string; hardware: string; kind?: "hardware" | "process" };
   /** Presets shown, the first one being the page's own. */
   palettes: {
     id: string;
@@ -38,10 +61,19 @@ export type PaletteGuide = {
   steps: FaqPart[][];
   /** Algorithms shown in the examples, with this palette. */
   examples: AlgorithmId[];
-  related: string[];
+  related: PaletteSlug[];
   faq: FaqEntry[];
-  /** Last meaningful update (YYYY-MM-DD), when newer than the site's. */
-  updated?: string;
+};
+
+/** What a language writes of a guide: all of it but the choices behind it. */
+export type PaletteWords = Omit<
+  PaletteGuide,
+  "slug" | "facts" | "palettes" | "examples" | "related"
+> & {
+  /** Beside the year, in the facts. */
+  hardware: string;
+  /** In the guide's order, which has their presets. */
+  palettes: Omit<PaletteGuide["palettes"][number], "id">[];
 };
 
 const algo = (slug: AlgorithmId, text: string): FaqPart => ({
@@ -49,8 +81,8 @@ const algo = (slug: AlgorithmId, text: string): FaqPart => ({
   href: `/algorithms/${slug}`,
 });
 
-const PIXEL_ART_PRESET: FaqPart = {
-  text: "pixel art preset",
+const PIXEL_ART_LOOK: FaqPart = {
+  text: "Pixel art look",
   href: PIXEL_ART_LINK,
 };
 
@@ -92,7 +124,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     name: "Game Boy",
     description:
       "The 4 green shades of the original Game Boy with hex and RGB codes, the Game Boy Pocket grays, and a free tool to turn any image into Game Boy art.",
-    intro: `The original Game Boy shows every image in just four shades of green. The hex codes ${hexList("gameboy")} are a widely used approximation of its screen, and a staple of pixel art. Below are all four with RGB values, the grays of the Game Boy Pocket, and a free way to turn any photo into Game Boy art in your browser.`,
+    intro: `The first Game Boy drew everything in four shades of green. Its screen has no official color values; ${hexList("gameboy")} are a widely used approximation, and a staple of pixel art. Give them to any image, or take the grays of the Game Boy Pocket.`,
     facts: { year: "1989", hardware: "Nintendo DMG-01, 160 × 144 LCD" },
     palettes: [
       { id: "gameboy", heading: "Game Boy (1989)", names: SHADES },
@@ -103,13 +135,13 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       },
     ],
     accuracy:
-      "The Game Boy has no RGB palette: its screen shows four levels of darkness and the green is the LCD’s own tint. These values, the common version (Lospec’s “Original Gameboy”), approximate how the original screen looks; others exist, like the darker, bluer #294139 to #7B8210 on Wikipedia. The Pocket shades follow Wikipedia’s list of console palettes.",
+      "The Game Boy has no RGB palette: its screen shows four levels of darkness and the green is the LCD’s own tint. These values, the common version (Lospec’s “Original Gameboy”), approximate how the original screen looks; others exist, like the lower-contrast #294139 to #7B8210 on Wikipedia. The Pocket shades follow Wikipedia’s list of console palettes.",
     sections: [
       {
         heading: "Where the Game Boy greens come from",
         paragraphs: [
           [
-            "Nintendo released the Game Boy in Japan on April 21, 1989, and in North America that July. Nintendo Research & Development 1, under Gunpei Yokoi and Satoru Okada, paired an inexpensive reflective STN LCD with four AA batteries, and the screen’s greenish tint became as recognizable as the games themselves. Together with the Game Boy Color, it sold an estimated 118.69 million units.",
+            "Nintendo released the Game Boy in Japan on April 21, 1989, and in North America that July. Nintendo Research & Development 1, under Gunpei Yokoi and Satoru Okada, paired an inexpensive reflective STN LCD with four AA batteries, and the screen’s greenish tint became as recognizable as the games themselves. Together with the Game Boy Color, it sold 118.69 million units, by Nintendo’s own count.",
           ],
           [
             "The screen can’t show color at all. Each of its 160 × 144 pixels is one of four levels of darkness, and the green comes from the LCD. The Game Boy Pocket of 1996 switched to an FSTN screen with a true black-and-white look, which is why its shades are much grayer, with only an olive hint.",
@@ -130,22 +162,22 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     ],
     steps: [
       [
-        "Open the editor with the Game Boy palette selected and drop in your image.",
-      ],
-      [
-        "Set Output size to 160 pixels, the Game Boy’s own resolution, or apply the ",
-        PIXEL_ART_PRESET,
-        " and switch its palette to Game Boy.",
-      ],
-      [
-        "Pick an algorithm: ",
+        "Open your image in the editor and pick the ",
+        { text: "Game Boy look", href: "/editor?preset=game-boy" },
+        ": the four greens, ",
         algo("bayer-4-4", "Bayer 4×4"),
-        " gives an even, tile-like pattern, ",
-        algo("floyd-steinberg", "Floyd–Steinberg"),
-        " keeps the most detail in photos.",
+        " and about as many pixels as the console’s screen.",
       ],
       [
-        "Raise the contrast a little so the image uses all four shades, and save the PNG at ×4 or ×8 to keep every pixel crisp.",
+        "To set it by hand, choose Palette under Color, then Game Boy, and type 160 in Output size, the width of the screen.",
+      ],
+      [
+        "For a photo with a lot of detail, try ",
+        algo("floyd-steinberg", "Floyd–Steinberg"),
+        " in place of the Bayer pattern.",
+      ],
+      [
+        "Raise Contrast a little so the image uses all four shades, and export the PNG at ×4 or ×8: every pixel stays a crisp block.",
       ],
     ],
     examples: ["floyd-steinberg", "bayer-4-4", "atkinson", "blue-noise"],
@@ -172,7 +204,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     description:
       "All 16 PICO-8 colors with official names, hex and RGB codes, how the fantasy console uses them, and a free tool to dither any image to the PICO-8 palette.",
     intro:
-      "PICO-8 is a fantasy console: a virtual 8-bit machine with a 128 × 128 screen and a fixed palette of 16 colors. Made by Lexaloffle Games and released in 2015, it turned that palette into one of the most recognizable in indie pixel art, used far beyond PICO-8 itself. Here are all 16 colors with their official names, hex and RGB values, and a free way to dither any image to them.",
+      "PICO-8 is a fantasy console: a virtual 8-bit machine with a 128 × 128 screen and 16 fixed colors. Lexaloffle Games released it in 2015, and its palette is now used far beyond it, in illustrations and in other engines.",
     facts: { year: "2015", hardware: "Lexaloffle PICO-8, 128 × 128" },
     palettes: [
       {
@@ -207,7 +239,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
             "Joseph White, known as zep, designed PICO-8 around deliberate limits: a 128 × 128 display, 16 colors, four-channel sound, and cartridges of 32 KB saved as PNG images with the code, graphics and music inside. The limits are the point: small games that get finished, shared on the PICO-8 forum. Celeste began there, as Celeste Classic, made in four days for a game jam.",
           ],
           [
-            "zep designed the palette for PICO-8 itself, trying many variations before settling on these 16. It holds cool and warm ramps, strong primaries for characters and pickups, and skin tones in pink and peach, so one palette can draw a forest, a dungeon or a face. That range is why artists use it for illustrations and in other engines too.",
+            "zep designed the palette for PICO-8 itself. It holds cool and warm ramps, strong primaries for characters and pickups, and skin tones in pink and peach, so one palette can draw a forest, a dungeon or a face. That range is why artists use it for illustrations and in other engines too.",
           ],
         ],
       },
@@ -215,7 +247,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         heading: "How PICO-8 uses its colors",
         paragraphs: [
           [
-            "Each color has a number from 0 to 15, shown in the table. Programs remap them with pal() to fade, flash or recolor sprites, and choose which are transparent with palt(). The screen always shows 16 colors at once.",
+            "Each color has a number from 0 to 15, in the order they have above. Programs remap them with pal() to fade, flash or recolor sprites, and choose which are transparent with palt(). The screen shows at most 16 colors at once.",
           ],
           [
             "PICO-8 also has 16 hidden colors, numbered 128 to 143, that a cart can put on screen by remapping the display palette. They aren’t in the manual, though zep allows their use. PixelSynth’s preset sticks to the standard 16; add hidden ones through a ",
@@ -227,18 +259,20 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     ],
     steps: [
       [
-        "Open the editor with PICO-8 selected. It matches by color, picking the nearest of the 16 for every pixel.",
+        "Open your image in the editor and pick the ",
+        PIXEL_ART_LOOK,
+        ". It shrinks the image to about as many pixels as a 128 × 96 screen and draws it in PICO-8 with ",
+        algo("bayer-2-2", "Bayer 2×2"),
+        ".",
       ],
       [
-        "For the PICO-8 look in one click, apply the ",
-        PIXEL_ART_PRESET,
-        ": it shrinks the image to about 128 × 96 pixels’ worth of detail and uses PICO-8 with a 2×2 Bayer pattern.",
+        "To keep more detail, choose Palette under Color, then PICO-8, and set your own Output size. Each area takes the nearest of the 16 colors.",
       ],
       [
-        "For a real cart screen, crop the image square first and set Output size to 128 pixels.",
+        "For the size of PICO-8’s own screen, crop the image to a square with Crop and rotate and type 128 in Output size.",
       ],
       [
-        "Save at ×4 or ×8 to share. At ×1 and 128 × 128, the PNG is ready for PICO-8’s import command, which loads it onto the sprite sheet.",
+        "Export at ×4 or ×8 to share it. At ×1 and 128 × 128, the PNG is ready for PICO-8’s import command, which loads it onto the sprite sheet.",
       ],
     ],
     examples: ["bayer-2-2", "bayer-4-4", "floyd-steinberg", "blue-noise"],
@@ -255,8 +289,8 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       {
         question: "Why does my PICO-8 image look noisy?",
         answer: [
-          "At full resolution, 16 colors dither into fine noise. Shrink the image first, with Output size or the ",
-          PIXEL_ART_PRESET,
+          "At a large Output size, 16 colors dither into fine noise. Lower it, or use the ",
+          PIXEL_ART_LOOK,
           ", so each pixel becomes a visible block, and prefer an ordered pattern like ",
           algo("bayer-2-2", "Bayer 2×2"),
           ".",
@@ -271,7 +305,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     description:
       "The 54 colors of the NES palette with hex codes, why no NES palette is official, how the console showed 25 colors at once, and a free NES dithering tool.",
     intro:
-      "The Nintendo Entertainment System can show 54 different colors, but it never made them as RGB: its picture chip generated a TV signal directly, so every NES palette you’ll find, including this one, is an approximation. Here are all 54 with hex codes, how the NES used them, at most 25 on screen, and a free way to dither any image to NES colors.",
+      "The Nintendo Entertainment System can show 54 different colors, but it never made them as RGB. Its picture chip generated a TV signal directly, so every NES palette is an approximation, this one included. One screen holds 25 of them at most.",
     facts: { year: "1983", hardware: "Ricoh 2C02 PPU" },
     palettes: [{ id: "nes" }],
     accuracy:
@@ -302,21 +336,19 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     ],
     steps: [
       [
-        "Open the editor with the NES palette selected. It matches by color, picking the nearest of the 54.",
+        "Open your image in the editor and choose Palette under Color, then NES. Each area takes the nearest of the 54 colors.",
       ],
-      [
-        "Shrink the image toward the NES resolution, 256 × 240, with Output size, or apply the ",
-        PIXEL_ART_PRESET,
-        " and switch its palette to NES.",
-      ],
+      ["Type 256 in Output size, the width of a NES screen."],
       [
         "Use an ordered dither like ",
         algo("bayer-4-4", "Bayer 4×4"),
-        " for the tidy pattern of 8-bit art, or ",
+        " for the tidy pattern of 8-bit art, ",
+        algo("yliluoma", "Yliluoma"),
+        " to mix closer colors out of the palette, or ",
         algo("floyd-steinberg", "Floyd–Steinberg"),
         " to keep a photo’s detail.",
       ],
-      ["Export at ×4 so every pixel stays a crisp block."],
+      ["Export at ×4, so every pixel stays a crisp block."],
     ],
     examples: ["bayer-4-4", "bayer-2-2", "floyd-steinberg", "atkinson"],
     related: ["game-boy", "pico-8", "commodore-64"],
@@ -324,7 +356,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       {
         question: "How many colors are in the NES palette?",
         answer: [
-          "64 entries, of which about 54 are distinct; the rest repeat black or gray. A single screen shows at most 25 of them.",
+          "64 entries, of which about 54 are distinct; the rest repeat black, gray or white. A single screen shows at most 25 of them.",
         ],
       },
       {
@@ -342,7 +374,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     description:
       "All 16 Commodore 64 colors with names and hex codes in the Pepto calibration, how the VIC-II graphics modes limited them, and a free C64 dithering tool.",
     intro:
-      "The Commodore 64 has 16 fixed colors from its VIC-II video chip, and they are among the most distinctive of the 8-bit era: muted, earthy and pastel rather than bright. Here are all 16 with their names and hex codes in the Pepto calibration widely used by emulators, how the C64’s graphics modes limited them, and a free way to dither any image to them.",
+      "The 16 fixed colors of the Commodore 64 come from its VIC-II video chip. They are muted, earthy and pastel, at a time when other machines were loud. These hex codes are the Pepto calibration, which many emulators use.",
     facts: { year: "1982", hardware: "MOS Technology VIC-II" },
     palettes: [
       {
@@ -395,9 +427,11 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     ],
     steps: [
       [
-        "Open the editor with the Commodore 64 palette selected. It matches by color.",
+        "Open your image in the editor and choose Palette under Color, then Commodore 64.",
       ],
-      ["Set Output size to 320 pixels, the C64’s hi-res width."],
+      [
+        "Type 320 in Output size, the width of the C64’s hi-res screen, or 160 for blockier pixels.",
+      ],
       [
         "Try ",
         algo("bayer-4-4", "Bayer 4×4"),
@@ -407,7 +441,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         algo("floyd-steinberg", "Floyd–Steinberg"),
         " for photos.",
       ],
-      ["Export at ×2 or ×4 to keep the pixels sharp."],
+      ["Export at ×2 or ×4: the pixels are enlarged without smoothing."],
     ],
     examples: ["bayer-4-4", "bayer-8-8", "floyd-steinberg", "blue-noise"],
     related: ["zx-spectrum", "nes", "apple-ii"],
@@ -433,7 +467,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     description:
       "The 15 ZX Spectrum colors, normal and bright, with hex codes, how attribute clash works, and a free tool to dither any image to the Spectrum palette.",
     intro:
-      "The Sinclair ZX Spectrum has one of the simplest palettes of any home computer: 8 colors, each in a normal and a bright version, for 15 in total, since bright black is still black. Its real signature is how it used them: two colors per 8 × 8 block, the famous attribute clash. Here are all 15 colors with hex codes, how the attributes work, and a free way to dither images to them.",
+      "The Sinclair ZX Spectrum has eight colors, each in a normal and a bright version. Bright black is still black, which leaves 15. Any 8 × 8 block of its screen held only two of them, and the attribute clash that caused is its signature.",
     facts: { year: "1982", hardware: "Sinclair ZX Spectrum ULA" },
     palettes: [
       {
@@ -485,9 +519,9 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     ],
     steps: [
       [
-        "Open the editor with the ZX Spectrum palette selected. It matches by color.",
+        "Open your image in the editor and choose Palette under Color, then ZX Spectrum.",
       ],
-      ["Set Output size to 256 pixels, the Spectrum’s resolution."],
+      ["Type 256 in Output size, the width of the Spectrum’s screen."],
       [
         "Use ",
         algo("bayer-2-2", "Bayer 2×2"),
@@ -497,7 +531,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         algo("floyd-steinberg", "Floyd–Steinberg"),
         " for photos.",
       ],
-      ["Export at ×2 or ×4 so the pixels stay square and sharp."],
+      ["Export at ×2 or ×4: the pixels stay square and sharp."],
     ],
     examples: ["bayer-2-2", "bayer-4-4", "floyd-steinberg", "atkinson"],
     related: ["commodore-64", "cga", "apple-ii"],
@@ -523,7 +557,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     description:
       "Both classic IBM CGA palettes, cyan/magenta and green/red, with hex codes, how the 4-color mode worked, and a free tool to dither any image to CGA colors.",
     intro:
-      "IBM’s Color Graphics Adapter (CGA), from 1981, gave the first IBM PCs their colors, and its 4-color graphics mode created the look of early DOS games: cyan, magenta and white, or green, red and yellow, on black. Here are both classic CGA palettes with hex codes, how the card chose them, and a free way to dither any image to CGA colors.",
+      "IBM’s Color Graphics Adapter (CGA) gave the first PCs their colors in 1981. Its main graphics mode shows four at a time, and two sets of them made the look of early DOS games: cyan, magenta and white, or green, red and yellow, both on black.",
     facts: { year: "1981", hardware: "IBM Color Graphics Adapter" },
     palettes: [
       {
@@ -567,9 +601,9 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     ],
     steps: [
       [
-        "Open the editor with a CGA palette selected: cyan/magenta or green/red. Both match by color.",
+        "Open your image in the editor and choose Palette under Color, then CGA cyan/magenta or CGA green/red.",
       ],
-      ["Set Output size to 320 pixels, CGA’s 4-color resolution."],
+      ["Type 320 in Output size, the width of CGA’s four-color mode."],
       [
         "Use ",
         algo("bayer-2-2", "Bayer 2×2"),
@@ -607,7 +641,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     description:
       "The 16 default EGA colors with names and hex codes, how IBM’s EGA chose them from 64, and a free tool to dither any image to the EGA palette.",
     intro:
-      "IBM’s Enhanced Graphics Adapter (EGA), from 1984, brought 16-color graphics to the PC. Its default 16 colors, the same as the colors of the DOS text screen, are the palette of many mid-1980s PC games. Here they are with names and hex codes, how the EGA picked them from 64, and a free way to dither images to them.",
+      "IBM’s Enhanced Graphics Adapter (EGA) brought 16-color graphics to the PC in 1984. Its 16 defaults, the same as the DOS text screen’s, are the colors of many PC games of the 1980s.",
     facts: { year: "1984", hardware: "IBM Enhanced Graphics Adapter" },
     palettes: [{ id: "ega", names: RGBI_NAMES }],
     accuracy:
@@ -637,8 +671,10 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       },
     ],
     steps: [
-      ["Open the editor with the EGA palette selected. It matches by color."],
-      ["Set Output size to 320 pixels, the resolution of most EGA games."],
+      [
+        "Open your image in the editor and choose Palette under Color, then EGA.",
+      ],
+      ["Type 320 in Output size, the width many EGA games ran at."],
       [
         "Use ",
         algo("bayer-4-4", "Bayer 4×4"),
@@ -648,7 +684,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         algo("floyd-steinberg", "Floyd–Steinberg"),
         " for photos.",
       ],
-      ["Export at ×2 or ×4."],
+      ["Export at ×2 or ×4 to keep every pixel crisp."],
     ],
     examples: ["bayer-4-4", "bayer-2-2", "floyd-steinberg", "blue-noise"],
     related: ["cga", "commodore-64", "apple-ii"],
@@ -674,7 +710,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     description:
       "The 6 Apple II hi-res colors with hex codes, how NTSC artifact color created them, and a free tool to dither any image into Apple II colors in your browser.",
     intro:
-      "The Apple II’s high-resolution mode has only six colors: black, white, green, purple, orange and blue. They don’t come from a palette at all, but from a quirk of the color TV signal that Steve Wozniak turned into a feature. Here are the six hex codes, how artifact color works, and a free way to dither any image into Apple II colors.",
+      "The high-resolution mode of the Apple II has six colors: black, white, green, purple, orange and blue. They come from a quirk of the color TV signal, which Steve Wozniak turned into a feature.",
     facts: { year: "1977", hardware: "Apple II hi-res, 280 × 192" },
     palettes: [
       {
@@ -710,10 +746,10 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     ],
     steps: [
       [
-        "Open the editor with the Apple II hi-res palette selected. It matches by color.",
+        "Open your image in the editor and choose Palette under Color, then Apple II hi-res.",
       ],
       [
-        "Set Output size to 280 pixels, or 140 for the Apple II’s real color resolution.",
+        "Type 280 in Output size, or 140 for the Apple II’s real color resolution.",
       ],
       [
         "With six colors, ",
@@ -722,7 +758,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         algo("bayer-2-2", "Bayer 2×2"),
         " gives the striped fills of Apple II art.",
       ],
-      ["Export at ×2 or ×4."],
+      ["Export at ×2 or ×4 to keep every pixel crisp."],
     ],
     examples: ["floyd-steinberg", "bayer-2-2", "bayer-4-4", "atkinson"],
     related: ["commodore-64", "cga", "zx-spectrum"],
@@ -744,12 +780,11 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
 
   {
     slug: "msx",
-    updated: "2026-10-08",
     name: "MSX",
     description:
       "The 15 MSX colors of the TI TMS9918 video chip with names and hex codes, its 2-colors-per-line rule, and a free tool to dither any image to MSX colors.",
     intro:
-      "MSX computers drew everything with Texas Instruments’ TMS9918 video chip and its fixed set of 15 colors. Below are all of them with names and hex codes, how the chip’s 2-colors-per-line rule shaped MSX graphics, and a free way to dither any image to the MSX palette in your browser.",
+      "MSX computers drew everything with one video chip, the TMS9918 from Texas Instruments, and its 15 fixed colors. A row of eight pixels could hold only two of them, so MSX art leans on dithering and on careful pairs.",
     facts: { year: "1983", hardware: "TI TMS9918, 256 × 192" },
     palettes: [
       {
@@ -780,7 +815,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         heading: "One standard, many manufacturers",
         paragraphs: [
           [
-            "Microsoft and ASCII Corporation, led by Kazuhiko Nishi, announced MSX in 1983 as a common standard for home computers: any MSX machine, whether made by Sony, Panasonic, Philips or others, ran the same software. It sold best in Japan, the Netherlands, Spain and Brazil.",
+            "Microsoft and ASCII Corporation, led by Kazuhiko Nishi, announced MSX in 1983 as a common standard for home computers: any MSX machine, whether made by Sony, Panasonic, Philips or others, ran the same software. It did best in Japan, South Korea, Brazil and Argentina and, in Europe, in the Netherlands and Spain.",
           ],
           [
             "The first generation used the TMS9918, the same video chip as the TI-99/4A, the ColecoVision and Sega’s SG-1000, so all of them share this palette. MSX2 (1985) moved to the Yamaha V9938, which picks its colors from 512.",
@@ -800,8 +835,10 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       },
     ],
     steps: [
-      ["Open the editor with the MSX palette selected. It matches by color."],
-      ["Set Output size to 256 pixels, the TMS9918’s width."],
+      [
+        "Open your image in the editor and choose Palette under Color, then MSX.",
+      ],
+      ["Type 256 in Output size, the width of the TMS9918’s screen."],
       [
         "Use ",
         algo("bayer-4-4", "Bayer 4×4"),
@@ -809,7 +846,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         algo("floyd-steinberg", "Floyd–Steinberg"),
         " for photos.",
       ],
-      ["Save the PNG at ×2 or ×4 to keep the pixels sharp."],
+      ["Export the PNG at ×2 or ×4 to keep the pixels sharp."],
     ],
     examples: ["bayer-4-4", "floyd-steinberg", "bayer-2-2", "blue-noise"],
     related: ["zx-spectrum", "commodore-64", "nes"],
@@ -817,7 +854,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       {
         question: "How many colors does the MSX have?",
         answer: [
-          "The first generation shows 15 fixed colors plus transparent. MSX2 and later pick 16 at a time from 512, so this palette is the MSX1 one.",
+          "The first generation shows 15 fixed colors plus transparent. From the MSX2 on, most modes pick up to 16 at a time from 512, and some show 256 or more: this palette is the MSX1’s.",
         ],
       },
       {
@@ -832,16 +869,15 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
 
   {
     slug: "riso",
-    updated: "2026-10-08",
     name: "Riso",
     description:
       "Riso Fluorescent Pink and Blue ink hex codes with black and paper, how risograph printing works, and a free tool to dither any image to a riso look.",
     intro:
-      "Risograph prints are known for vivid, slightly grainy ink on uncoated paper. This palette uses two of Riso’s official ink colors, Fluorescent Pink (#FF48B0) and Blue (#0078BF), plus black, on a warm paper white. Below are the hex codes, how a risograph prints, and a free way to give any image a riso look in your browser.",
+      "Risograph prints are known for vivid, slightly grainy ink on uncoated paper. This palette takes two of Riso’s own ink colors, Fluorescent Pink (#FF48B0) and Blue (#0078BF), with black, on a warm paper white. The editor can also save a file per ink, for a real print.",
     facts: {
       year: "1980s",
       hardware: "Riso digital duplicator",
-      label: "Process",
+      kind: "process",
     },
     palettes: [
       {
@@ -850,7 +886,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
       },
     ],
     accuracy:
-      "Pink and blue are the screen values Riso publishes for its Fluorescent Pink and Blue inks. Real ink looks different on every paper, and fluorescent pink is brighter than any screen can show. Black is pure black and the paper is an off-white chosen for this palette.",
+      "Pink and blue are the usual screen values for Riso’s Fluorescent Pink and Blue inks, as listed on stencil.wiki, a reference kept by risograph printers. Real ink looks different on every paper, and fluorescent pink is brighter than any screen can show. Black is pure black and the paper is an off-white chosen for this palette.",
     sections: [
       {
         heading: "How a risograph prints",
@@ -864,30 +900,31 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         ],
       },
       {
-        heading: "Why riso is already dithered",
+        heading: "From this palette to a print",
         paragraphs: [
           [
-            "A master either has a hole or it doesn’t, so a risograph can’t print a gray: every tone is a pattern of dots, from a halftone screen or a grain-like diffusion pattern. That’s why dithering and riso go together so well, and why a dithered image prints on a risograph much as it looks on screen.",
+            "A master either has a hole or it doesn’t, so a risograph can’t print a gray: every tone is a pattern of dots, from a halftone screen or a grain. A dithered image is already one, which is why it prints on a risograph much as it looks on screen.",
           ],
           [
-            "This palette dithers the image to all four colors at once, by brightness. It gives the riso look on screen, but it doesn’t separate the inks or mix overprints: to print, make one grayscale layer per ink, for example by dithering a copy of the image in 1-bit for each color.",
+            "Here the image is dithered to all four colors at once, by brightness, and every pixel belongs to one ink or to the paper. Export it as Plates and each ink comes out as a file of its own, in black, ready to burn its master. They leave in register, since the machine adds a slip of its own; Misregistration shows what that will look like.",
           ],
         ],
       },
     ],
     steps: [
       [
-        "Open the editor with the Riso palette selected. It matches by brightness.",
+        "Open your image in the editor and choose Palette under Color, then Riso pink & blue. It matches by brightness: pink in the light areas, blue in the dark ones.",
       ],
       [
-        "Choose ",
+        "Pick ",
         algo("halftone", "Halftone"),
-        " for a classic print screen or ",
+        " for a print screen or ",
         algo("blue-noise", "Blue Noise"),
-        " for an even, grainy texture.",
+        " for an even grain, and move Contrast and Gamma until each ink lands where you want it.",
       ],
+      ["Raise Misregistration by a pixel or two for the slip of a real print."],
       [
-        "Adjust contrast and gamma until the pink and blue land where you want them, then save the PNG at full size for print or ×2 for screens.",
+        "Export a PNG for the screen, or Plates for the machine: a file per ink, in black.",
       ],
     ],
     examples: [
@@ -899,15 +936,17 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     related: ["newsprint", "cyanotype", "sepia"],
     faq: [
       {
-        question: "Can I print this file on a risograph as it is?",
+        question: "Can I print the result on a risograph?",
         answer: [
-          "Not directly: a risograph needs one grayscale layer per ink. Use the palette to preview the look, then dither a 1-bit copy of the image for each ink and send those layers to print.",
+          "Yes. Export as Plates: the ZIP holds a PNG or an SVG for each ink, all the same size and in register, in black where the ink goes. Send the machine one at a time. The ",
+          { text: "risograph effect", href: "/effects/risograph" },
+          " page has more on inks and files.",
         ],
       },
       {
         question: "Why does fluorescent pink look duller on my screen?",
         answer: [
-          "Fluorescent ink turns ultraviolet light into visible pink, so it glows brighter than any color a screen can make. #FF48B0 is Riso’s screen approximation.",
+          "Fluorescent ink turns ultraviolet light into visible pink, so it glows brighter than any color a screen can make. #FF48B0 is about as close as a screen gets.",
         ],
       },
     ],
@@ -915,16 +954,15 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
 
   {
     slug: "cyanotype",
-    updated: "2026-10-08",
     name: "Cyanotype",
     description:
       "Cyanotype blue hex codes from deep Prussian blue to paper, the history of the 1842 sun-print process, and a free tool to give any image a cyanotype look.",
     intro:
-      "A cyanotype is a photograph printed in Prussian blue by sunlight, and it’s where the word blueprint comes from. This palette has four tones, from deep blue to paper white. Below are the hex codes, how the process works, and a free way to turn any image into a cyanotype-style dither in your browser.",
+      "A cyanotype is a photograph printed in Prussian blue by sunlight, and the reason a blueprint is called one. This palette has four of its tones, from the deepest blue to bare paper.",
     facts: {
       year: "1842",
       hardware: "Iron salts and sunlight",
-      label: "Process",
+      kind: "process",
     },
     palettes: [
       {
@@ -953,16 +991,16 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
             "A real cyanotype is continuous tone, but its single blue makes it a natural fit for a short brightness palette: four tones of one hue read as one ink on paper, and dithering fills in the steps between them.",
           ],
           [
-            "PixelSynth matches this palette by brightness, so the darkest parts of the image become the deepest blue and highlights fall back to paper, whatever their original color. Soft algorithms like ",
+            "PixelSynth matches this palette by brightness, so the darkest parts of the image become the deepest blue and highlights fall back to paper, whatever their original color. ",
             algo("atkinson", "Atkinson"),
-            " keep the airy, washed-out highlights of a sun print.",
+            " lets the highlights go clean, like the airy ones of a sun print.",
           ],
         ],
       },
     ],
     steps: [
       [
-        "Open the editor with the Cyanotype palette selected. It matches by brightness.",
+        "Open your image in the editor and choose Palette under Color, then Cyanotype. It matches by brightness.",
       ],
       [
         "Pick ",
@@ -972,7 +1010,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         " to keep more detail.",
       ],
       [
-        "Lower the white point to push more of the image toward deep blue, and save the PNG at ×2 or larger.",
+        "Lower Gamma, under Adjust, to push more of the image toward the deep blue, and export the PNG at ×2 or larger.",
       ],
     ],
     examples: ["atkinson", "floyd-steinberg", "blue-noise", "line-screen"],
@@ -995,16 +1033,15 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
 
   {
     slug: "newsprint",
-    updated: "2026-10-08",
     name: "Newsprint",
     description:
       "Newsprint ink and yellowed paper hex codes, how newspapers print photos as halftone dots, and a free tool to give any image a newspaper halftone look.",
     intro:
-      "Newspapers print photos as patterns of ink dots on cheap, slightly yellow paper. This 1-bit palette pairs a soft black ink with aged newsprint, so a dither looks printed rather than on screen. Below are both hex codes, how newspaper halftones work, and a free way to give any image the look in your browser.",
+      "Newspapers print photos as dots of ink on cheap, slightly yellow paper. This palette is a soft black ink and the cream of aged newsprint, so a photo in it looks printed.",
     facts: {
       year: "1880",
       hardware: "Halftone on newsprint",
-      label: "Process",
+      kind: "process",
     },
     palettes: [{ id: "newsprint", names: ["Ink", "Newsprint"] }],
     accuracy:
@@ -1039,16 +1076,15 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     ],
     steps: [
       [
-        "Open the editor with the Newsprint palette selected. It matches by brightness.",
+        "Open your image in the editor and pick the ",
+        { text: "Newsprint look", href: "/editor?preset=newsprint" },
+        ": round halftone dots of black ink on paper. For the aged paper of this page, choose Palette under Color, then Newsprint.",
       ],
       [
-        "Choose ",
-        algo("halftone", "Halftone"),
-        " and raise its screen size until the dots read from a distance.",
+        "Raise Screen size until the dots read from a distance, and turn Screen angle if the lines of dots fight with the picture.",
       ],
-      [
-        "Add a little contrast, since newspaper photos lose their midtones, and save the PNG at full size or ×2.",
-      ],
+      ["Add a little Contrast, since newspaper photos lose their midtones."],
+      ["Export a PNG, or an SVG in 1-bit to print the dots at any size."],
     ],
     examples: [
       "halftone",
@@ -1075,16 +1111,15 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
 
   {
     slug: "sepia",
-    updated: "2026-10-08",
     name: "Sepia",
     description:
       "Four sepia tone hex codes from deep brown to paper, where sepia toning came from, and a free tool to dither any photo to an antique sepia look.",
     intro:
-      "Sepia is the warm brown of old photographs. This palette has four tones, from deep brown to aged paper, that turn any image into an antique-looking dither. Below are the hex codes, where sepia toning came from, and a free way to apply it in your browser.",
+      "Sepia is the warm brown of old photographs. This palette has four tones of it, from deep brown to aged paper.",
     facts: {
       year: "1880s",
       hardware: "Silver sulfide toning",
-      label: "Process",
+      kind: "process",
     },
     palettes: [
       {
@@ -1124,7 +1159,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
     ],
     steps: [
       [
-        "Open the editor with the Sepia palette selected. It matches by brightness.",
+        "Open your image in the editor and choose Palette under Color, then Sepia. It matches by brightness.",
       ],
       [
         "Pick ",
@@ -1134,7 +1169,7 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
         " for a film-like grain.",
       ],
       [
-        "Lower the contrast slightly for a faded look, then save the PNG at ×2 or larger.",
+        "Lower Contrast slightly for a faded look, then export the PNG at ×2 or larger.",
       ],
     ],
     examples: ["floyd-steinberg", "atkinson", "blue-noise", "bayer-8-8"],
@@ -1156,21 +1191,34 @@ export const PALETTE_GUIDES: PaletteGuide[] = [
   },
 ];
 
-const bySlug = new Map(PALETTE_GUIDES.map((guide) => [guide.slug, guide]));
+const bySlug = new Map<string, PaletteGuide>(
+  PALETTE_GUIDES.map((guide) => [guide.slug, guide]),
+);
 const byPalette = new Map(
   PALETTE_GUIDES.flatMap((guide) =>
     guide.palettes.map(({ id }) => [id, guide] as const),
   ),
 );
 
-export function getPaletteGuide(slug: string) {
-  return bySlug.get(slug);
+/** A page's guide in a language, over the English one's choices. */
+export function getPaletteGuide(
+  slug: string,
+  locale: Locale,
+): PaletteGuide | undefined {
+  const guide = bySlug.get(slug);
+  if (!guide || locale === "en") return guide;
+  const { hardware, palettes, ...words } = WORDS_PT_BR[guide.slug];
+  return {
+    ...guide,
+    ...words,
+    facts: { ...guide.facts, hardware },
+    palettes: guide.palettes.map((entry, n) => ({ ...entry, ...palettes[n] })),
+  };
 }
 
-/** The guide page covering a preset, if it has one. */
-export function guideForPalette(id: string) {
-  return byPalette.get(id);
-}
+/** The id of the /palettes section that holds a group: "consoles-computers". */
+export const paletteGroupId = (group: PaletteGroup) =>
+  group.toLowerCase().replace(/[^a-z]+/g, "-");
 
 /** Where to link a palette: its guide page, or its card on /palettes. */
 export function paletteHref(id: string) {
@@ -1184,27 +1232,38 @@ export function guidePresets(guide: PaletteGuide) {
   ) satisfies { preset: PalettePreset }[];
 }
 
-/** Page title, before the site name. */
-export const paletteGuideTitle = (guide: PaletteGuide) =>
-  `${guide.name} Palette: Hex Codes and Examples`;
-
 /** Lospec-style .hex file: one RRGGBB per line. */
 export function hexFile(preset: PalettePreset) {
   return preset.colors.map((c) => c.slice(1).toUpperCase()).join("\n") + "\n";
 }
 
+/** What "Copy hex" puts on the clipboard: one #RRGGBB per line. */
+export function hexCodes(preset: PalettePreset) {
+  return preset.colors.map((c) => c.toUpperCase()).join("\n");
+}
+
 /** GIMP .gpl file, the format Lospec and most pixel art editors read. */
-export function gplFile(preset: PalettePreset, names?: readonly string[]) {
+export function gplFile(
+  { colors }: PalettePreset,
+  t: {
+    /** The palette's. */
+    name: string;
+    /** Each color's, where they have one. */
+    names?: readonly string[];
+    /** One's without a name, by its place. */
+    color: (index: number) => string;
+  },
+) {
   return [
     "GIMP Palette",
-    `Name: ${preset.name}`,
-    `Columns: ${Math.min(preset.colors.length, 16)}`,
+    `Name: ${t.name}`,
+    `Columns: ${Math.min(colors.length, 16)}`,
     "#",
-    ...preset.colors.map(
+    ...colors.map(
       (color, index) =>
         `${hexToRgb(color)
           .map((v) => String(v).padStart(3))
-          .join(" ")}\t${names?.[index] ?? `Color ${index}`}`,
+          .join(" ")}\t${t.names?.[index] ?? t.color(index)}`,
     ),
     "",
   ].join("\n");

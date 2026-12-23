@@ -20,16 +20,10 @@ export const MARK_CELLS: readonly (readonly [number, number])[] = [
 ];
 
 export const BRAND_COLORS = {
-  /** `--ink`: screen, page background. */
-  ink: "#05080d",
-  /** `--ink-sunken`: neutral image well. */
-  inkSunken: "#0b0b0b",
-  /** `--paper`: scan text. */
-  paper: "#cfe6ff",
-  /** `--paper-dim`: secondary text, rulers. */
-  paperDim: "#7b9cbc",
-  /** `--safelight`: the reticle accent. */
-  safelight: "#ffd23f",
-  /** `--line-strong`. */
-  lineStrong: "rgba(207, 230, 255, 0.34)",
+  /** `--surface`: the paper every page, bar and panel sits on. */
+  surface: "#151515",
+  /** `--fg`: ink, the text and the mark. */
+  fg: "#f2f2f2",
+  /** `--fg-muted`: secondary text. */
+  fgMuted: "#a6a6a6",
 } as const;

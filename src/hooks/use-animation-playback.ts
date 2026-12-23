@@ -94,8 +94,3 @@ export function useAnimationControls() {
     setPlaying,
   };
 }
-
-/** "Frame 12 of 80". */
-export function frameLabel(frame: number, count: number) {
-  return `Frame ${frame + 1} of ${count}`;
-}

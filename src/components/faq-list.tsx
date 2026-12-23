@@ -1,27 +1,35 @@
-import Link from "next/link";
+import { LocaleLink } from "@/components/locale-link";
+import { focusRing, textLink } from "@/components/ui/link-styles";
+import type { Locale } from "@/i18n/locale";
+import { shellTexts } from "@/i18n/pages";
 import type { FaqEntry, FaqPart } from "@/lib/faq";
 
-import { focusRing, textLink } from "@/components/ui/link-styles";
-
 /** Collapsible questions; build the FAQPage data from the same entries. */
-export function FaqList({ faq }: { faq: FaqEntry[] }) {
+export function FaqList({
+  locale,
+  faq,
+  className = "max-w-3xl",
+}: {
+  locale: Locale;
+  faq: FaqEntry[];
+  className?: string;
+}) {
   return (
-    <div className="border-line max-w-3xl border-b">
+    <div className={`border-line border-b ${className}`}>
       {faq.map((entry) => (
         <details key={entry.question} className="group border-line border-t">
           <summary
-            className={`flex cursor-pointer list-none items-baseline gap-3 py-4 font-medium ${focusRing}`}
+            className={`flex cursor-pointer list-none items-center justify-between gap-6 py-5 font-medium ${focusRing}`}
           >
-            <span
-              aria-hidden="true"
-              className="text-paper-dim transition-transform group-open:rotate-90 motion-reduce:transition-none"
-            >
-              &gt;
-            </span>
             {entry.question}
+            {/* A plus that loses its upright when open. */}
+            <span aria-hidden="true" className="relative size-3.5 shrink-0">
+              <span className="bg-fg absolute inset-x-0 top-1/2 h-px -translate-y-1/2" />
+              <span className="bg-fg absolute inset-y-0 left-1/2 w-px -translate-x-1/2 group-open:hidden" />
+            </span>
           </summary>
-          <p className="text-paper-dim border-line-strong mb-5 ml-1.5 border-l pl-5 leading-relaxed">
-            <RichText parts={entry.answer} />
+          <p className="text-fg-muted mb-6 max-w-2xl pr-10 leading-relaxed">
+            <RichText locale={locale} parts={entry.answer} />
           </p>
         </details>
       ))}
@@ -29,8 +37,17 @@ export function FaqList({ faq }: { faq: FaqEntry[] }) {
   );
 }
 
-/** Text with inline links; absolute URLs open in a new tab. */
-export function RichText({ parts }: { parts: FaqPart[] }) {
+/**
+ * Text with inline links, to the site's pages by their English addresses;
+ * absolute URLs open in a new tab.
+ */
+export function RichText({
+  locale,
+  parts,
+}: {
+  locale: Locale;
+  parts: FaqPart[];
+}) {
   return parts.map((part, index) =>
     typeof part === "string" ? (
       part
@@ -43,12 +60,17 @@ export function RichText({ parts }: { parts: FaqPart[] }) {
         className={textLink}
       >
         {part.text}
-        <span className="sr-only"> (opens in a new tab)</span>
+        <span className="sr-only"> {shellTexts(locale).newTab}</span>
       </a>
     ) : (
-      <Link key={index} href={part.href} className={textLink}>
+      <LocaleLink
+        key={index}
+        locale={locale}
+        href={part.href}
+        className={textLink}
+      >
         {part.text}
-      </Link>
+      </LocaleLink>
     ),
   );
 }

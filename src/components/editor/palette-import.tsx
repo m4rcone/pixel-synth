@@ -6,6 +6,8 @@ import {
   parsePalette,
   type PaletteImport as Imported,
 } from "@/lib/palette-import";
+import { useEditorTexts } from "@/i18n/texts";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -33,10 +35,11 @@ export function PaletteImport({
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const { paletteImport: t } = useEditorTexts();
 
   function apply(source: string) {
     const result = parsePalette(source);
-    if (!result.ok) return setError(result.error);
+    if (!result.ok) return setError(result.found ? t.oneColor : t.noColors);
     onImport(result);
     setText("");
     setOpen(false);
@@ -45,12 +48,12 @@ export function PaletteImport({
   async function openFile(file: File | undefined) {
     if (!file) return;
     if (file.size > MAX_FILE_BYTES) {
-      return setError("That file is too large to be a palette.");
+      return setError(t.tooLarge);
     }
     try {
       apply(await file.text());
     } catch {
-      setError("Couldn’t read that file.");
+      setError(t.unreadable);
     }
   }
 
@@ -63,8 +66,8 @@ export function PaletteImport({
       }}
     >
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" disabled={disabled}>
-          Import
+        <Button variant="quiet" size="sm" disabled={disabled}>
+          {t.open}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -85,16 +88,14 @@ export function PaletteImport({
               id="palette-import-title"
               className="text-heading font-semibold"
             >
-              Import a palette
+              {t.title}
             </h2>
-            <p id="palette-import-hint" className="text-paper-dim text-hint">
-              Paste hex codes, or open a palette file. Lospec’s HEX, GPL, PAL
-              and Paint.NET TXT downloads all work. The colors replace your
-              custom palette.
+            <p id="palette-import-hint" className="text-fg-muted text-hint">
+              {t.text}
             </p>
           </div>
           <label htmlFor="palette-import-text" className="sr-only">
-            Colors
+            {t.field}
           </label>
           <textarea
             id="palette-import-text"
@@ -102,16 +103,23 @@ export function PaletteImport({
             value={text}
             spellCheck={false}
             placeholder={"#1a1c2c\n#5d275d\n#b13e53"}
-            aria-describedby="palette-import-hint"
+            aria-describedby={cn(
+              error && "palette-import-error",
+              "palette-import-hint",
+            )}
             aria-invalid={error ? true : undefined}
             onChange={(event) => {
               setText(event.target.value);
               setError(null);
             }}
-            className="border-input bg-ink-sunken text-readout text-paper placeholder:text-paper-dim focus-visible:ring-safelight aria-invalid:border-danger w-full resize-y border px-2 py-1.5 focus-visible:ring-2 focus-visible:outline-none"
+            className="border-input bg-raised text-readout text-fg placeholder:text-fg-muted focus-visible:ring-focus aria-invalid:border-danger w-full resize-y rounded-md border px-2 py-1.5 focus-visible:ring-2 focus-visible:outline-none"
           />
           {error && (
-            <p role="alert" className="text-danger text-xs leading-relaxed">
+            <p
+              id="palette-import-error"
+              role="alert"
+              className="text-danger text-xs leading-relaxed"
+            >
               {error}
             </p>
           )}
@@ -134,10 +142,10 @@ export function PaletteImport({
               variant="outline"
               onClick={() => fileInput.current?.click()}
             >
-              Open file
+              {t.file}
             </Button>
             <Button type="submit" disabled={!text.trim()}>
-              Import colors
+              {t.submit}
             </Button>
           </div>
         </form>

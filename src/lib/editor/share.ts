@@ -6,12 +6,22 @@ import {
   MIN_PALETTE_COLORS,
 } from "@/lib/palettes";
 import {
+  ASCII_LIMITS,
+  ASCII_SETS,
+  asciiCharacters,
   COLOR_MODES,
   DEFAULT_SETTINGS,
+  drawsCharacters,
   FILTER_LIMITS,
+  KNOCKOUT_LIMITS,
+  MAX_SEED,
   MIN_SCALE,
+  MISREGISTER_LIMITS,
+  SCAN_ORDERS,
   SCREEN_LIMITS,
   SCREEN_SHAPES,
+  THRESHOLD_LIMITS,
+  TILE_MODES,
   type EditorSettings,
   type Filters,
   type ToneSlot,
@@ -20,13 +30,27 @@ import { HEX_COLOR } from "./pixels";
 
 /**
  * Settings links: `/editor?s=<code>`. The code is base64url JSON holding only
- * what differs from the defaults. It never carries the image. Decoding treats
- * the value as untrusted: every field is validated and clamped, unknown fields
- * are ignored (links made before images rendered on load carry a `d` flag).
+ * what differs from the defaults. It never carries the image, but it does
+ * carry what was typed into the settings: the characters and the text of the
+ * ASCII sets. Decoding treats the value as untrusted: every field is
+ * validated and clamped, unknown fields are ignored (links made before
+ * images rendered on load carry a `d` flag).
  */
 export const SHARE_PARAM = "s";
 
 const VERSION = 1;
+
+/**
+ * What a link that doesn't say means, where a default changed since: what it
+ * meant when it was made. The scale, before images opened at a size of their
+ * own, was the whole image's (one left at that size says `null`), and
+ * characters had the font's own size.
+ */
+const LINK_SCALE = 1;
+const linkAscii = (algorithm: EditorSettings["algorithm"]) => ({
+  ...DEFAULT_SETTINGS.ascii,
+  ...(drawsCharacters(algorithm) ? { size: 1 } : {}),
+});
 
 export type SharedSettings = {
   /** Complete settings: the defaults with the shared changes applied. */
@@ -59,21 +83,39 @@ export function encodeSettings(settings: EditorSettings): string {
     if (diff) tones[slot] = diff;
   }
 
+  const baseAscii = linkAscii(settings.algorithm);
+  // As a link reads them back: in Latin-1, all that btoa takes.
+  const ascii = {
+    ...settings.ascii,
+    custom: asciiCharacters(settings.ascii.custom, ASCII_LIMITS.custom, false),
+    text: asciiCharacters(settings.ascii.text, ASCII_LIMITS.text, true),
+  };
+
   const data: Diff = {
     v: VERSION,
     ...(settings.algorithm !== base.algorithm
       ? { algorithm: settings.algorithm }
       : {}),
-    ...(settings.scale !== base.scale ? { scale: settings.scale } : {}),
+    ...(settings.scale !== LINK_SCALE ? { scale: settings.scale } : {}),
     ...(settings.diffusion !== base.diffusion
       ? { diffusion: settings.diffusion }
       : {}),
+    ...(settings.threshold !== base.threshold
+      ? { threshold: settings.threshold }
+      : {}),
+    ...(settings.scan !== base.scan ? { scan: settings.scan } : {}),
+    ...(settings.seed !== base.seed ? { seed: settings.seed } : {}),
+    ...(settings.linear !== base.linear ? { linear: settings.linear } : {}),
     ...(diffObject(settings.screen, base.screen)
       ? { screen: diffObject(settings.screen, base.screen) }
+      : {}),
+    ...(diffObject(ascii, baseAscii)
+      ? { ascii: diffObject(ascii, baseAscii) }
       : {}),
     ...(diffObject(settings.filters, base.filters)
       ? { filters: diffObject(settings.filters, base.filters) }
       : {}),
+    ...(settings.invert !== base.invert ? { invert: settings.invert } : {}),
     ...(settings.colorCount !== base.colorCount
       ? { colorCount: settings.colorCount }
       : {}),
@@ -89,6 +131,13 @@ export function encodeSettings(settings: EditorSettings): string {
     ...(settings.color.palette === "custom" &&
     JSON.stringify(custom) !== JSON.stringify(baseCustom)
       ? { custom }
+      : {}),
+    ...(settings.misregister !== base.misregister
+      ? { misregister: settings.misregister }
+      : {}),
+    ...(settings.tile !== base.tile ? { tile: settings.tile } : {}),
+    ...(diffObject(settings.knockout, base.knockout)
+      ? { knockout: diffObject(settings.knockout, base.knockout) }
       : {}),
   };
 
@@ -141,8 +190,22 @@ export function decodeSettings(code: string): SharedSettings | null {
   ) {
     settings.algorithm = algorithm;
   }
-  settings.scale = number(data.scale, MIN_SCALE, 1) ?? base.scale;
+  settings.ascii = linkAscii(settings.algorithm);
+  settings.scale =
+    data.scale === null
+      ? null
+      : (number(data.scale, MIN_SCALE, 1) ?? LINK_SCALE);
   settings.diffusion = number(data.diffusion, 0, 1) ?? base.diffusion;
+  const threshold = number(
+    data.threshold,
+    THRESHOLD_LIMITS.min,
+    THRESHOLD_LIMITS.max,
+  );
+  if (threshold !== undefined) settings.threshold = Math.round(threshold);
+  settings.scan = oneOf(data.scan, SCAN_ORDERS) ?? base.scan;
+  const seed = number(data.seed, 0, MAX_SEED);
+  if (seed !== undefined) settings.seed = Math.round(seed);
+  if (typeof data.linear === "boolean") settings.linear = data.linear;
 
   if (isObject(data.screen)) {
     const { screen } = data;
@@ -163,6 +226,26 @@ export function decodeSettings(code: string): SharedSettings | null {
       base.screen.wavelength;
   }
 
+  if (isObject(data.ascii)) {
+    const { ascii } = data;
+    const { size, edges, custom, text } = ASCII_LIMITS;
+    const cell = number(ascii.size, size.min, size.max);
+    if (cell !== undefined) settings.ascii.size = Math.round(cell);
+    settings.ascii.set = oneOf(ascii.set, ASCII_SETS) ?? base.ascii.set;
+    // Typed by someone: only what the font can draw gets through.
+    if (typeof ascii.custom === "string") {
+      settings.ascii.custom = asciiCharacters(ascii.custom, custom, false);
+    }
+    if (typeof ascii.text === "string") {
+      settings.ascii.text = asciiCharacters(ascii.text, text, true);
+    }
+    const sensitivity = number(ascii.edges, edges.min, edges.max);
+    if (sensitivity !== undefined) {
+      settings.ascii.edges = Math.round(sensitivity);
+    }
+    if (typeof ascii.dark === "boolean") settings.ascii.dark = ascii.dark;
+  }
+
   if (isObject(data.filters)) {
     for (const key of Object.keys(FILTER_LIMITS) as (keyof Filters)[]) {
       const { min, max } = FILTER_LIMITS[key];
@@ -170,6 +253,7 @@ export function decodeSettings(code: string): SharedSettings | null {
         number(data.filters[key], min, max) ?? base.filters[key];
     }
   }
+  if (typeof data.invert === "boolean") settings.invert = data.invert;
 
   const colorCount = data.colorCount;
   if (colorCount === 1 || colorCount === 2 || colorCount === 3) {
@@ -221,12 +305,39 @@ export function decodeSettings(code: string): SharedSettings | null {
   const custom = colors(data.custom) ?? null;
   if (custom) settings.color.custom = custom;
 
+  const misregister = number(
+    data.misregister,
+    MISREGISTER_LIMITS.min,
+    MISREGISTER_LIMITS.max,
+  );
+  if (misregister !== undefined) settings.misregister = Math.round(misregister);
+  settings.tile = oneOf(data.tile, TILE_MODES) ?? base.tile;
+
+  if (isObject(data.knockout)) {
+    const { knockout } = data;
+    if (typeof knockout.enabled === "boolean") {
+      settings.knockout.enabled = knockout.enabled;
+    }
+    if (typeof knockout.color === "string" && HEX_COLOR.test(knockout.color)) {
+      settings.knockout.color = knockout.color;
+    }
+    for (const key of ["tolerance", "feather"] as const) {
+      const { min, max } = KNOCKOUT_LIMITS[key];
+      const value = number(knockout[key], min, max);
+      if (value !== undefined) settings.knockout[key] = Math.round(value);
+    }
+  }
+
   return { settings, custom };
 }
 
-/** Full link to the editor with these settings. */
-export function settingsUrl(origin: string, settings: EditorSettings) {
-  const url = new URL("/editor", origin);
+/** Full link to the editor, at its address, with these settings. */
+export function settingsUrl(
+  origin: string,
+  settings: EditorSettings,
+  editor = "/editor",
+) {
+  const url = new URL(editor, origin);
   url.searchParams.set(SHARE_PARAM, encodeSettings(settings));
   return url.toString();
 }

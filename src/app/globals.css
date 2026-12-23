@@ -1,155 +1,252 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* The app is dark-only; <html class="dark"> keeps shadcn's dark: variants on. */
-@custom-variant dark (&:is(.dark *));
+/* A window with little height: a phone on its side. */
+@custom-variant short (@media (height < 30rem));
 
 /* ----------------------------------------------------------------------------
-   Enhance — PixelSynth's identity.
-   An 80s image-analysis console: a near-black blue screen, blue-white scan
-   text, and a single yellow reticle accent reserved for focus, the cursor and
-   what is active. Images always sit on a neutral well, never on the tint.
-   Token names (ink, paper, safelight) predate this identity and will be
-   renamed in a later change.
+   1-bit gallery — PixelSynth's identity.
+   One dark material, like a gallery wall at night: the page, the bars and the
+   inspector are the same near-black paper, divided by hairlines, never by
+   shadows. Light ink for text and for the one filled control in each view.
+   No hue anywhere in the chrome: color comes only from the images and the
+   palettes, which sit on a deeper mat. Grays that need texture are drawn as
+   real Bayer patterns. Popovers, menus and dialogs are the only raised
+   surfaces. The light slab (`inverse`) swaps paper and ink for one call to
+   action per page.
 ---------------------------------------------------------------------------- */
 
 :root {
   color-scheme: dark;
 
-  --ink: #05080d; /* screen — page */
-  --ink-raised: #0b121b; /* panels, cards, popovers */
-  --ink-sunken: #0b0b0b; /* image wells: neutral, no blue tint */
-  --paper: #cfe6ff; /* scan — text (15.7:1 on ink) */
-  --paper-dim: #7b9cbc; /* secondary text, rulers (7.0:1 on ink) */
-  --paper-hot: #ffffff; /* hover */
-  --safelight: #ffd23f; /* reticle: the one accent (13.9:1 on ink) */
-  --danger: #ff8a7a; /* error text (8.8:1 on ink) */
-  --line: rgb(207 230 255 / 0.16);
-  --line-strong: rgb(207 230 255 / 0.34);
+  /* Paper: every page, bar and panel. */
+  --surface: #151515;
+  /* Popovers, menus, dialogs and toasts: one step up, with a hairline ring. */
+  --raised: #1c1c1c;
+  /* The mat: image wells, the editor's canvas, code, segmented tracks. */
+  --sunken: #0e0e0e;
+  --well: #0e0e0e;
+  /* Behind transparent pixels, as the editor's canvas draws them. */
+  --checker-light: #303030;
+  --checker-dark: #1a1a1a;
 
-  --radius: 0rem;
+  /* Ink. */
+  --fg: #f2f2f2; /* 16.3:1 on paper */
+  --fg-strong: #ffffff;
+  --fg-muted: #a6a6a6; /* 7.5:1 */
+  --fg-subtle: #8a8a8a; /* 5.3:1 on paper, 4.9:1 raised */
+  --line: #2a2a2a;
+  --line-strong: #3a3a3a;
+  --input: #707070; /* field borders ≥ 3:1 (WCAG 1.4.11): 3.7:1 */
+  --hover: rgb(255 255 255 / 0.06);
+  /* Selection, links and focus are ink too: no hue in the chrome. */
+  --accent: #f2f2f2;
+  --accent-tint: rgb(255 255 255 / 0.1);
+  --accent-fg: #ffffff;
+  /* The one filled control per view: ink on paper. */
+  --primary: #f2f2f2;
+  --primary-hover: #ffffff;
+  --on-primary: #151515;
+  --danger: #ff5c4d; /* 6:1 */
+  --danger-solid: #ff5c4d; /* paper text 6:1 */
 
-  /* shadcn semantic aliases */
-  --background: var(--ink);
-  --foreground: var(--paper);
-  --card: var(--ink-raised);
-  --card-foreground: var(--paper);
-  --popover: var(--ink-raised);
-  --popover-foreground: var(--paper);
-  --primary: var(--paper);
-  --primary-foreground: var(--ink);
-  --secondary: #101b29;
-  --secondary-foreground: var(--paper);
-  --muted: #101b29;
-  --muted-foreground: var(--paper-dim);
-  --accent: #132235;
-  --accent-foreground: var(--paper);
-  --destructive: #b8321f; /* paper text 4.7:1 */
-  --border: var(--line);
-  --input: rgb(207 230 255 / 0.55); /* control borders ≥ 3:1 (WCAG 1.4.11) */
-  --ring: var(--safelight);
-  --sidebar: #070c13;
-  --sidebar-foreground: var(--paper);
-  --sidebar-primary: var(--paper);
-  --sidebar-primary-foreground: var(--ink);
-  --sidebar-accent: #132235;
-  --sidebar-accent-foreground: var(--paper);
-  --sidebar-border: var(--line);
-  --sidebar-ring: var(--safelight);
+  /* Height of the sticky top bar: 56 px on phones, 64 from md, 72 from lg. */
+  --header-height: 3.5rem;
+  /* Side margin of the page column: 16, 40, then 80 px; the column itself
+     stops at 1280 px. */
+  --gutter: 1rem;
+  @media (width >= 48rem) {
+    --header-height: 4rem;
+    --gutter: 2.5rem;
+  }
+  @media (width >= 64rem) {
+    --header-height: 4.5rem;
+  }
+  @media (width >= 90rem) {
+    --gutter: 5rem;
+  }
+}
+
+/* The page column inside a full-width band: the gutter, or whatever centers
+   a 1280 px column, whichever is wider. */
+@utility px-page {
+  padding-inline: max(var(--gutter), calc((100% - 80rem) / 2));
+}
+
+/* One side of it, for a row that holds something else on the other. */
+@utility pl-page {
+  padding-left: max(var(--gutter), calc((100% - 80rem) / 2));
+}
+
+@utility pr-page {
+  padding-right: max(var(--gutter), calc((100% - 80rem) / 2));
+}
+
+/* The light slab: paper and ink swapped, for one call to action per page. */
+@utility inverse {
+  color-scheme: light;
+  background-color: var(--surface);
+  color: var(--fg);
+  --surface: #f2f2f2;
+  --raised: #ffffff;
+  --sunken: #e4e4e4;
+  --fg: #151515;
+  --fg-strong: #000000;
+  --fg-muted: #5c5c5c; /* 6:1 */
+  --fg-subtle: #666666;
+  --line: #d4d4d4;
+  --line-strong: #bdbdbd;
+  --input: #8a8a8a;
+  --hover: rgb(0 0 0 / 0.05);
+  --accent: #151515;
+  --accent-tint: rgb(0 0 0 / 0.06);
+  --accent-fg: #000000;
+  --primary: #151515;
+  --primary-hover: #000000;
+  --on-primary: #f2f2f2;
+  --danger: #c4321f;
+  --danger-solid: #c4321f;
+}
+
+@theme {
+  /* The three raw materials, fixed whatever scope they sit in: for seams
+     between materials (DitherBand). Everything else uses the semantic
+     tokens below. */
+  --color-paper: #151515;
+  --color-ink: #f2f2f2;
+  --color-mat: #0e0e0e;
+
+  /* Most phones held upright are at least this wide (390px). Under it, the
+     editor's bar drops Export's label. */
+  --breakpoint-xs: 24.375rem;
+  /* From here the editor's bar in Portuguese holds all it does in English:
+     its words are longer (PILL_ROOM in nav.ts). */
+  --breakpoint-wide: 87.5rem;
+
+  /* The gallery's wall, as wide as its rows are composed for (1360 px). */
+  --container-wall: 85rem;
 }
 
 @theme inline {
-  --font-sans: var(--font-azeret-mono);
-  --font-mono: var(--font-azeret-mono);
-  /* Sixtyfour's SCAN axis draws the scanline inside the letter. */
-  --font-display: var(--font-sixtyfour);
-  --font-display--font-variation-settings: "SCAN" 25, "BLED" 0;
+  --font-sans: var(--font-geist);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-geist);
+  /* Accent numerals and the footer's wordmark only. */
+  --font-pixel: var(--font-geist-pixel);
 
-  --color-ink: var(--ink);
-  --color-ink-raised: var(--ink-raised);
-  --color-ink-sunken: var(--ink-sunken);
-  --color-paper: var(--paper);
-  --color-paper-dim: var(--paper-dim);
-  --color-paper-hot: var(--paper-hot);
-  --color-safelight: var(--safelight);
-  --color-danger: var(--danger);
+  --color-well: var(--well);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-fg: var(--fg);
+  --color-fg-strong: var(--fg-strong);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
-
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  --color-hover: var(--hover);
+  --color-accent: var(--accent);
+  --color-accent-tint: var(--accent-tint);
+  --color-accent-fg: var(--accent-fg);
+  --color-focus: var(--accent);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-danger: var(--danger);
+  --color-danger-solid: var(--danger-solid);
 
-  /* Square corners throughout: the console has no rounded chrome. */
-  --radius-xs: var(--radius);
-  --radius-sm: var(--radius);
-  --radius-md: var(--radius);
-  --radius-lg: var(--radius);
-  --radius-xl: var(--radius);
+  /* Popovers, menus, dialogs and toasts: a hairline ring and a deep shadow. */
+  --shadow-panel:
+    0 0 0 1px rgb(255 255 255 / 0.09), 0 2px 6px rgb(0 0 0 / 0.4),
+    0 16px 40px rgb(0 0 0 / 0.55);
 
-  /* Letter spacing of uppercase labels and buttons. */
-  --tracking-caps: 0.1em;
-
-  /* Type scale. Sixtyfour (display, title) is wide and only set from 28px up;
-     heading and everything smaller use Azeret Mono. */
-  --text-display: clamp(1.75rem, 4vw, 2.75rem);
-  --text-display--line-height: 1.12;
-  --text-display--letter-spacing: 0;
-  --text-title: clamp(1.75rem, 3vw, 2.25rem);
-  --text-title--line-height: 1.15;
-  --text-title--letter-spacing: 0;
-  --text-heading: 1.25rem;
-  --text-heading--line-height: 1.3;
-  --text-heading--letter-spacing: -0.01em;
+  /* Type. Titles are Geist Bold with tight tracking; everything people read
+     is Geist; numbers, captions and eyebrows Geist Mono. Fluid between a
+     390 px phone and a 1440 px desktop. */
+  /* The home's headline: five words that fill its column, in one row from
+     md and in two on a phone. */
+  --text-stage: clamp(2.5rem, 7.1vw - 0.375rem, 5.6rem);
+  --text-stage--line-height: 1.12;
+  --text-stage--letter-spacing: -0.05em;
+  --text-stage--font-weight: 700;
+  --text-display: clamp(2.75rem, 1.5rem + 5vw, 6rem);
+  --text-display--line-height: 0.96;
+  --text-display--letter-spacing: -0.05em;
+  --text-display--font-weight: 700;
+  --text-title: clamp(2rem, 1.1rem + 3.1vw, 3.5rem);
+  --text-title--line-height: 1;
+  --text-title--letter-spacing: -0.045em;
+  --text-title--font-weight: 700;
+  --text-heading: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+  --text-heading--line-height: 1.15;
+  --text-heading--letter-spacing: -0.035em;
+  --text-heading--font-weight: 700;
+  /* Running text: 17/28 on a page, 16/26 on phones. */
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.75rem;
+  /* Controls and menus. */
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+  /* The wordmark and small bold titles. */
+  --tracking-wordmark: -0.035em;
+  /* Large call-to-action buttons. */
+  --text-cta: 0.9375rem;
+  --text-cta--line-height: 1.25rem;
 }
 
-/* Small UI label: control names, captions. Sentence case. */
+/* The same three sizes for a title in a narrow column, no larger than its
+   widest word allows: `fitTitle()` measures it. */
+@utility text-display-fit {
+  font-size: min(var(--text-display), var(--title-fit));
+  line-height: var(--text-display--line-height);
+  letter-spacing: var(--text-display--letter-spacing);
+  font-weight: var(--text-display--font-weight);
+}
+@utility text-title-fit {
+  font-size: min(var(--text-title), var(--title-fit));
+  line-height: var(--text-title--line-height);
+  letter-spacing: var(--text-title--letter-spacing);
+  font-weight: var(--text-title--font-weight);
+}
+
+@utility text-heading-fit {
+  font-size: min(var(--text-heading), var(--title-fit));
+  line-height: var(--text-heading--line-height);
+  letter-spacing: var(--text-heading--letter-spacing);
+  font-weight: var(--text-heading--font-weight);
+}
+
+/* Control names and captions. Sentence case. */
 @utility text-label {
   font-family: var(--font-sans);
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   font-weight: 500;
-  letter-spacing: 0.02em;
 }
 
-/* Help text under a control: one step below text-label, so instructions
-   read as secondary to the control they describe. */
+/* Help text under a control or in a tooltip: secondary to the control it
+   describes, never below 12px. */
 @utility text-hint {
   font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  line-height: 1.6;
+  font-size: 0.75rem;
+  line-height: 1.5;
 }
 
-/* Console label: section heads, card meta, column titles. Tracked caps. */
-@utility text-caps {
+/* Section heads in panels, card meta, column titles. Sentence case. */
+@utility text-section {
   font-family: var(--font-sans);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+}
+
+/* Above a title: what kind of thing it is. Mono, small caps. */
+@utility text-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
   line-height: 1rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -159,7 +256,6 @@
   font-size: 0.75rem;
   line-height: 1rem;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
 }
 
 /* Tailwind v4's outline-none also sets --tw-outline-style to none, and the
@@ -173,13 +269,16 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring;
+    @apply border-line outline-focus;
   }
   html {
     -webkit-tap-highlight-color: transparent;
+    /* Anchors land below the sticky top bar. */
+    scroll-padding-top: var(--header-height);
   }
   body {
-    @apply bg-ink text-paper;
+    @apply bg-surface text-fg;
+    font-synthesis: none;
   }
   /* Summaries draw their own disclosure mark (Safari keeps its triangle
      otherwise, even with list-style: none). */
@@ -187,159 +286,84 @@
     display: none;
   }
   ::selection {
-    background: var(--safelight);
-    color: var(--ink);
+    background: var(--fg);
+    color: var(--surface);
   }
 }
 
-/* ----------------------------------------------------------------------------
-   Console effects. Chrome only: never over an image, never animated.
----------------------------------------------------------------------------- */
-
-/* Horizontal scanlines as a background layer: text sits on top, so contrast
-   is untouched. Apply to chrome surfaces (panels, headers, the landing), never
-   to an element that shows the user's image. */
-@utility scanlines {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0 2px,
-    color-mix(in srgb, var(--paper) 4.5%, transparent) 2px 3px
-  );
+/* The footer's wordmark: Geist Pixel across the whole column of its
+   `@container` parent ("PixelSynth" is 5.09 em wide). */
+@utility text-wordmark-fill {
+  font-family: var(--font-pixel);
+  font-size: calc(100cqw / 5.1);
+  line-height: 0.8;
+  letter-spacing: 0;
 }
 
-/* Phosphor glow for Sixtyfour display type only. Contrast is measured
-   without it. */
-@utility text-glow {
-  text-shadow: 0 0 0.3em color-mix(in srgb, var(--paper) 45%, transparent);
-}
-
-/* Primary button: a solid plate with the bottom-right corner cut. A gradient
-   rather than clip-path, so the focus outline is not clipped with it. */
-@utility btn-notch {
-  background-image: linear-gradient(
-    -45deg,
-    transparent 0.5rem,
-    var(--paper) 0.5rem
-  );
-  &:hover {
-    background-image: linear-gradient(
-      -45deg,
-      transparent 0.5rem,
-      var(--paper-hot) 0.5rem
-    );
+/* A dithered ramp between two materials: a Bayer 4×4 screen on 4 px cells,
+   empty at the top and full at the bottom, 64, 72 or 96 px tall. Put it on
+   a layer filled with the lower color, over the upper one. */
+@utility dither-ramp {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 16' shape-rendering='crispEdges'%3E%3Cpath d='M2 2h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM1 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM3 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM0 13h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM0 14h1v1h-1zM1 14h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM1 15h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1z'/%3E%3C/svg%3E");
+  mask-size: 16px 64px;
+  mask-repeat: repeat-x;
+  @media (width >= 48rem) {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 18' shape-rendering='crispEdges'%3E%3Cpath d='M2 2h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM1 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM3 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM0 14h1v1h-1zM1 14h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM1 15h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM0 17h1v1h-1zM1 17h1v1h-1zM2 17h1v1h-1zM3 17h1v1h-1z'/%3E%3C/svg%3E");
+    mask-size: 16px 72px;
+  }
+  @media (width >= 64rem) {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 24' shape-rendering='crispEdges'%3E%3Cpath d='M2 2h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1zM0 12h1v1h-1zM2 12h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM0 14h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM1 15h1v1h-1zM3 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM1 17h1v1h-1zM3 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM2 18h1v1h-1zM3 18h1v1h-1zM1 19h1v1h-1zM3 19h1v1h-1zM0 20h1v1h-1zM1 20h1v1h-1zM2 20h1v1h-1zM3 20h1v1h-1zM0 21h1v1h-1zM1 21h1v1h-1zM3 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM0 23h1v1h-1zM1 23h1v1h-1zM2 23h1v1h-1zM3 23h1v1h-1z'/%3E%3C/svg%3E");
+    mask-size: 16px 96px;
   }
 }
 
-/* Same cut-corner plate as btn-notch, in the destructive color: a confirm
-   action that is both primary-shaped and marked as dangerous. */
-@utility btn-notch-destructive {
-  background-image: linear-gradient(
-    -45deg,
-    transparent 0.5rem,
-    var(--destructive) 0.5rem
-  );
-  &:hover {
-    background-image: linear-gradient(
-      -45deg,
-      transparent 0.5rem,
-      color-mix(in oklab, var(--destructive) 85%, transparent) 0.5rem
-    );
-  }
+/* The editor's 56 px bar, at every width. */
+@utility compact-header {
+  --header-height: 3.5rem;
 }
 
-/* Secondary button: corner brackets over a faint frame. */
-@utility btn-brackets {
-  --bracket: linear-gradient(var(--paper), var(--paper));
-  background:
-    var(--bracket) 0 0 / 0.625rem 2px,
-    var(--bracket) 0 0 / 2px 0.625rem,
-    var(--bracket) 100% 0 / 0.625rem 2px,
-    var(--bracket) 100% 0 / 2px 0.625rem,
-    var(--bracket) 0 100% / 0.625rem 2px,
-    var(--bracket) 0 100% / 2px 0.625rem,
-    var(--bracket) 100% 100% / 0.625rem 2px,
-    var(--bracket) 100% 100% / 2px 0.625rem;
-  background-repeat: no-repeat;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-  &:hover {
-    box-shadow: inset 0 0 0 1px var(--paper);
-  }
-}
-
-/* Image-analysis reticle: four corner brackets framing a target area, such
-   as the empty editor's drop target. Drawn in currentColor, so the frame
-   takes the element's text color (line, hover white, safelight when active). */
-@utility reticle {
-  --bracket: linear-gradient(currentColor, currentColor);
-  background:
-    var(--bracket) 0 0 / 1.5rem 2px,
-    var(--bracket) 0 0 / 2px 1.5rem,
-    var(--bracket) 100% 0 / 1.5rem 2px,
-    var(--bracket) 100% 0 / 2px 1.5rem,
-    var(--bracket) 0 100% / 1.5rem 2px,
-    var(--bracket) 0 100% / 2px 1.5rem,
-    var(--bracket) 100% 100% / 1.5rem 2px,
-    var(--bracket) 100% 100% / 2px 1.5rem;
-  background-repeat: no-repeat;
-}
-
-/* Viewfinder crosshair: a cross with a small square at its center, in
-   currentColor. Decorative, beside the reticle of the empty editor. */
-@utility crosshair {
-  display: block;
-  position: relative;
-  background:
-    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat,
-    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 28%;
-    border: 1px solid currentColor;
-  }
-}
-
-/* Pixel rulers around an image: one tick per step of the processing
-   resolution, `--ticks` intervals across. Only around images (hero, editor
-   viewport), always aria-hidden. */
-@utility ruler-x {
-  background-image: repeating-linear-gradient(
-    90deg,
-    var(--paper-dim) 0 1px,
-    transparent 1px calc(100% / var(--ticks, 12))
-  );
-}
-@utility ruler-y {
-  background-image: repeating-linear-gradient(
-    180deg,
-    var(--paper-dim) 0 1px,
-    transparent 1px calc(100% / var(--ticks, 8))
-  );
-}
-
-@media (prefers-contrast: more) {
-  .scanlines {
-    background-image: none;
-  }
-  .text-glow {
-    text-shadow: none;
-  }
-}
-
-/* Fills the viewport below the sticky global header (h-14). */
+/* Fills the viewport below the top bar and its hairline. */
 @utility h-below-header {
-  height: calc(100svh - 3.5rem);
+  height: calc(100svh - var(--header-height) - 1px);
+}
+@utility min-h-below-header {
+  min-height: calc(100svh - var(--header-height) - 1px);
+}
+/* The editor's canvas. Under lg the controls follow it: a phone keeps room
+   for them, and one on its side still shows the whole image and its toolbar.
+   src/lib/canvas-size.ts knows the same sizes: change both together. */
+@utility h-canvas {
+  --canvas-room: calc(100svh - var(--header-height) - 4.75rem);
+  height: clamp(8rem, var(--canvas-room), 15.25rem);
+  @media (width >= 48rem) {
+    height: clamp(8rem, var(--canvas-room), 31.25rem);
+  }
+  @media (width >= 64rem) {
+    height: 100%;
+  }
 }
 
 /* Phones held upright keep the canvas (once it shows an image) in view,
-   under the global header, while the controls scroll below it. Short
-   screens leave it in the flow. */
+   under the top bar, while the controls scroll below it. Short screens
+   leave it in the flow. */
 @utility sticky-workspace {
   position: relative;
   @media (width < 48rem) and (height >= 40rem) {
     position: sticky;
-    top: 3.5rem;
+    top: var(--header-height);
     z-index: 10;
+  }
+}
+
+/* The crop tool's frame: an ink line edged in paper, to show on black and on
+   white, and a scrim over what the crop leaves out. */
+@utility crop-frame {
+  outline: 1px solid var(--fg);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 100vmax rgb(14 14 14 / 0.72);
+  &:focus-visible {
+    outline-width: 2px;
   }
 }
 
@@ -352,11 +376,279 @@
   image-rendering: auto;
 }
 
+/* A background at the smallest whole scale (1×, 2×, …) that covers its
+   container's width, at most --crisp-max: every pixel stays the same size,
+   centered and cropped. Set background-image, --crisp-width and --crisp-max
+   (in px) inline, on an element inside the `@container`: for pictures that
+   must not be preloaded, such as the 404's, which travels in every page's
+   payload. */
+@utility crisp-cover-bg {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  image-rendering: pixelated;
+  @supports (width: round(up, 1px, 1px)) {
+    background-size: min(
+        var(--crisp-max),
+        round(up, 100cqw, var(--crisp-width))
+      )
+      auto;
+  }
+}
+
+/* A dithered picture that fills its box: the smallest whole scale that
+   covers it both ways, cropped around --crisp-x and --crisp-y (from 0 to 1,
+   the middle unless set). Set --crisp-width and --crisp-height to the
+   picture's size in px and --crisp-ratio to one over the other; the box
+   needs `@container-size`. Without round() it covers the box as it can.
+   `crisp-fine` lets a small dense screen draw it at half steps too: a pixel
+   of the picture is one of the screen's at 2×, and a pair of them is three
+   at 3×. For pictures with large dots, which it leaves room to recognize.
+   `crisp-double` never draws it below twice its size from lg, for a look at
+   the dots. */
+@utility crisp-fine {
+  @media (width < 64rem) and (min-resolution: 2dppx) {
+    --crisp-step: 0.5;
+  }
+}
+@utility crisp-double {
+  @media (width >= 64rem) {
+    --crisp-step: 2;
+  }
+}
+@utility crisp-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  image-rendering: pixelated;
+  @supports (width: round(up, 1px, 1px)) {
+    /* A box a fraction of a pixel too large doesn't call for a scale up. */
+    --crisp-shown: max(
+      round(up, 100cqw - 1px, var(--crisp-width) * var(--crisp-step, 1)),
+      round(up, 100cqh - 1px, var(--crisp-height) * var(--crisp-step, 1)) *
+        var(--crisp-ratio)
+    );
+    top: round(
+      (100cqh - var(--crisp-shown) / var(--crisp-ratio)) * var(--crisp-y, 0.5),
+      1px
+    );
+    left: round((100cqw - var(--crisp-shown)) * var(--crisp-x, 0.5), 1px);
+    width: var(--crisp-shown);
+    height: auto;
+  }
+}
+
+/* A picture shown whole: enlarged only in whole steps, up to --crisp-max; in
+   less room than its own width, as wide as the room (see image-smooth).
+   Needs a container (`@container`) as wide as that room. */
+@utility crisp-whole {
+  width: min(100%, var(--crisp-max));
+  max-width: none;
+  height: auto;
+  @supports (width: round(down, 1px, 1px)) {
+    width: min(
+      var(--crisp-max),
+      max(
+        round(down, 100cqw + 0.5px, var(--crisp-width)),
+        min(100cqw, var(--crisp-width))
+      )
+    );
+  }
+}
+
+/* The picture an effect's page opens with: under the bar, to the foot of the
+   window; on a phone, the upper half of it. */
+@utility h-cover {
+  height: 46svh;
+  @media (width >= 64rem) {
+    height: clamp(30rem, 100svh - var(--header-height), 52rem);
+  }
+}
+
+/* Works side by side in one row that scrolls sideways: pictures of any size,
+   their feet level, their captions under them. Its items take both rows
+   (`row-span-2 grid-rows-subgrid`). */
+@utility strip {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  justify-content: start;
+  align-items: end;
+  column-gap: 1.5rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: max(var(--gutter), calc((100% - 80rem) / 2));
+  scrollbar-width: none;
+}
+
+/* An item of a strip: a work at its own size (--hung-width, in pixels), or
+   on a phone, most of the window's width at most. */
+@utility w-strip {
+  width: min(calc(1px * var(--hung-width)), 78vw);
+  @media (width >= 64rem) {
+    width: calc(1px * var(--hung-width));
+  }
+}
+
+/* The gallery's wall: rows composed for a wall 1360 px wide, where every
+   picture is at a whole scale. On a narrower one they all shrink together,
+   so the rows stay as they were hung. */
+@utility hung-wall {
+  max-width: var(--container-wall);
+  margin-inline: auto;
+  align-items: center;
+  @media (width < 48rem) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+    gap: 2.5rem 1rem;
+  }
+  @media (width >= 48rem) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: clamp(3rem, 5vw, 5rem) calc(100% * 40 / 1360);
+    /* With some of them filtered out, the rows no longer come out full. */
+    &:has(> [hidden]) {
+      justify-content: flex-start;
+    }
+  }
+}
+@utility hung-work {
+  @media (width >= 48rem) {
+    width: calc(100% * var(--hung-width) / 1360);
+  }
+}
+/* The work's page: a mat as tall as the window beside its panel, or above
+   it on a narrow one, as in the editor. */
+@utility h-viewer {
+  height: 62svh;
+  @media (width >= 64rem) {
+    height: max(28rem, 100svh - var(--header-height));
+  }
+}
+
+/* The portrait the algorithms are compared on, 4:5. It stays in view while
+   their list scrolls beside it, or under it on a phone. */
+@utility h-specimen {
+  height: 40svh;
+  @media (width >= 64rem) {
+    height: clamp(24rem, 100svh - var(--header-height) - 8.5rem, 46rem);
+  }
+}
+@utility sticky-specimen {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 10;
+  @media (width >= 64rem) {
+    top: calc(var(--header-height) + 1.5rem);
+  }
+}
+
+/* The home's stage: as tall as the headline under it leaves room for, never
+   taller than its picture. On a phone, the picture whole. */
+@utility h-stage {
+  height: 18rem;
+  @media (width >= 48rem) {
+    height: clamp(20rem, 100svh - 29rem, 36rem);
+  }
+}
+
+/* On a phone the picture holds still under the header while its controls
+   scroll by, so what they do to it stays in sight; the words and controls
+   stop below it when the focus brings them back. */
+@utility stage-pin {
+  position: relative;
+  @media (width < 48rem) and (height >= 36rem) {
+    position: sticky;
+    top: var(--header-height);
+    z-index: 10;
+  }
+}
+@utility stage-under {
+  @media (width < 48rem) and (height >= 36rem) {
+    & :is(a, input, button, label) {
+      scroll-margin-top: calc(var(--header-height) + 19rem);
+    }
+  }
+}
+
+/* The stage's pictures: 1280 × 288 px on a phone and twice that from md, so
+   that every pixel is whole, with the whale (47.7% across) in the middle;
+   on a screen wider than the picture, the picture in the middle. */
+@utility stage-picture {
+  --stage-width: 1280px;
+  --stage-focus: 610px;
+  position: absolute;
+  top: 0;
+  left: clamp(
+    min(0px, 100% - var(--stage-width)),
+    50% - var(--stage-focus),
+    max(0px, (100% - var(--stage-width)) / 2)
+  );
+  width: var(--stage-width);
+  max-width: none;
+  height: auto;
+  @media (width >= 48rem) {
+    --stage-width: 2560px;
+    --stage-focus: 1221px;
+  }
+}
+
+/* The words of its headline, each a pill when picked; the text of the first
+   stays on the column's edge. Portuguese's are longer: a size smaller, they
+   break into the same rows. */
+@utility stage-words {
+  margin-inline: -0.28em;
+  &:lang(pt) {
+    font-size: min(9.2vw, clamp(2.15rem, 6.2vw - 0.33rem, 4.9rem));
+  }
+}
+@utility stage-word {
+  padding-inline: 0.28em;
+  padding-block-end: 0.06em;
+}
+
+/* A work on its page: the largest whole scale (1×, 2×, …, up to
+   --crisp-max wide) at which it fits its container both ways, centered by
+   the container; smaller than 1×, it just fits. Set --crisp-width to the
+   image's width and --crisp-ratio to its width over its height; the
+   container needs a size (`@container-size`). Without round() it fits. */
+@utility crisp-fit {
+  --crisp-box: min(100cqw, 100cqh * var(--crisp-ratio));
+  flex: none;
+  width: min(var(--crisp-max), var(--crisp-box));
+  max-width: none;
+  height: auto;
+  @supports (width: round(down, 1px, 1px)) {
+    width: min(
+      var(--crisp-max),
+      max(
+        round(down, var(--crisp-box), var(--crisp-width)),
+        min(var(--crisp-box), var(--crisp-width))
+      )
+    );
+  }
+}
+
+/* Behind transparent pixels: the editor's checkerboard, 8 px cells. */
+@utility bg-checker {
+  background: repeating-conic-gradient(
+      var(--checker-light) 0 25%,
+      var(--checker-dark) 0 50%
+    )
+    0 0 / 1rem 1rem;
+}
+
 /* ----------------------------------------------------------------------------
    Page transitions (<PageTransition>, React <ViewTransition>).
    The next page dissolves in over the previous one through a 4×4 Bayer
    threshold mask: 16 frames, 4 px cells, 240 ms. The previous page holds still
-   underneath, and the rest of the screen (the studio sidebar) cuts at once.
+   underneath; anything outside the boundary cuts at once.
    Browsers without view transitions navigate as before.
 ---------------------------------------------------------------------------- */
 
@@ -366,37 +658,26 @@
   animation: none;
 }
 
-/* The ink fill covers pages without a background of their own (the landing
-   only paints scanlines), so the previous page never shows through. */
+/* The surface fill covers pages without a background of their own, so the
+   previous page never shows through. */
 ::view-transition-new(.dither-in) {
-  background-color: var(--ink);
+  background-color: var(--surface);
   animation: dither-in 240ms linear both;
   mask-size: 16px 16px;
   mask-repeat: repeat;
 }
 
-/* Landing scroll reveals (<ScrollReveal>): the same dissolve, per block, once.
-   Only blocks the script armed below the fold are ever hidden. */
-.reveal-armed:not(.reveal-in) {
-  opacity: 0;
-}
-.reveal-in:not(.reveal-done) {
-  animation: dither-in 320ms linear var(--reveal-delay, 0ms) both;
+/* The home's stage: a look comes in the same way, and the first one slowly,
+   over the photograph it is made from. */
+.stage-in,
+.stage-intro {
+  animation: dither-in 320ms linear both;
   mask-size: 16px 16px;
   mask-repeat: repeat;
 }
-/* Palette strips load into the color table one entry at a time, 360 ms per
-   strip (`--swatch-step` is set per strip). */
-.reveal-in [data-strip] > * {
-  animation: swatch-on 1ms steps(1) both;
-  animation-delay: calc(
-    var(--reveal-delay, 0ms) + var(--i, 0) * var(--swatch-step, 0ms)
-  );
-}
-@keyframes swatch-on {
-  from {
-    opacity: 0;
-  }
+.stage-intro {
+  animation-duration: 1100ms;
+  animation-delay: 700ms;
 }
 
 /* Frame k shows every cell whose Bayer threshold is below k
@@ -463,7 +744,9 @@
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* None, not a short one: every element would then fade, in turn, what it
+       inherits (the panel's controls, hidden a level at a time). */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
   /* `*` doesn't reach view-transition pseudo-elements: page changes cut. */
@@ -471,5 +754,45 @@
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+/* A native range input drawn like the Slider (hairline track in ink up to
+   the square thumb), for pages that shouldn't load the slider's script. Set
+   --filled to how far along it is, from 0 to 1. */
+@utility range-hairline {
+  --track: linear-gradient(var(--color-fg) 0 0) 0 0 /
+    calc(var(--filled, 0) * 100%) 100% no-repeat var(--color-line-strong);
+  appearance: none;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track {
+    height: 2px;
+    background: var(--track);
+  }
+  &::-moz-range-track {
+    height: 2px;
+    background: var(--track);
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-top: calc(1px - 0.375rem);
+    border: 0;
+    background: var(--color-fg);
+  }
+  &::-moz-range-thumb {
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 0;
+    border-radius: 0;
+    background: var(--color-fg);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
 }

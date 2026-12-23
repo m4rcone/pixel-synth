@@ -2,103 +2,156 @@
 
 import { CircleHelp } from "lucide-react";
 import { useEditorState } from "@/contexts/editor-context";
+import { useCommandKey } from "@/hooks/use-command-key";
+import type { EditorTexts } from "@/i18n/en/editor";
+import { useEditorTexts, useLocale } from "@/i18n/texts";
 import { bugReportUrl, FEATURE_IDEA_URL } from "@/lib/feedback";
+import { LanguageLink } from "@/components/language-link";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { iconButton } from "./history-buttons";
 
-const TIPS = [
-  {
-    title: "Processing scale",
-    body: "Dithers a smaller copy of the image; the canvas and the export enlarge it without smoothing, so every pixel stays a crisp block. Lower values give bigger, chunkier grain.",
-  },
-  {
-    title: "Error diffusion",
-    body: "For error diffusion algorithms: how much of each pixel’s rounding error spreads to its neighbors. Lower values give flatter, cleaner areas with fewer stray dots.",
-  },
-  {
-    title: "Halftone screens",
-    body: "Halftone and Line Screen draw a grid of dots or lines that grow with the tone. Screen size is the distance between dots or lines, in processed pixels; angle turns the grid (45° is the classic for one ink). Big screens read best at full processing scale. On Line Screen, displacement lifts the lines where the image is bright (an oscilloscope or CRT look) and wave ripples them; both are measured in line spacings.",
-  },
-  {
-    title: "Palette",
-    body: "Dithers straight to a set of colors. “Match by color” suits many-hued palettes; “Match by brightness” suits single-hue ones like Game Boy or sepia.",
-  },
-  {
-    title: "CMYK",
-    body: "Separates the image into cyan, magenta, yellow and black, dithers each ink on its own and overprints them on white paper, like a four-color press. With Halftone, the screens take the classic angles and form rosettes. Black ink sets how much of the shared gray prints in black instead of all three colors.",
-  },
-  {
-    title: "Pixel art preset",
-    body: "Shrinks the image to about 128 × 96 pixels’ worth of detail, whatever its shape, and applies PICO-8 with a 2×2 Bayer pattern. Save it at ×4 or ×8 to share.",
-  },
-  {
-    title: "1-bit dot colors",
-    body: "In 1-bit mode, each dot takes the color of its brightness band (highlights, midtones, shadows); neighboring bands blend where they meet, with no hard edge.",
-  },
-  {
-    title: "Background",
-    body: "The color behind the dots in 1-bit mode. Dots lighter than the background mark the light areas; darker dots mark the shadows, like ink on paper. Make it transparent to save a dither you can lay over other artwork; the canvas shows a checkerboard behind it.",
-  },
-  {
-    title: "Levels",
-    body: "Black point and white point pick the tones that become pure black and pure white; gamma lightens or darkens the midtones. Small changes here reshape a dither more than any other filter. Sharpen brings out fine edges before dithering.",
-  },
-  {
-    title: "Animated GIF",
-    body: "Plays in the canvas. Every frame shares one palette; save it as an animated GIF, or the shown frame as a PNG. Bayer and Blue Noise stay steady from frame to frame.",
-  },
-  {
-    title: "Restore defaults",
-    body: "Double-click a slider, or use the reset button next to its value.",
-  },
-  {
-    title: "Canvas",
-    body: "Drag to pan, scroll or pinch to zoom. With the canvas focused: arrow keys pan, + and − zoom, 0 resets the view. In split view, [ and ] move the divider. In an animation, comma and period step a frame, K plays or pauses.",
-  },
-];
+/** A shortcut: what it does, its keys, and their names read aloud. */
+type Shortcut = { does: string; keys: string; read?: string; wide?: boolean };
+
+/** The shortcuts, by where they work, with this device's command key. */
+function shortcuts(
+  command: string,
+  { everywhere, onSlider, onImage, does, keys, read }: EditorTexts["help"],
+): { where: string; keys: Shortcut[] }[] {
+  const apple = command === "⌘";
+  const key = apple ? read.command : read.control;
+  const press = (keys: string) => ({
+    keys: `${command}${keys}`,
+    read: `${key} ${keys === "\\" ? read.backslash : keys}`,
+  });
+  return [
+    {
+      where: everywhere,
+      keys: [
+        { does: does.undo, ...press("Z") },
+        {
+          does: does.redo,
+          ...(apple
+            ? { keys: "⇧⌘Z", read: `${read.shift} ${read.command} Z` }
+            : press("Y")),
+        },
+        { does: does.export, ...press("S") },
+        { does: does.open, ...press("O") },
+        // Below lg the panel is always there.
+        { does: does.panel, ...press("\\"), wide: true },
+        { does: does.original, keys: keys.original },
+      ],
+    },
+    {
+      where: onSlider,
+      keys: [
+        { does: does.type, keys: keys.type },
+        { does: does.reset, keys: keys.reset },
+      ],
+    },
+    {
+      where: onImage,
+      keys: [
+        { does: does.move, keys: keys.move },
+        { does: does.zoom, keys: keys.zoom, read: read.zoom },
+        { does: does.fit, keys: "0" },
+        { does: does.zooms, keys: "1, 2, 4, 8" },
+        { does: does.split, keys: keys.split, read: read.split },
+        { does: does.step, keys: keys.step, read: read.step },
+        { does: does.play, keys: "K" },
+      ],
+    },
+  ];
+}
 
 const linkClass =
-  "text-paper hover:text-paper-hot hover:decoration-paper-hot focus-visible:ring-safelight decoration-line-strong  font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none";
+  "text-fg hover:text-fg-strong hover:decoration-fg-strong focus-visible:ring-focus decoration-line-strong  font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none";
 
 export function HelpPopover() {
+  const locale = useLocale();
+  const { bar, help } = useEditorTexts();
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Editor help"
-          className="text-paper-dim hover:text-paper-hot hover:bg-accent focus-visible:ring-safelight grid size-9 place-items-center transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          aria-label={bar.helpName}
+          title={bar.help}
+          className={iconButton}
         >
           <CircleHelp className="size-4.5" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        aria-label="Editor help"
+        aria-label={bar.helpName}
         className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto text-sm"
       >
+        <Shortcuts />
         <dl className="flex flex-col gap-3">
-          {TIPS.map((tip) => (
-            <div key={tip.title}>
-              <dt className="font-medium">{tip.title}</dt>
-              <dd className="text-paper-dim mt-0.5 leading-relaxed">
-                {tip.body}
+          {help.topics.map((topic) => (
+            <div key={topic.title}>
+              <dt className="font-medium">{topic.title}</dt>
+              <dd className="text-fg-muted mt-0.5 leading-relaxed">
+                {topic.body}
               </dd>
             </div>
           ))}
         </dl>
         <FeedbackLinks />
+        {/* In a narrower bar the image's menu has it, with the places. */}
+        <div className="border-line mt-4 border-t pt-3 max-lg:hidden">
+          <LanguageLink locale={locale} className={linkClass} />
+        </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** The keys, first: what a visitor comes back for. Phones have none. */
+function Shortcuts() {
+  const command = useCommandKey();
+  const { help } = useEditorTexts();
+  if (!command) return null;
+  return (
+    <div className="border-line mb-4 flex flex-col gap-3 border-b pb-4 max-md:hidden">
+      {shortcuts(command, help).map(({ where, keys }) => (
+        <section key={where}>
+          <h2 className="mb-1 font-medium">{where}</h2>
+          <dl>
+            {keys.map(({ does, keys, read, wide }) => (
+              <div
+                key={does}
+                className={cn(
+                  "flex items-baseline justify-between gap-4 py-0.5",
+                  wide && "max-lg:hidden",
+                )}
+              >
+                <dt className="text-fg-muted">{does}</dt>
+                <dd>
+                  <kbd className="text-readout">
+                    <span aria-hidden={read ? true : undefined}>{keys}</span>
+                    {read && <span className="sr-only">{read}</span>}
+                  </kbd>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
   );
 }
 
 /** Rendered only while the popover is open, so the report reflects that moment. */
 function FeedbackLinks() {
   const { settings, status, source, result } = useEditorState();
+  const { help } = useEditorTexts();
   const reportUrl = bugReportUrl({
     settings,
     status,
@@ -112,10 +165,7 @@ function FeedbackLinks() {
 
   return (
     <div className="border-line mt-4 flex flex-col gap-2 border-t pt-3">
-      <p className="text-paper-dim leading-relaxed">
-        Found a bug or have an idea? Tell us on GitHub. Bug reports include your
-        settings and browser, never your image.
-      </p>
+      <p className="text-fg-muted leading-relaxed">{help.feedback}</p>
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         <a
           href={reportUrl}
@@ -123,8 +173,8 @@ function FeedbackLinks() {
           rel="noopener noreferrer"
           className={linkClass}
         >
-          Report a bug
-          <span className="sr-only"> (opens in a new tab)</span>
+          {help.bug}
+          <span className="sr-only"> {help.newTab}</span>
         </a>
         <a
           href={FEATURE_IDEA_URL}
@@ -132,8 +182,8 @@ function FeedbackLinks() {
           rel="noopener noreferrer"
           className={linkClass}
         >
-          Suggest a feature
-          <span className="sr-only"> (opens in a new tab)</span>
+          {help.idea}
+          <span className="sr-only"> {help.newTab}</span>
         </a>
       </div>
     </div>

@@ -1,41 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { ALGORITHM_GUIDES } from "@/lib/algorithm-guides";
-import { PALETTE_GUIDES } from "@/lib/palette-guides";
-import { pageUpdated, siteConfig } from "@/lib/site";
+import { LOCALES } from "@/i18n/locale";
+import { shellTexts } from "@/i18n/pages";
+import { pageUpdated, siteConfig } from "@/lib/site-config";
 
 // Search engines truncate longer snippets.
 describe("site metadata", () => {
-  it("keeps the home title and description within snippet limits", () => {
-    expect(siteConfig.title.length).toBeLessThanOrEqual(60);
-    expect(siteConfig.description.length).toBeLessThanOrEqual(160);
-  });
-});
-
-describe("support link", () => {
-  it("points at the Ko-fi page", () => {
-    expect(siteConfig.links.support).toBe("https://ko-fi.com/m4rcone");
-  });
+  it.each(LOCALES)(
+    "fits the home and the editor in a snippet (%s)",
+    (locale) => {
+      const { title, description, editorPage } = shellTexts(locale);
+      expect(title.length).toBeLessThanOrEqual(60);
+      expect(description.length).toBeLessThanOrEqual(160);
+      expect(
+        `${editorPage.title} | ${siteConfig.name}`.length,
+      ).toBeLessThanOrEqual(60);
+      expect(editorPage.description.length).toBeLessThanOrEqual(160);
+    },
+  );
 });
 
 describe("page update dates", () => {
-  const dates = [
-    siteConfig.updated,
-    ...Object.values(siteConfig.pageUpdates),
-    ...PALETTE_GUIDES.flatMap((guide) => guide.updated ?? []),
-    ...Object.values(ALGORITHM_GUIDES).flatMap((guide) => guide.updated ?? []),
-  ];
-
   it("are real dates, never before the site-wide one", () => {
-    for (const date of dates) {
+    const own = Object.values(siteConfig.pageUpdates);
+    for (const date of [siteConfig.updated, ...own]) {
       expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(Number.isNaN(Date.parse(date))).toBe(false);
       expect(date >= siteConfig.updated).toBe(true);
     }
   });
 
-  it("prefer a page's own date, then its path's, then the site's", () => {
-    expect(pageUpdated("/palettes/x", "2030-01-01")).toBe("2030-01-01");
-    expect(pageUpdated("/editor")).toBe(siteConfig.pageUpdates["/editor"]);
-    expect(pageUpdated("/algorithms")).toBe(siteConfig.updated);
+  it("are a page's own, or the site's", () => {
+    for (const [path, date] of Object.entries(siteConfig.pageUpdates)) {
+      expect(pageUpdated(path)).toBe(date);
+    }
+    expect(pageUpdated("/a-page-without-one")).toBe(siteConfig.updated);
   });
 });

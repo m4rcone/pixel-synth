@@ -114,7 +114,9 @@ function descriptor(
   height: number,
   packed = 0,
 ) {
-  return [0x2c, left, 0, top, 0, width, 0, height, 0, packed];
+  return [0x2c, left, top, width, height]
+    .flatMap((v, i) => (i === 0 ? [v] : [v & 255, v >> 8]))
+    .concat(packed);
 }
 
 function pixel(data: Uint8ClampedArray, width: number, x: number, y: number) {
@@ -270,6 +272,77 @@ describe("decodeGif", () => {
     for (let y = 0; y < 10; y++) {
       expect(pixel(frame.data, 1, 0, y)).toEqual([...colors[y % 4], 255]);
     }
+  });
+
+  it("clips a frame larger than the screen, interlaced or not", () => {
+    // 2 × 3 screen; a 2 × 16 frame whose row y has index y % 4.
+    const colors = [RED, GREEN, BLUE, WHITE];
+    const interlaced = [0, 8, 4, 12, 2, 6, 10, 14, 1, 3, 5, 7, 9, 11, 13, 15];
+    for (const [packed, order] of [
+      [0, Array.from({ length: 16 }, (_, y) => y)],
+      [0x40, interlaced],
+    ] as const) {
+      const bytes = gif(2, 3, [
+        descriptor(0, 0, 2, 16, packed),
+        imageData(
+          order.flatMap((y) => [y % 4, y % 4]),
+          4,
+        ),
+      ]);
+      const [frame] = decodeGif(bytes).frames;
+      expect(frame.data).toHaveLength(2 * 3 * 4);
+      for (let y = 0; y < 3; y++) {
+        expect(pixel(frame.data, 2, 1, y)).toEqual([...colors[y], 255]);
+      }
+    }
+  });
+
+  it("decodes only the rows of a huge frame that reach the screen", () => {
+    // 65535 × 65535 declared (4 GB of indices) over a 4 × 2 screen.
+    const bytes = gif(4, 2, [
+      descriptor(0, 0, 65535, 65535),
+      imageData([0, 1, 2, 3], 4),
+    ]);
+    const [frame] = decodeGif(bytes).frames;
+    expect(pixel(frame.data, 4, 3, 0)).toEqual([...WHITE, 255]);
+    expect(pixel(frame.data, 4, 0, 1)).toEqual([0, 0, 0, 0]);
+    // Clipped, two stored rows of 65535 fit a budget of four screens…
+    const huge = (packed: number) =>
+      gif(4, 2, [
+        descriptor(0, 0, 65535, 65535, packed),
+        imageData([0, 1, 2, 3], 4),
+      ]);
+    expect(
+      decodeGif(huge(0), { maxScreenPixels: 100_000 }).frames,
+    ).toHaveLength(1);
+    // …but interlaced, row 1 is stored past 32768 rows of 65535 (2 G
+    // indices): the frame is left to the browser.
+    expect(() => decodeGif(huge(0x40), { maxScreenPixels: 100_000 })).toThrow(
+      GifFormatError,
+    );
+  });
+
+  it("decodes a frame wider than the screen, clipped", () => {
+    // 13000 × 20 stored over a 5000 × 20 screen: within four screens.
+    const bytes = gif(5000, 20, [
+      descriptor(0, 0, 13000, 20),
+      imageData(Array(13000 * 20).fill(3), 4),
+    ]);
+    const { width, height, frames } = decodeGif(bytes, {
+      maxScreenPixels: 100_000,
+    });
+    expect([width, height]).toEqual([5000, 20]);
+    expect(pixel(frames[0].data, 5000, 4999, 19)).toEqual([...WHITE, 255]);
+  });
+
+  it("refuses a screen past the screen limit", () => {
+    const frame = [descriptor(0, 0, 4, 4), imageData(Array(16).fill(0), 4)];
+    expect(() =>
+      decodeGif(gif(16, 16, frame), { maxScreenPixels: 255 }),
+    ).toThrow(GifLimitError);
+    expect(
+      decodeGif(gif(16, 16, frame), { maxScreenPixels: 256 }).frames,
+    ).toHaveLength(1);
   });
 
   it("uses a local color table", () => {

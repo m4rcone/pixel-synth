@@ -1,6 +1,6 @@
-/** Safelight outline on keyboard focus, for links and custom controls. */
+/** Ink outline on keyboard focus, for links and custom controls. */
 export const focusRing =
-  "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-safelight";
+  "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-/** Underlined inline link, white on hover. */
-export const textLink = `text-paper hover:text-paper-hot hover:decoration-paper-hot decoration-line-strong underline underline-offset-4 transition-colors ${focusRing}`;
+/** Underlined inline link in ink: a 1 px underline, offset. */
+export const textLink = `text-fg decoration-fg/45 hover:decoration-fg underline decoration-1 underline-offset-4 transition-colors ${focusRing}`;
