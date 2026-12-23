@@ -149,6 +149,9 @@ test("a button that goes with its own change hands the focus on", async ({
     const colors = Array.from({ length: count }, (_, n) => `#2040${n + 10}`);
     await dialog.getByLabel("Colors").fill(colors.join(" "));
     await dialog.getByRole("button", { name: "Import colors" }).click();
+    // The window hands the focus back once it has closed, and not before.
+    await expect(dialog).toHaveCount(0);
+    await expect(button("Import")).toBeFocused();
     await expect(color(count)).toBeVisible();
     await expect(color(count + 1)).toHaveCount(0);
   };
