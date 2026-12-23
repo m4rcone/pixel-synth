@@ -19,6 +19,7 @@ import { dither } from "../dither";
 import { renderPixels, renderText } from "../pipeline";
 import { createPixels, luminance, type Pixels, type Rgb } from "../pixels";
 import {
+  ACCENTED,
   ASCII_LIMITS,
   asciiCharacters,
   characterCount,
@@ -153,6 +154,46 @@ const SHEET: string[][] = [
     ".#.#. ....# .#... ..#.. ..#.. ..#.. .....",
     "#...# .###. ##### ...#. ..#.. .#... .....",
   ],
+  [
+    "ÀÁÂÃÇÉÊÍ",
+    ".#... ...#. ..#.. .##.# .###. ...#. ..#.. ...#.",
+    "..#.. ..#.. .#.#. #.##. #...# ..#.. .#.#. ..#..",
+    ".###. .###. .###. ..... #.... ##### ##### .....",
+    "#...# #...# #...# .###. #.... #.... #.... .###.",
+    "##### ##### ##### #...# #...# ####. ####. ..#..",
+    "#...# #...# #...# ##### .###. #.... #.... ..#..",
+    "#...# #...# #...# #...# ..#.. ##### ##### .###.",
+  ],
+  [
+    "ÓÔÕÚÜàáâ",
+    "...#. ..#.. .##.# ...#. .#.#. .#... ...#. ..#..",
+    "..#.. .#.#. #..#. ..#.. ..... ..#.. ..#.. .#.#.",
+    ".###. .###. .###. #...# #...# ..... ..... .....",
+    "#...# #...# #...# #...# #...# .#### .#### .####",
+    "#...# #...# #...# #...# #...# #...# #...# #...#",
+    "#...# #...# #...# #...# #...# #..## #..## #..##",
+    ".###. .###. .###. .###. .###. .##.# .##.# .##.#",
+  ],
+  [
+    "ãçéêíóôõ",
+    ".##.# ..... ...#. ..#.. ...#. ...#. ..#.. .##.#",
+    "#.##. ..... ..#.. .#.#. ..#.. ..#.. .#.#. #.##.",
+    "..... .###. .###. .###. ..... ..... ..... .....",
+    ".#### #.... #...# #...# .##.. .###. .###. .###.",
+    "#...# #...# ##### ##### ..#.. #...# #...# #...#",
+    "#..## .###. #.... #.... ..#.. #...# #...# #...#",
+    ".##.# ..#.. .###. .###. .###. .###. .###. .###.",
+  ],
+  [
+    "úü",
+    "...#. .#.#.",
+    "..#.. .....",
+    "#...# #...#",
+    "#...# #...#",
+    "#...# #...#",
+    "#..## #..##",
+    ".##.# .##.#",
+  ],
 ];
 
 const GLYPHS = SHEET.flatMap(([characters, ...rows]) =>
@@ -222,12 +263,17 @@ const characters = (ramp: Uint8Array) =>
   Array.from(ramp, cellCharacter).join("");
 
 describe("the built-in font", () => {
-  it("has a picture for every printable ASCII character", () => {
+  it("has a picture for printable ASCII and Portuguese's letters", () => {
+    const printable = Array.from({ length: 95 }, (_, n) =>
+      String.fromCharCode(32 + n),
+    ).join("");
     expect(GLYPHS.map((glyph) => glyph.character).join("")).toBe(
-      Array.from({ length: 95 }, (_, n) => String.fromCharCode(32 + n)).join(
-        "",
-      ),
+      printable + ACCENTED,
     );
+    expect(ACCENTED).toBe(ACCENTED.normalize("NFC"));
+    expect([...ACCENTED].map((letter) => letter.toLowerCase())).toEqual([
+      ..."àáâãçéêíóôõúü".repeat(2),
+    ]);
   });
 
   it.each(GLYPHS)("draws “$character” as its picture", (glyph) => {
@@ -252,8 +298,16 @@ describe("the built-in font", () => {
 
 describe("typed characters", () => {
   it("keeps what the font can draw", () => {
-    expect(asciiCharacters("Olá,  mundo!\n", 280, true)).toBe("Ola, mundo! ");
+    expect(asciiCharacters("Olá,  mundo!\n", 280, true)).toBe("Olá, mundo! ");
+    expect(asciiCharacters("AÇÃO, lingüiça", 280, true)).toBe("AÇÃO, lingüiça");
     expect(asciiCharacters("  日本 ascii ✨", 280, true)).toBe("ascii ");
+  });
+
+  it("knows an accent apart from its letter, and drops the font's others", () => {
+    expect(asciiCharacters("ação".normalize("NFD"), 280, true)).toBe("ação");
+    expect(asciiCharacters("Señor Müller, Àgua ệ", 280, true)).toBe(
+      "Senor Müller, Àgua e",
+    );
   });
 
   it("keeps one space in a set, where the first was", () => {

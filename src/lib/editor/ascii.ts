@@ -3,6 +3,7 @@ import { relativeLuminance, SRGB_TO_LINEAR, linearToOklab } from "./color";
 import { edgeGray } from "./filters";
 import { luma, type Pixels, type Rgb } from "./pixels";
 import {
+  ACCENTED,
   ASCII_CELL,
   ASCII_LIMITS,
   asciiCharacters,
@@ -21,29 +22,35 @@ export const GLYPH = { width: 5, height: 7 } as const;
 export const CELL = ASCII_CELL;
 
 /**
- * The font, drawn for PixelSynth: the 95 printable ASCII characters from
- * the space to the tilde, 7 rows each, a row's 5 pixels as one base-32
- * digit (the leftmost pixel is the highest bit). A unit test holds every
- * glyph as a picture: change both together.
+ * The font, drawn for PixelSynth: the characters of CHARACTERS, 7 rows each,
+ * a row's 5 pixels as one base-32 digit (the leftmost pixel is the highest
+ * bit). A unit test holds every glyph as a picture: change both together.
  */
 const FONT =
-  "00000004444404aaa0000aavavaa4fke5u4op248j3cik8lid44800002488842842224804lel40044v4400000c48000v00000000cc01248g0ehjlphe4c4444eeh1248vv2421he26aiv22vgu11he68guhhev124888ehhehheehhf12c0cc0cc00cc0c48248g84200v0v008421248eh12404eh1dlleehhhvhhuhhuhhuehggghesihhhisvgguggvvggugggehgnhhfhhhvhhhe44444e72222ichikokihggggggvhrllhhhhhpljhhehhhhheuhhugggehhhliduhhukihfgge11uv444444hhhhhhehhhhha4hhhlllahha4ahhhhha444v1248gve88888e0g84210e22222e4ah0000000000v842000000e1fhfggmphhu00egghe11djhhf00ehvge698s8880fhhf1eggmphhh40c444e20622icggikokic44444e00qllhh00mphhh00ehhhe0uhhugg0fhhf1100mpggg00fge1u88s889600hhhjd00hhha400hhlla00ha4ah0hhhf1e00v248v244844244444448442448008l200";
+  "00000004444404aaa0000aavavaa4fke5u4op248j3cik8lid44800002488842842224804lel40044v4400000c48000v00000000cc01248g0ehjlphe4c4444eeh1248vv2421he26aiv22vgu11he68guhhev124888ehhehheehhf12c0cc0cc00cc0c48248g84200v0v008421248eh12404eh1dlleehhhvhhuhhuhhuehggghesihhhisvgguggvvggugggehgnhhfhhhvhhhe44444e72222ichikokihggggggvhrllhhhhhpljhhehhhhheuhhugggehhhliduhhukihfgge11uv444444hhhhhhehhhhha4hhhlllahha4ahhhhha444v1248gve88888e0g84210e22222e4ah0000000000v842000000e1fhfggmphhu00egghe11djhhf00ehvge698s8880fhhf1eggmphhh40c444e20622icggikokic44444e00qllhh00mphhh00ehhhe0uhhugg0fhhf1100mpggg00fge1u88s889600hhhjd00hhha400hhlla00ha4ah0hhhf1e00v248v244844244444448442448008l200" +
+  "84ehvhh24ehvhh4aehvhhdm0ehvhehgghe424vgugv4avgugv240e44e24ehhhe4aehhhediehhhe24hhhhea0hhhhe840fhjd240fhjd4a0fhjddm0fhjd00eghe424ehvge4aehvge240c44e240ehhe4a0ehhedm0ehhe24hhhjda0hhhjd";
 
 const SPACE = 32;
 const LAST = 126;
+/** Printable ASCII, from the space to the tilde. */
+const PRINTABLE = Array.from({ length: LAST - SPACE + 1 }, (_, n) =>
+  String.fromCharCode(SPACE + n),
+).join("");
+/** What the font draws, in its order. */
+const CHARACTERS = PRINTABLE + ACCENTED;
 /** The shades of the Blocks set, lightest first, as the codes cells carry. */
 const SHADES = "░▒▓█";
 const SHADE = 128;
 
 /**
  * A character's pixels in its cell, row by row (1 = ink): a font glyph, or
- * a shade filling the whole cell. `code` is a character code from the space
- * to the tilde, or SHADE + n for a shade.
+ * a shade filling the whole cell. `code` is the code of one of CHARACTERS,
+ * or SHADE + n for a shade: no letter has those.
  */
 function glyphPixels(code: number): Uint8Array {
   const pixels = new Uint8Array(CELL.width * CELL.height);
-  if (code >= SHADE) {
-    const shade = code - SHADE;
+  const shade = code - SHADE;
+  if (shade >= 0 && shade < SHADES.length) {
     for (let p = 0; p < pixels.length; p++) {
       const x = p % CELL.width;
       const y = (p / CELL.width) | 0;
@@ -59,8 +66,9 @@ function glyphPixels(code: number): Uint8Array {
     }
     return pixels;
   }
+  const glyph = CHARACTERS.indexOf(String.fromCharCode(code)) * GLYPH.height;
   for (let y = 0; y < GLYPH.height; y++) {
-    const row = parseInt(FONT[(code - SPACE) * GLYPH.height + y], 32);
+    const row = parseInt(FONT[glyph + y], 32);
     for (let x = 0; x < GLYPH.width; x++) {
       pixels[y * CELL.width + x] = (row >> (GLYPH.width - 1 - x)) & 1;
     }
@@ -70,7 +78,7 @@ function glyphPixels(code: number): Uint8Array {
 
 /** The character a cell's code stands for, as text. */
 export const cellCharacter = (code: number) =>
-  code >= SHADE ? SHADES[code - SHADE] : String.fromCharCode(code);
+  SHADES[code - SHADE] ?? String.fromCharCode(code);
 
 /** A glyph as rows of "#" and ".", for tests and documentation. */
 export function glyphPicture(character: string): string[] {
@@ -96,9 +104,7 @@ export function glyphCoverage(character: string) {
 /** The ramps that ship: which characters, before sorting by ink. */
 const RAMPS = {
   standard: " .:-=+*#%@",
-  detailed: Array.from({ length: LAST - SPACE + 1 }, (_, n) =>
-    String.fromCharCode(SPACE + n),
-  ).join(""),
+  detailed: PRINTABLE,
   blocks: ` ${SHADES}`,
   digits: " 0123456789",
 };
@@ -136,7 +142,7 @@ export function asciiRamp(
     const shade = SHADES.indexOf(character);
     const code = shade < 0 ? character.charCodeAt(0) : SHADE + shade;
     if (outline && EDGE_CODES.includes(code)) continue;
-    if (shade >= 0 || (code >= SPACE && code <= LAST)) codes.add(code);
+    if (shade >= 0 || CHARACTERS.includes(character)) codes.add(code);
   }
   if (codes.size < 2) codes.add(SPACE);
   const ink = (code: number) =>

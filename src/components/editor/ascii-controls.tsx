@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useOptionPreview } from "@/hooks/use-option-preview";
 import { multipleOf, WHOLE } from "@/lib/editor/readouts";
@@ -105,7 +105,7 @@ export function AsciiControls({ outline }: { outline: boolean }) {
           hint={
             outline
               ? "Sorted from lightest to heaviest. Leave it empty for the edges alone."
-              : "Sorted from lightest to heaviest. Accents are dropped."
+              : "Sorted from lightest to heaviest."
           }
           value={ascii.custom}
           max={ASCII_LIMITS.custom}
@@ -206,6 +206,13 @@ function TypedField({
 }) {
   // Typed since the last time it was kept.
   const changed = useRef(false);
+  // An accent waits in the field for its letter (as on a Mac's keyboard), or
+  // would be dropped before it came.
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const type = (typed: string) => {
+    changed.current = true;
+    onChange(asciiCharacters(typed, max, spaces));
+  };
   const keep = () => {
     if (!changed.current) return;
     changed.current = false;
@@ -220,7 +227,7 @@ function TypedField({
       <input
         id={id}
         type="text"
-        value={value}
+        value={waiting ?? value}
         maxLength={max}
         disabled={disabled}
         spellCheck={false}
@@ -228,9 +235,13 @@ function TypedField({
         autoCapitalize="off"
         autoCorrect="off"
         aria-describedby={`${id}-hint`}
-        onChange={(event) => {
-          changed.current = true;
-          onChange(asciiCharacters(event.target.value, max, spaces));
+        onChange={({ target, nativeEvent }) => {
+          if ((nativeEvent as InputEvent).isComposing) setWaiting(target.value);
+          else type(target.value);
+        }}
+        onCompositionEnd={({ currentTarget }) => {
+          setWaiting(null);
+          type(currentTarget.value);
         }}
         onBlur={keep}
         onKeyDown={(event) => {

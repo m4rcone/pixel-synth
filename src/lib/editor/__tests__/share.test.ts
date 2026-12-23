@@ -269,8 +269,8 @@ describe("settings links", () => {
     expect(ascii).toEqual({
       ...DEFAULT_SETTINGS.ascii,
       size: 4,
-      custom: " acao#",
-      text: `Ola, mundo ${"x".repeat(269)}`,
+      custom: " ação#",
+      text: `Olá, mundo ${"x".repeat(269)}`,
       edges: 0,
     });
     expect(
@@ -286,13 +286,13 @@ describe("settings links", () => {
       ascii: {
         ...DEFAULT_SETTINGS.ascii,
         custom: "\u2591\u2592 \u00e9#",
-        text: "\u65e5\u672c",
+        text: "\u65e5\u672c Se\u00f1or, ação",
       },
     };
     expect(decodeSettings(encodeSettings(typed))?.settings.ascii).toEqual({
       ...DEFAULT_SETTINGS.ascii,
-      custom: " e#",
-      text: "",
+      custom: " é#",
+      text: "Senor, ação",
     });
   });
 

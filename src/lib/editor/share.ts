@@ -84,7 +84,7 @@ export function encodeSettings(settings: EditorSettings): string {
   }
 
   const baseAscii = linkAscii(settings.algorithm);
-  // As a link reads them back; and btoa only takes Latin-1.
+  // As a link reads them back: in Latin-1, all that btoa takes.
   const ascii = {
     ...settings.ascii,
     custom: asciiCharacters(settings.ascii.custom, ASCII_LIMITS.custom, false),

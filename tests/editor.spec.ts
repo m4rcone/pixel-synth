@@ -779,7 +779,7 @@ test("ASCII takes a character set, a size and a text, and saves as text", async 
   await expect(text).toHaveValue("PixelSynth");
   last = await canvasPrint(page);
   await text.fill("Olá,  mundo ✨");
-  await expect(text).toHaveValue("Ola, mundo ");
+  await expect(text).toHaveValue("Olá, mundo ");
   await text.press("Enter");
   await expect
     .poll(() => canvasPrint(page), { message: "the text changes the image" })
@@ -787,7 +787,7 @@ test("ASCII takes a character set, a size and a text, and saves as text", async 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(text).toHaveValue("PixelSynth");
   await page.getByRole("button", { name: "Redo" }).click();
-  await expect(text).toHaveValue("Ola, mundo ");
+  await expect(text).toHaveValue("Olá, mundo ");
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Export" });
@@ -801,7 +801,7 @@ test("ASCII takes a character set, a size and a text, and saves as text", async 
   const lines = readFileSync(await file.path(), "utf8").split("\n");
   expect(lines).toHaveLength(25);
   expect(lines.slice(0, 24).every((line) => line.length === 47)).toBe(true);
-  expect(lines.join("")).toMatch(/Ola, mundo/);
+  expect(lines.join("")).toMatch(/Olá, mundo/);
 
   // Other algorithms have no characters to save.
   await page.getByRole("combobox", { name: "Algorithm" }).click();

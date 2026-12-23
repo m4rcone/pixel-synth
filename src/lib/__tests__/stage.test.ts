@@ -120,7 +120,7 @@ describe("the stage", () => {
     expect(typed("")).toMatchObject({ set: "standard" });
     expect(typed(" água viva ")).toMatchObject({
       set: "text",
-      text: "agua viva ",
+      text: "água viva ",
     });
   });
 });

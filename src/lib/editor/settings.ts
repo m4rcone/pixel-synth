@@ -162,17 +162,26 @@ export const ASCII_LIMITS = {
 } as const;
 
 /**
- * Typed characters as the built-in font can draw them: accents dropped
- * ("ção" reads "cao"), anything but printable ASCII removed, white space
+ * The letters the built-in font has beyond printable ASCII: Portuguese's.
+ * All in Latin-1, so a cell's byte and a link's base64 both hold them.
+ */
+export const ACCENTED = "ÀÁÂÃÇÉÊÍÓÔÕÚÜàáâãçéêíóôõúü";
+
+/**
+ * Typed characters as the built-in font can draw them: other accents dropped
+ * ("ñ" reads "n"), anything else beyond printable ASCII removed, white space
  * collapsed (`spaces`: kept as single spaces, for a text; removed but for
  * one, for a character set), cut to `max` characters.
  */
 export function asciiCharacters(input: string, max: number, spaces: boolean) {
   const plain = input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC")
     .replace(/\s/g, " ")
-    .replace(/[^ -~]/g, "")
+    .replace(/[^ -~]/g, (character) =>
+      ACCENTED.includes(character)
+        ? character
+        : character.normalize("NFD").replace(/[^ -~]/g, ""),
+    )
     .replace(/ +/g, " ");
   const kept = spaces
     ? plain.trimStart()

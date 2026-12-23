@@ -1279,7 +1279,7 @@ export const ALGORITHM_GUIDES: Record<AlgorithmId, AlgorithmGuide> = {
       {
         question: "Can I use my own characters or a text?",
         answer: [
-          "Yes. Choose Custom and type the characters: they are sorted from lightest to heaviest for you. Or choose Your text: the words repeat across the image in reading order and get bolder where the tone is fuller. Accented letters are drawn without their accents, since the font covers the 95 printable ASCII characters.",
+          "Yes. Choose Custom and type the characters: they are sorted from lightest to heaviest for you. Or choose Your text: the words repeat across the image in reading order and get bolder where the tone is fuller. The font has the accented letters of Portuguese; any other is drawn without its accent.",
         ],
       },
       {
