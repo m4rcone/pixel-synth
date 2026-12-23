@@ -82,6 +82,12 @@ The editor accepts deep links, which can be combined:
 
 Every page has its own metadata, Open Graph image and structured data; `/sitemap.xml` lists all of them.
 
+### In Portuguese
+
+The home, the editor, the effects and the privacy page are also in Brazilian Portuguese, under `/pt-br`: `/pt-br/editor`, `/pt-br/efeitos`, `/pt-br/efeitos/reticula`, `/pt-br/privacidade`. The editor's deep links work there too (`/pt-br/editor?algorithm=atkinson`). The algorithms, the palettes and the gallery are only in English for now, and the links to them say so.
+
+Nobody is sent to a language: each page links to itself in the other one, and names it for search engines (`hreflang`). Changing language loads the page again, which closes the image open in the editor, so the editor asks first when it isn't saved.
+
 ## How it works
 
 An image is decoded in the browser, at most 2000 px a side, and handed to a Web Worker, which runs the pipeline on plain RGBA buffers:
@@ -134,7 +140,7 @@ Then open http://localhost:3000.
 | `npm run test:a11y`                  | Only the accessibility tests                                                                                                         |
 | `npm run perf:bundles`               | Per-route JavaScript size table (after `npm run build`)                                                                              |
 | `node scripts/generate-previews.mjs` | Regenerate every derived image (gallery, figures, home, specimens, 404, icons) with the current engine                               |
-| `node scripts/editor-shot.mjs`       | Photograph the editor for the home, from a running site (`BASE_URL`)                                                                 |
+| `node scripts/editor-shot.mjs`       | Photograph the editor for the home in each language, or in the one given (`en`, `pt-br`), from a running site (`BASE_URL`)           |
 
 ## Deployments
 
@@ -150,6 +156,7 @@ Keep staging in the same Vercel project. In one of its own the branch would be t
 Bug reports and ideas are welcome through the links above. For code changes:
 
 - Run the whole gate before opening a pull request: `lint:eslint`, `format:check`, `typecheck`, `test:unit`, `build`, `perf:bundles -- --check` and `test:e2e`. CI runs the same steps on every pull request and on `main`, not on a pushed branch alone.
+- The texts of the pages in both languages are in `src/i18n/`: change them in both. One that is missing in Portuguese fails the type check.
 - After changing the engine or a palette, run `node scripts/generate-previews.mjs` and commit the regenerated images; never edit them by hand.
 - After replacing a picture in `public/` by hand, run `node scripts/picture-versions.mjs`: it renews the version in the pictures' addresses, so browsers that saw the old one ask for the new.
 - Keep it light: ask before adding a runtime dependency, and prefer platform APIs (Canvas 2D, Workers).
