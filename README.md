@@ -162,3 +162,7 @@ Bug reports and ideas are welcome through the links above. For code changes:
 - Pictures: scenes made for PixelSynth, many with CC0 models from [Poly Haven](https://polyhaven.com), and photographs and artworks in the public domain or under CC0. Each page of the gallery credits its own and links to the original.
 - Palette colors follow the best-known reference for each: Lospec (Game Boy), Wikipedia's lists of hardware palettes (Game Boy Pocket, NES, Apple II, MSX), Philip "Pepto" Timmermann (Commodore 64), stencil.wiki (riso inks), the PICO-8 manual and IBM's CGA and EGA documentation. Imported palettes read Lospec's formats.
 - The dithering algorithms are credited to their authors on each algorithm page.
+
+## License
+
+The code is under the [MIT License](LICENSE). The fonts in `src/assets/fonts/` keep their own, the SIL Open Font License, and the pictures come from the sources credited above.
