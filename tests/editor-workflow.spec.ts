@@ -130,50 +130,74 @@ test("Reset acts at once and offers Undo", async ({ page }) => {
   await expect(reset).toHaveAttribute("aria-disabled", "false");
 });
 
-test("the top bar's tools fit side by side on every screen", async ({
-  page,
-}) => {
-  await page.goto("/editor");
-  await page
-    .locator("#image-upload")
-    .setInputFiles(
-      await imageFile(`${"long-".repeat(12)}name.png`, 40, 30, () => [9, 9, 9]),
-    );
-  await expect(live(page)).toContainText("Rendered image is ready");
-  const tools = page.getByRole("banner").locator("a:visible, button:visible");
-  for (const width of [
-    320, 360, 375, 390, 412, 639, 640, 768, 820, 1023, 1024, 1152, 1280, 1366,
-    1440, 1536, 1920,
-  ]) {
-    await page.setViewportSize({ width, height: 800 });
-    const boxes = await tools.evaluateAll((elements) =>
-      elements
-        .map((element) => {
-          const { left, right } = element.getBoundingClientRect();
-          return {
-            name: element.getAttribute("aria-label") ?? element.textContent!,
-            left,
-            right,
-          };
-        })
-        .sort((a, b) => a.left - b.left),
-    );
-    expect(boxes.length, `${width} px`).toBeGreaterThan(7);
-    expect(boxes[0].left, `${width} px`).toBeGreaterThanOrEqual(0);
-    expect(boxes.at(-1)!.right, `${width} px`).toBeLessThanOrEqual(width);
-    for (const [index, box] of boxes.slice(1).entries()) {
-      const before = boxes[index];
-      expect(
-        box.left - before.right,
-        `${width} px: ${before.name}, then ${box.name}`,
-      ).toBeGreaterThanOrEqual(0);
+for (const { path, ready, exported } of [
+  { path: "/editor", ready: "Rendered image is ready", exported: "Export" },
+  // Its words are longer, and three links of the menu say they lead to
+  // English.
+  {
+    path: "/pt-br/editor",
+    ready: "A imagem está pronta",
+    exported: "Exportar",
+  },
+]) {
+  test(`the top bar's tools fit side by side on every screen: ${path}`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await page
+      .locator("#image-upload")
+      .setInputFiles(
+        await imageFile(`${"long-".repeat(12)}name.png`, 40, 30, () => [
+          9, 9, 9,
+        ]),
+      );
+    await expect(live(page)).toContainText(ready);
+    const tools = page.getByRole("banner").locator("a:visible, button:visible");
+    for (const width of [
+      320, 360, 375, 390, 412, 639, 640, 768, 820, 1023, 1024, 1152, 1279, 1280,
+      1366, 1440, 1536, 1920,
+    ]) {
+      await page.setViewportSize({ width, height: 800 });
+      const boxes = await tools.evaluateAll((elements) =>
+        elements
+          .map((element) => {
+            const { left, right } = element.getBoundingClientRect();
+            return {
+              name: element.getAttribute("aria-label") ?? element.textContent!,
+              left,
+              right,
+            };
+          })
+          .sort((a, b) => a.left - b.left),
+      );
+      expect(boxes.length, `${width} px`).toBeGreaterThan(7);
+      expect(boxes[0].left, `${width} px`).toBeGreaterThanOrEqual(0);
+      expect(boxes.at(-1)!.right, `${width} px`).toBeLessThanOrEqual(width);
+      for (const [index, box] of boxes.slice(1).entries()) {
+        const before = boxes[index];
+        expect(
+          box.left - before.right,
+          `${width} px: ${before.name}, then ${box.name}`,
+        ).toBeGreaterThanOrEqual(0);
+      }
+      // Each word in its own room: nothing cut, nothing on two lines.
+      const cut = await page
+        .getByRole("banner")
+        .getByRole("navigation")
+        .getByRole("link")
+        .evaluateAll((links) =>
+          links
+            .filter((link) => link.getClientRects().length > 1)
+            .map((link) => link.textContent),
+        );
+      expect(cut, `${width} px`).toEqual([]);
     }
-  }
-  // With no room for its label, Export keeps its name.
-  await page.setViewportSize({ width: 320, height: 640 });
-  await page.getByRole("button", { name: "Export", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Export" })).toBeVisible();
-});
+    // With no room for its label, Export keeps its name.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.getByRole("button", { name: exported, exact: true }).click();
+    await expect(page.getByRole("dialog", { name: exported })).toBeVisible();
+  });
+}
 
 test("Cmd/Ctrl+S opens the save dialog, and saves from it", async ({
   page,

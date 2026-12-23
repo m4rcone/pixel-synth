@@ -7,6 +7,7 @@ import {
   useEditorActions,
   useEditorState,
 } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import { sameValue } from "@/lib/editor/history";
 import type { SourceImage } from "@/lib/editor/load-image";
 import type { EditorSettings } from "@/lib/editor/settings";
@@ -25,6 +26,7 @@ export function ResetButton({
 }) {
   const { status, source, settings, committed } = useEditorState();
   const { reset, undo } = useEditorActions();
+  const { bar, says } = useEditorTexts();
   const toast = useToast();
   // The toast's Undo stands for that reset only: the toast goes once the
   // editor moves on (another change, a crop, an undo, the image discarded).
@@ -52,8 +54,8 @@ export function ResetButton({
   return (
     <button
       type="button"
-      aria-label="Reset"
-      title="Reset all adjustments"
+      aria-label={bar.reset}
+      title={bar.resetAll}
       aria-disabled={!canReset}
       onClick={() => {
         if (!canReset) return;
@@ -62,12 +64,12 @@ export function ResetButton({
           after,
           on: source,
           dismiss: toast({
-            message: "Adjustments reset.",
+            message: bar.wasReset,
             action: {
-              label: "Undo",
+              label: bar.undo,
               onClick: () => {
                 undo({ expect: after });
-                onStatusChange?.("Undone.");
+                onStatusChange?.(says.undone);
               },
             },
             onClose: () => {

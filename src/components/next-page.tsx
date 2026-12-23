@@ -1,16 +1,19 @@
-import Link from "next/link";
 import { CrispPicture, type Focus } from "@/components/crisp-picture";
+import { LocaleLink } from "@/components/locale-link";
 import { focusRing } from "@/components/ui/link-styles";
+import type { Locale } from "@/i18n/locale";
 import { cn } from "@/lib/utils";
 
 /** On to the next page of the same kind, with its picture. */
 export function NextPage({
+  locale,
   label,
   name,
   line,
   href,
   picture,
 }: {
+  locale: Locale;
   /** "Next effect". */
   label: string;
   name: string;
@@ -20,7 +23,8 @@ export function NextPage({
 }) {
   return (
     <nav aria-label={label} className="px-page pt-24 pb-20 lg:py-36">
-      <Link
+      <LocaleLink
+        locale={locale}
         href={href}
         className={cn(
           "group border-line flex flex-col gap-x-10 gap-y-5 border-t pt-6 lg:flex-row-reverse lg:justify-between",
@@ -39,7 +43,7 @@ export function NextPage({
           </span>
           <span className="text-body text-fg-muted max-w-md">{line}</span>
         </span>
-      </Link>
+      </LocaleLink>
     </nav>
   );
 }

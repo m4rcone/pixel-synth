@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { FaqList } from "@/components/faq-list";
+import type { Locale } from "@/i18n/locale";
+import { shellTexts } from "@/i18n/pages";
 import type { FaqEntry } from "@/lib/faq";
 import { cn } from "@/lib/utils";
 
@@ -36,15 +38,21 @@ export function PageSection({
 }
 
 export function Questions({
+  locale,
   faq,
   className,
 }: {
+  locale: Locale;
   faq: FaqEntry[];
   className?: string;
 }) {
   return (
-    <PageSection id="questions-title" title="Questions" className={className}>
-      <FaqList faq={faq} className="max-w-none" />
+    <PageSection
+      id="questions-title"
+      title={shellTexts(locale).questions}
+      className={className}
+    >
+      <FaqList locale={locale} faq={faq} className="max-w-none" />
     </PageSection>
   );
 }

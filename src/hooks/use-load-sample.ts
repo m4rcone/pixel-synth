@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useEditorActions } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import { loadErrorMessage } from "@/lib/editor/load-image";
 import { ANIMATED_SAMPLE, SAMPLE_IMAGE } from "@/lib/samples";
 import { track } from "@/lib/track";
@@ -17,6 +18,7 @@ const SAMPLES = { still: SAMPLE_IMAGE, animated: ANIMATED_SAMPLE };
  */
 export function useLoadSample() {
   const { openImage, setError } = useEditorActions();
+  const { problems } = useEditorTexts();
   const [loading, setLoading] = useState<SampleKind | null>(null);
 
   const loadSample = useCallback(
@@ -42,17 +44,12 @@ export function useLoadSample() {
           });
         }
       } catch (error) {
-        setError(
-          loadErrorMessage(
-            error,
-            "Couldn’t load the sample image. Check your connection and try again.",
-          ),
-        );
+        setError(loadErrorMessage(error, problems, problems.sample));
       } finally {
         setLoading(null);
       }
     },
-    [openImage, setError],
+    [openImage, setError, problems],
   );
 
   return { loadSample, loading };

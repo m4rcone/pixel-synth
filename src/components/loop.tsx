@@ -5,6 +5,7 @@ import { Pause, Play } from "lucide-react";
 import { CrispPicture, type Focus } from "@/components/crisp-picture";
 import { focusRing } from "@/components/ui/link-styles";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
+import { useSiteTexts } from "@/i18n/texts";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,6 +33,7 @@ export function Loop({
   /** The box's size. */
   className?: string;
 }) {
+  const t = useSiteTexts();
   const reducedMotion = usePrefersReducedMotion();
   const [choice, setChoice] = useState<boolean | null>(null);
   const playing = choice ?? !reducedMotion;
@@ -62,7 +64,7 @@ export function Loop({
       <button
         type="button"
         onClick={() => setChoice(!playing)}
-        aria-label={playing ? "Pause the animation" : "Play the animation"}
+        aria-label={playing ? t.pauseAnimation : t.playAnimation}
         className={cn(
           "bg-raised text-fg hover:bg-hover absolute right-3 bottom-3 z-10 grid size-9 cursor-pointer place-items-center rounded-full transition-colors",
           focusRing,

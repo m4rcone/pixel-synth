@@ -23,11 +23,15 @@ test("the gallery filters its works by effect", async ({ page }) => {
   await expect(works).toHaveCount(WORKS.length);
 
   const filters = page.getByRole("group", { name: "Show works by effect" });
-  for (const { id, name } of EFFECTS) {
+  for (const { id, name: names } of EFFECTS) {
+    const name = names.en;
     await filters.getByRole("button", { name: new RegExp(`^${name}`) }).click();
     await expect(works, name).toHaveCount(worksWith(id).length);
   }
-  const { id, name } = EFFECTS.at(-1)!;
+  const {
+    id,
+    name: { en: name },
+  } = EFFECTS.at(-1)!;
   for (const work of worksWith(id)) {
     await expect(
       page.getByRole("heading", { name: work.title, exact: true }),

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
+import { useEditorTexts } from "@/i18n/texts";
 import { numberIn } from "@/lib/editor/readouts";
 import { cn } from "@/lib/utils";
 
@@ -11,11 +12,14 @@ export type Draft = {
   selected: boolean;
 };
 
-/** A field open on the number a value shows. */
-export const draftOf = (shown: string): Draft => ({
-  text: String(numberIn(shown) ?? ""),
-  selected: true,
-});
+/**
+ * A field open on the number a value shows; `write` gives it the decimal
+ * sign of the page's language.
+ */
+export const draftOf = (
+  shown: string,
+  write: (number: string) => string,
+): Draft => ({ text: write(String(numberIn(shown) ?? "")), selected: true });
 
 type TypedValueProps = {
   /** The value, as it reads: "55%". */
@@ -45,13 +49,14 @@ export function TypedValue({
   tabIndex,
   ...props
 }: TypedValueProps) {
+  const { controls, panel } = useEditorTexts();
   if (draft) return <ValueInput draft={draft} {...props} />;
   return (
     <button
       type="button"
       tabIndex={tabIndex}
-      title="Type a value"
-      onClick={() => props.onDraft(draftOf(shown))}
+      title={controls.type}
+      onClick={() => props.onDraft(draftOf(shown, panel.readout))}
       // Above the slider's target, which reaches over this row.
       className="hover:text-fg-strong hover:bg-hover focus-visible:outline-focus relative z-1 h-6 cursor-text rounded-md px-1 transition-colors focus-visible:outline-2"
     >

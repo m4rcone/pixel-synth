@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALGORITHMS } from "@/lib/algorithms";
-import { ALGORITHM_INDEX } from "@/lib/algorithm-index";
+import { algorithmIndex } from "@/lib/algorithm-index";
 import {
   inCharacters,
   largeSpecimen,
@@ -33,13 +33,19 @@ describe("the bust", () => {
   });
 
   it("is told by its algorithm, and the palette of those that need one", () => {
-    expect(specimenAlt("atkinson")).toMatch(/Atkinson in white on black$/);
-    expect(specimenAlt("knoll")).toMatch(/Knoll in the .+ palette$/);
+    expect(specimenAlt("atkinson", "en")).toMatch(
+      /Atkinson in white on black$/,
+    );
+    expect(specimenAlt("knoll", "en")).toMatch(/Knoll in the .+ palette$/);
+    expect(specimenAlt("atkinson", "pt-br")).toMatch(
+      /Atkinson, em branco sobre preto$/,
+    );
+    expect(specimenAlt("knoll", "pt-br")).toMatch(/Knoll, na paleta .+$/);
   });
 });
 
 describe("the algorithm index", () => {
-  const entries = ALGORITHM_INDEX.flatMap((family) => family.entries);
+  const entries = algorithmIndex("en").flatMap((family) => family.entries);
 
   it("lists every algorithm once, with its place in the swatches", () => {
     expect(entries.map(({ slug }) => slug).sort()).toEqual(
@@ -56,5 +62,11 @@ describe("the algorithm index", () => {
       entries.find((entry) => entry.slug === slug)!.origin;
     expect(origin("floyd-steinberg")).toMatch(/ and .+, 1976$/);
     for (const { slug } of entries) expect(origin(slug)).not.toContain("&");
+    const translated = algorithmIndex("pt-br").flatMap(
+      ({ entries }) => entries,
+    );
+    for (const { slug, origin } of translated) {
+      expect(origin, slug).not.toMatch(/&| and |0s\b|researchers/);
+    }
   });
 });

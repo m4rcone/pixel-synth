@@ -1,18 +1,20 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
 import { ChevronDown, Crop, Ellipsis, ImageUp, Trash2 } from "lucide-react";
 import { useCanvasContext } from "@/contexts/canvas-context";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useOpenOwnImage } from "@/hooks/use-image-drop";
+import { useEditorTexts, useLocale } from "@/i18n/texts";
 import {
   sameImage,
   SUPPORTED_IMAGE_TYPES,
   type SourceImage,
 } from "@/lib/editor/load-image";
 import { renderSize } from "@/lib/editor/settings";
-import { NAV_ITEMS } from "@/components/site-header";
+import { BAR_ROOM, navItems } from "@/lib/nav";
+import { LanguageLink } from "@/components/language-link";
+import { LocaleLink } from "@/components/locale-link";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,17 +48,19 @@ const item = cn(
 /**
  * The file pill: the image's name and sizes. It shrinks, truncating the
  * name, to leave the logo and links room; from lg it sits halfway between
- * the links and the tools, and from xl at the bar's center, narrow enough to
- * clear the links (wider from 2xl, where the center is farther from them).
+ * them and the tools, and where there is room (BAR_ROOM) at the bar's
+ * center, narrow enough to clear the links (wider from 2xl, where the center
+ * is farther from them).
  */
 const pill =
-  "md:bg-raised md:hover:bg-hover md:flex md:h-9 md:w-auto md:max-w-md md:min-w-0 md:shrink md:gap-2 md:px-3.5 md:mr-auto lg:mx-auto xl:absolute xl:left-1/2 xl:mx-0 xl:max-w-76 xl:-translate-x-1/2 2xl:max-w-sm";
+  "md:bg-raised md:hover:bg-hover md:flex md:h-9 md:w-auto md:max-w-md md:min-w-0 md:shrink md:gap-2 md:px-3.5 md:mr-auto lg:mx-auto 2xl:max-w-sm";
 
 /**
  * The image's menu, behind its file pill (an ellipsis on phones): open or
  * replace it (the settings stay), crop and turn it, and discard it, which
- * asks first (undo can't bring an image back). Below lg it also carries the
- * site's places, which the top bar leaves to the editor's tools.
+ * asks first (undo can't bring an image back). While the top bar has no room
+ * for the site's places it also carries them, and the editor in the other
+ * language.
  */
 export function ImageMenu() {
   const { status, source, settings } = useEditorState();
@@ -64,6 +68,8 @@ export function ImageMenu() {
   const { discard } = useEditorActions();
   const { resetView, setCompare, setSplit } = useCanvasContext();
   const openOwn = useOpenOwnImage();
+  const locale = useLocale();
+  const { menu } = useEditorTexts();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [cropping, setCropping] = useState<SourceImage | null>(null);
@@ -80,20 +86,28 @@ export function ImageMenu() {
           <button
             ref={trigger}
             type="button"
-            className={cn(iconButton, source && pill)}
+            className={cn(
+              iconButton,
+              source && [pill, BAR_ROOM[locale].center],
+            )}
           >
             <Ellipsis
               className={cn("size-4.5", source && "md:hidden")}
               aria-hidden="true"
             />
-            <span className="sr-only">Image menu</span>
+            <span className="sr-only">{menu.name}</span>
             {source && processed && (
               <>
                 <span className="text-label truncate max-md:hidden">
                   <span className="sr-only">: </span>
                   {source.name}
                 </span>
-                <span className="text-readout text-fg-muted shrink-0 max-xl:hidden">
+                <span
+                  className={cn(
+                    "text-readout text-fg-muted shrink-0",
+                    BAR_ROOM[locale].sizes,
+                  )}
+                >
                   {source.pixels.width} × {source.pixels.height}
                   {(processed.width !== source.pixels.width ||
                     processed.height !== source.pixels.height) &&
@@ -109,28 +123,32 @@ export function ImageMenu() {
         </PopoverTrigger>
         <PopoverContent
           align="center"
-          aria-label="Image menu"
+          aria-label={menu.name}
           className="flex w-60 flex-col p-1.5"
         >
           <nav
-            aria-label="Site"
-            className="border-line mb-1.5 border-b pb-1.5 lg:hidden"
+            aria-label={menu.site}
+            className={cn(
+              "border-line mb-1.5 border-b pb-1.5",
+              BAR_ROOM[locale].menuPlaces,
+            )}
           >
             <ul>
-              {NAV_ITEMS.map((link) => (
+              {navItems(locale).map((link) => (
                 <li key={link.id}>
-                  <Link
+                  <LocaleLink
+                    locale={locale}
                     href={link.href}
-                    aria-current={link.id === "editor" ? "page" : undefined}
-                    className={cn(
-                      item,
-                      link.id === "editor" && "text-fg-strong font-semibold",
-                    )}
+                    note="tag"
+                    className={item}
                   >
                     {link.label}
-                  </Link>
+                  </LocaleLink>
                 </li>
               ))}
+              <li>
+                <LanguageLink locale={locale} className={item} />
+              </li>
             </ul>
           </nav>
           <button
@@ -144,7 +162,7 @@ export function ImageMenu() {
             }}
           >
             <ImageUp className="size-4" aria-hidden="true" />
-            {empty ? "Open image…" : "Replace image…"}
+            {empty ? menu.open : menu.replace}
           </button>
           {!empty && (
             <button
@@ -156,7 +174,7 @@ export function ImageMenu() {
               }}
             >
               <Crop className="size-4" aria-hidden="true" />
-              Crop and rotate…
+              {menu.crop}
             </button>
           )}
           {!empty && (
@@ -169,7 +187,7 @@ export function ImageMenu() {
               }}
             >
               <Trash2 className="size-4" aria-hidden="true" />
-              Discard image…
+              {menu.discard}
             </button>
           )}
         </PopoverContent>
@@ -208,14 +226,11 @@ export function ImageMenu() {
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard image?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The image, all adjustments and the processed result will be
-              removed. This action cannot be undone.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{menu.confirm.title}</AlertDialogTitle>
+            <AlertDialogDescription>{menu.confirm.text}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{menu.confirm.cancel}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -225,7 +240,7 @@ export function ImageMenu() {
                 setSplit(0.5);
               }}
             >
-              Discard
+              {menu.confirm.discard}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

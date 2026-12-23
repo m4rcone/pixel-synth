@@ -2,6 +2,7 @@
 
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useOptionPreview } from "@/hooks/use-option-preview";
+import { useEditorTexts } from "@/i18n/texts";
 import {
   getAlgorithm,
   previewPalette,
@@ -39,33 +40,22 @@ import { InfoTip } from "./info-tip";
 import { SeedField } from "./seed-field";
 import { SliderField } from "./slider-field";
 
-const SCANS: { value: Exclude<ScanOrder, "auto">; label: string }[] = [
-  { value: "serpentine", label: "Serpentine" },
-  { value: "raster", label: "Raster" },
-];
+const SCANS: Exclude<ScanOrder, "auto">[] = ["serpentine", "raster"];
 /** In the order a print shop lists them: the round ones, then the angular. */
-const SHAPES: { value: ScreenShape; label: string }[] = [
-  { value: "round", label: "Round" },
-  { value: "ellipse", label: "Ellipse" },
-  { value: "square", label: "Square" },
-  { value: "diamond", label: "Diamond" },
-  { value: "cross", label: "Cross" },
+const SHAPES: ScreenShape[] = [
+  "round",
+  "ellipse",
+  "square",
+  "diamond",
+  "cross",
 ];
 const isShape = (value: string): value is ScreenShape =>
-  SHAPES.some((shape) => shape.value === value);
-/** Why an algorithm that mixes palette colors has none to mix here. */
-const UNMIXED_WHY = {
-  mono: "in 1-bit it gives",
-  cmyk: "CMYK dithers each ink alone, so it gives",
-  palette: "matched by brightness, it gives",
-  rgb: "RGB dithers each light alone, so it gives",
-} as const;
-const LINEAR_HINT =
-  "Dithers the light itself, so midtones keep their brightness. Off, the classic look: midtones come out lighter.";
+  SHAPES.some((shape) => shape === value);
 
 export function DitherControls() {
   const { status, source, settings, print } = useEditorState();
   const { update, commit } = useEditorActions();
+  const { controls, dither: t, panel, size: units } = useEditorTexts();
   const disabled = status === "empty";
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
@@ -103,9 +93,12 @@ export function DitherControls() {
   const mixPalette = algorithm && previewPalette(algorithm);
   const mixWith =
     mode === "palette"
-      ? { label: "Match by color", palette: settings.color.palette }
+      ? { label: t.matchByColor, palette: settings.color.palette }
       : mixPalette && isPaletteId(mixPalette.id)
-        ? { label: `Use ${mixPalette.name}`, palette: mixPalette.id }
+        ? {
+            label: t.use(panel.palettes[mixPalette.id]),
+            palette: mixPalette.id,
+          }
         : undefined;
   const hints = [shimmers && "algorithm-hint", unmixed && "algorithm-mix-hint"]
     .filter(Boolean)
@@ -115,7 +108,7 @@ export function DitherControls() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <Label htmlFor="algorithm" className="text-label text-fg-muted">
-          Algorithm
+          {panel.algorithm}
         </Label>
         <AlgorithmPicker
           value={settings.algorithm}
@@ -125,15 +118,17 @@ export function DitherControls() {
         />
         {shimmers && (
           <p id="algorithm-hint" className="text-fg-muted text-hint">
-            Error diffusion can shimmer between frames; Bayer or Blue Noise stay
-            stable.
+            {t.shimmers}
           </p>
         )}
         {unmixed && algorithm && (
           <div className="flex flex-col items-start gap-2">
             <p id="algorithm-mix-hint" className="text-fg-muted text-hint">
-              {algorithm.shortName} mixes palette colors: {UNMIXED_WHY[mode]}{" "}
-              the same result as {unmixed.name}.
+              {t.unmixed(
+                panel.algorithms[algorithm.slug],
+                panel.algorithms[unmixed.slug],
+                mode,
+              )}
             </p>
             {mixWith && (
               <Button
@@ -162,7 +157,7 @@ export function DitherControls() {
       {errorDiffusion && (
         <SliderField
           id="dither-diffusion"
-          label="Error diffusion"
+          label={panel.errorDiffusion}
           value={settings.diffusion}
           defaultValue={DEFAULT_SETTINGS.diffusion}
           min={0}
@@ -181,7 +176,7 @@ export function DitherControls() {
         <div className="flex flex-col gap-1">
           <SliderField
             id="dither-threshold"
-            label="Threshold"
+            label={panel.threshold}
             value={settings.threshold}
             defaultValue={DEFAULT_SETTINGS.threshold}
             min={THRESHOLD_LIMITS.min}
@@ -194,10 +189,7 @@ export function DitherControls() {
           />
           {errorDiffusion &&
             settings.threshold !== DEFAULT_SETTINGS.threshold && (
-              <p className="text-fg-muted text-hint">
-                Error diffusion keeps the tone: the threshold changes the
-                texture.
-              </p>
+              <p className="text-fg-muted text-hint">{t.keepsTone}</p>
             )}
         </div>
       )}
@@ -206,7 +198,7 @@ export function DitherControls() {
         <>
           <SliderField
             id="dither-screen-size"
-            label="Screen size"
+            label={panel.screenSize}
             value={settings.screen.size}
             defaultValue={DEFAULT_SETTINGS.screen.size}
             min={SCREEN_LIMITS.size.min}
@@ -219,12 +211,17 @@ export function DitherControls() {
             hint={
               lpi === null
                 ? undefined
-                : `${Number(lpi.toFixed(1))} LPI at ${print!.width} ${print!.unit} wide`
+                : t.lpi(
+                    panel.readout(String(Number(lpi.toFixed(1)))),
+                    panel.readout(
+                      `${print!.width} ${units.units[print!.unit]}`,
+                    ),
+                  )
             }
           />
           <SliderField
             id="dither-screen-angle"
-            label="Screen angle"
+            label={panel.screenAngle}
             value={settings.screen.angle}
             defaultValue={DEFAULT_SETTINGS.screen.angle}
             min={SCREEN_LIMITS.angle.min}
@@ -240,7 +237,7 @@ export function DitherControls() {
             <>
               <SliderField
                 id="dither-screen-displace"
-                label="Displacement"
+                label={panel.displacement}
                 value={settings.screen.displace}
                 defaultValue={DEFAULT_SETTINGS.screen.displace}
                 min={SCREEN_LIMITS.displace.min}
@@ -250,11 +247,11 @@ export function DitherControls() {
                 readout={LINES}
                 onChange={(displace) => setScreen(update, { displace })}
                 onCommit={(displace) => setScreen(apply, { displace })}
-                info="Lifts the lines where the image is bright, like an oscilloscope or an old TV. Measured in line spacings."
+                info={t.displacementInfo}
               />
               <SliderField
                 id="dither-screen-wave"
-                label="Wave"
+                label={panel.wave}
                 value={settings.screen.wave}
                 defaultValue={DEFAULT_SETTINGS.screen.wave}
                 min={SCREEN_LIMITS.wave.min}
@@ -268,7 +265,7 @@ export function DitherControls() {
               {settings.screen.wave > 0 && (
                 <SliderField
                   id="dither-screen-wavelength"
-                  label="Wave length"
+                  label={panel.waveLength}
                   value={settings.screen.wavelength}
                   defaultValue={DEFAULT_SETTINGS.screen.wavelength}
                   min={SCREEN_LIMITS.wavelength.min}
@@ -288,7 +285,7 @@ export function DitherControls() {
                 htmlFor="dither-screen-shape"
                 className="text-label text-fg-muted"
               >
-                Dot shape
+                {panel.dotShape}
               </Label>
               <Select
                 {...list}
@@ -304,13 +301,13 @@ export function DitherControls() {
                 <SelectContent {...content}>
                   {SHAPES.map((shape) => (
                     <SelectItem
-                      key={shape.value}
-                      value={shape.value}
+                      key={shape}
+                      value={shape}
                       {...option(({ screen }) => ({
-                        screen: { ...screen, shape: shape.value },
+                        screen: { ...screen, shape },
                       }))}
                     >
-                      {shape.label}
+                      {panel.shapes[shape]}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -325,8 +322,8 @@ export function DitherControls() {
       )}
 
       <Fold
-        title="More options"
-        about="the dither"
+        title={controls.moreOptions}
+        about={t.more}
         changed={
           Number(scan !== null && settings.scan !== "auto") +
           Number(settings.linear)
@@ -334,10 +331,10 @@ export function DitherControls() {
       >
         {scan && (
           <div className="flex flex-col gap-2">
-            <span className="text-label text-fg-muted">Scan order</span>
+            <span className="text-label text-fg-muted">{t.scanOrder}</span>
             <Segmented
-              label="Scan order"
-              options={SCANS}
+              label={t.scanOrder}
+              options={SCANS.map((value) => ({ value, label: t.scans[value] }))}
               value={scan}
               // The algorithm's own order stays "auto", so it follows the
               // algorithm when another one is picked.
@@ -363,11 +360,11 @@ export function DitherControls() {
             aria-describedby="dither-linear-hint"
           />
           <Label htmlFor="dither-linear" className="text-label">
-            Linear light
+            {panel.linearLight}
           </Label>
-          <InfoTip label="Linear light">{LINEAR_HINT}</InfoTip>
+          <InfoTip label={panel.linearLight}>{t.linearInfo}</InfoTip>
           <p id="dither-linear-hint" className="sr-only">
-            {LINEAR_HINT}
+            {t.linearInfo}
           </p>
         </div>
       </Fold>

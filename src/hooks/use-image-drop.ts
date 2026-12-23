@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useEditorActions } from "@/contexts/editor-context";
 import { isModalOpen, isTextEntry } from "@/hooks/use-editor-shortcuts";
+import { useEditorTexts } from "@/i18n/texts";
 import { loadErrorMessage } from "@/lib/editor/load-image";
 import { track } from "@/lib/track";
 
 /** Opens the user's own image, reporting a failure on the page. */
 export function useOpenOwnImage() {
   const { openImage, setError } = useEditorActions();
+  const { problems } = useEditorTexts();
   return useCallback(
     async (file: File, how: "upload" | "paste") => {
       try {
@@ -18,14 +20,13 @@ export function useOpenOwnImage() {
         setError(
           loadErrorMessage(
             error,
-            how === "paste"
-              ? "Couldn’t open the pasted image."
-              : "Couldn’t open that image.",
+            problems,
+            how === "paste" ? problems.pasted : problems.other,
           ),
         );
       }
     },
-    [openImage, setError],
+    [openImage, setError, problems],
   );
 }
 
@@ -47,6 +48,7 @@ function bringsImage({ dataTransfer, target }: DragEvent) {
  */
 export function useImageDrop(): boolean {
   const { setError } = useEditorActions();
+  const { problems } = useEditorTexts();
   const open = useOpenOwnImage();
   const [isDragging, setIsDragging] = useState(false);
 
@@ -96,14 +98,12 @@ export function useImageDrop(): boolean {
       if (!takes(event)) return;
       const file = event.dataTransfer?.files[0];
       if (file) return void open(file, "upload");
-      setError(
-        "Images dragged from a web page can’t be read here. Save the image to your device, then drop the file.",
-      );
+      setError(problems.fromPage);
     };
     window.addEventListener("drop", drop, whileMounted);
 
     return () => controller.abort();
-  }, [open, setError]);
+  }, [open, setError, problems]);
 
   return isDragging;
 }

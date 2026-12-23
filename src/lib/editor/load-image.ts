@@ -1,3 +1,4 @@
+import type { EditorTexts } from "@/i18n/en/editor";
 import type { Animation } from "./animation";
 import type { Crop } from "./crop";
 import { GifLimitError } from "./gif/errors";
@@ -69,21 +70,29 @@ export const SUPPORTED_FORMAT_NAMES = [
   "BMP",
 ];
 
-/** The formats as prose: "PNG, JPEG, WebP, GIF, AVIF or BMP". */
-const SUPPORTED_FORMATS_LABEL = `${SUPPORTED_FORMAT_NAMES.slice(0, -1).join(", ")} or ${SUPPORTED_FORMAT_NAMES.at(-1)}`;
-
 /** The formats as a compact readout: "PNG · JPEG · … · BMP". */
 export const SUPPORTED_FORMATS_SHORT = SUPPORTED_FORMAT_NAMES.join(" · ");
 
-export class ImageLoadError extends Error {}
+type ProblemTexts = EditorTexts["problems"];
+
+/** An image that can't be opened, and which of the page's texts says why. */
+export class ImageLoadError extends Error {
+  constructor(readonly why: (texts: ProblemTexts) => string) {
+    super("This image can’t be opened");
+  }
+}
 
 /**
- * What to tell the user when an image fails to load: an
- * {@link ImageLoadError}'s own message, else `fallback`. Unexpected errors
- * are logged, so they don't vanish behind the generic message.
+ * What to tell the user when an image fails to load: why, for an
+ * {@link ImageLoadError}, else `fallback`. Unexpected errors are logged, so
+ * they don't vanish behind the generic message.
  */
-export function loadErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof ImageLoadError) return error.message;
+export function loadErrorMessage(
+  error: unknown,
+  texts: ProblemTexts,
+  fallback: string,
+) {
+  if (error instanceof ImageLoadError) return error.why(texts);
   console.error(error);
   return fallback;
 }
@@ -110,13 +119,6 @@ export function decodeSize(size: Size, max = MAX_IMAGE_SIZE): Size | null {
     width: Math.max(1, Math.round(size.width * scale)),
     height: Math.max(1, Math.round(size.height * scale)),
   };
-}
-
-const count = (n: number) => n.toLocaleString("en-US");
-
-/** What to say when this device can't hold an image of `size`. */
-export function tooLargeMessage(name: string, size: Size) {
-  return `“${name}” is too large to open on this device (${count(size.width)} × ${count(size.height)} pixels). Reduce it to ${count(SUGGESTED_SIDE)} pixels on its longest side and try again.`;
 }
 
 /**
@@ -183,24 +185,22 @@ async function isGifFile(file: File) {
  * Decodes an image file locally (EXIF orientation applied) and scales it down
  * so its longest edge is at most {@link MAX_IMAGE_SIZE}. An animated GIF is
  * decoded frame by frame with `decoder` (within the animation limits).
- * Throws an {@link ImageLoadError} with a user-facing message when the file
- * can't be used.
+ * Throws an {@link ImageLoadError}, which says why, when the file can't be
+ * used.
  */
 export async function loadImageFile(
   file: File,
   decoder?: AnimationDecoder,
 ): Promise<SourceImage> {
   if (file.type === "image/svg+xml") {
-    throw new ImageLoadError(
-      `SVG files aren’t supported. Export “${file.name}” as PNG and try again.`,
-    );
+    throw new ImageLoadError((t) => t.svg(file.name));
   }
   const gif = await isGifFile(file);
   // A file without a type (some apps paste images that way) gets a try:
   // the browser's decoder sniffs the format.
   if (file.type && !file.type.startsWith("image/") && !gif) {
-    throw new ImageLoadError(
-      `“${file.name}” is not an image. Choose a ${SUPPORTED_FORMATS_LABEL} file.`,
+    throw new ImageLoadError((t) =>
+      t.notAnImage(file.name, SUPPORTED_FORMAT_NAMES),
     );
   }
 
@@ -212,18 +212,15 @@ export async function loadImageFile(
   const shown = await shownSize(file);
   // A failure with this much to hold is the device's memory, most likely.
   const large =
-    !!shown && shown.width * shown.height > LARGE_IMAGE_PIXELS
-      ? tooLargeMessage(file.name, shown)
+    shown && shown.width * shown.height > LARGE_IMAGE_PIXELS
+      ? new ImageLoadError((t) => t.tooLarge(file.name, shown, SUGGESTED_SIDE))
       : null;
 
   let decoded: ImageBitmap;
   try {
     decoded = await decode(file, shown);
   } catch {
-    throw new ImageLoadError(
-      large ??
-        `Your browser can’t read “${file.name}”. Convert it to PNG or JPEG and try again.`,
-    );
+    throw large ?? new ImageLoadError((t) => t.unreadable(file.name));
   }
 
   const scale = Math.min(
@@ -239,7 +236,7 @@ export async function loadImageFile(
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) {
     decoded.close();
-    throw new ImageLoadError(large ?? "Couldn’t prepare the image.");
+    throw large ?? new ImageLoadError((t) => t.unprepared);
   }
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(decoded, 0, 0, width, height);
@@ -251,7 +248,7 @@ export async function loadImageFile(
   } catch (error) {
     // Out of memory while reading the pixels.
     if (error instanceof RangeError) {
-      throw new ImageLoadError(large ?? "Couldn’t prepare the image.");
+      throw large ?? new ImageLoadError((t) => t.unprepared);
     }
     throw error;
   }
@@ -276,12 +273,12 @@ async function loadAnimation(
   } catch (error) {
     if (!(error instanceof GifLimitError)) return null;
     const millions = error.max / 1_000_000;
-    throw new ImageLoadError(
+    throw new ImageLoadError((t) =>
       error.limit === "frames"
-        ? `“${file.name}” has more than ${error.max} frames, the most an animation can have here. Trim the GIF and try again.`
+        ? t.tooManyFrames(file.name, error.max)
         : error.limit === "screen"
-          ? `“${file.name}” is too large to animate here: ${millions} million pixels per frame at most. Reduce its size and try again.`
-          : `“${file.name}” is too large to animate here: ${millions} million pixels across all frames at most. Trim frames or reduce its size and try again.`,
+          ? t.frameTooLarge(file.name, millions)
+          : t.animationTooLarge(file.name, millions),
     );
   }
   if (!animation) return null;

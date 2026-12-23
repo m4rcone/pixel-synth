@@ -1,8 +1,9 @@
-import Link from "next/link";
 import { CrispPicture } from "@/components/crisp-picture";
+import { LocaleLink } from "@/components/locale-link";
 import { Loop } from "@/components/loop";
 import { Unveil } from "@/components/unveil";
 import { focusRing } from "@/components/ui/link-styles";
+import type { Locale } from "@/i18n/locale";
 import { getEffectGuide } from "@/lib/effect-guides";
 import { effectHref, effectName, type EffectId } from "@/lib/effects";
 import { cn } from "@/lib/utils";
@@ -21,26 +22,27 @@ const WALL: readonly { effect: EffectId; span: string }[] = [
   { effect: "dithered-gif", span: "lg:col-span-4" },
 ];
 
-export function EffectsWall() {
+export function EffectsWall({ locale }: { locale: Locale }) {
   return (
     <ul className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-12 lg:gap-x-6 lg:gap-y-14">
       {WALL.map(({ effect, span }) => (
         <li key={effect} className={cn("group relative min-w-0", span)}>
-          <Picture effect={effect} />
+          <Picture effect={effect} locale={locale} />
           <h3 className="font-display text-heading mt-4">
             {/* Stretched over the picture. */}
-            <Link
+            <LocaleLink
+              locale={locale}
               href={effectHref(effect)}
               className={cn(
                 "group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0",
                 focusRing,
               )}
             >
-              {effectName(effect)}
-            </Link>
+              {effectName(effect, locale)}
+            </LocaleLink>
           </h3>
           <p className="text-fg-muted mt-1.5 max-w-sm text-sm leading-relaxed">
-            {getEffectGuide(effect).line}
+            {getEffectGuide(effect, locale).line}
           </p>
         </li>
       ))}
@@ -49,11 +51,11 @@ export function EffectsWall() {
 }
 
 /** The picture the effect's page opens with. */
-function Picture({ effect }: { effect: EffectId }) {
-  const { work: slug, focus, fine } = getEffectGuide(effect).cover;
+function Picture({ effect, locale }: { effect: EffectId; locale: Locale }) {
+  const { work: slug, focus, fine } = getEffectGuide(effect, locale).cover;
   const work = getWork(slug)!;
   const { src, still, width, height } = workResult(work);
-  const picture = { width, height, alt: workAlt(work), focus };
+  const picture = { width, height, alt: workAlt(work, locale), focus };
   const className = "h-52 sm:h-80 lg:h-130";
   if (isAnimated(work)) {
     return <Loop src={src} still={still} {...picture} className={className} />;

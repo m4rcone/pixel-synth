@@ -141,23 +141,24 @@ async function loadDefaults() {
   return { ...DEFAULT_SETTINGS, scale: 1, ascii: { ...ascii, size: 1 } };
 }
 
-/** The 404 page's picture, in the words it stands for. */
+/** The 404 page's picture, in the words it stands for in each language. */
 async function renderNotFound() {
   const sharp = await loadSharp();
-  const { NOT_FOUND, notFoundSettings } = await server.ssrLoadModule(
-    "/src/lib/not-found.ts",
-  );
+  const { NOT_FOUND, notFoundPicture, notFoundSettings } =
+    await server.ssrLoadModule("/src/lib/not-found.ts");
+  const { LOCALES } = await server.ssrLoadModule("/src/i18n/locale.ts");
   const { renderPixels } = await server.ssrLoadModule(
     "/src/lib/editor/pipeline.ts",
   );
   for (const cut of NOT_FOUND) {
     const scene = join(root, "src/assets/not-found", `${cut.id}.jpg`);
-    const { pixels } = renderPixels(
-      await decodeImage(sharp(scene)),
-      notFoundSettings(),
-      { dither: true },
-    );
-    await writePng(cut.src, pixels, cut);
+    const image = await decodeImage(sharp(scene));
+    for (const locale of LOCALES) {
+      const { pixels } = renderPixels(image, notFoundSettings(locale), {
+        dither: true,
+      });
+      await writePng(notFoundPicture(cut.id, locale), pixels, cut);
+    }
   }
 }
 

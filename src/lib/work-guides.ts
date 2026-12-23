@@ -6,8 +6,10 @@
  */
 
 import type { Focus } from "@/components/crisp-picture";
+import type { Locale } from "@/i18n/locale";
+import { WORK_SHOWS as SHOWS_PT_BR } from "@/i18n/pt-br/works";
 import { recipeCaption } from "@/lib/recipe";
-import { siteConfig } from "@/lib/site";
+import { siteConfig } from "@/lib/site-config";
 import { workSettings, type Work } from "@/lib/works";
 
 export type Credit = { name: string; href: string };
@@ -438,12 +440,17 @@ export function getWorkGuide(slug: string): WorkGuide {
   return WORK_GUIDES[slug];
 }
 
+/** What a work's picture shows, in the page's language. */
+export const workShows = (slug: string, locale: Locale) =>
+  locale === "en" ? WORK_GUIDES[slug].shows : SHOWS_PT_BR[slug];
+
 /** The recipe of a work in one phrase, for captions. */
-export const workCaption = (work: Work) => recipeCaption(workSettings(work));
+export const workCaption = (work: Work, locale: Locale) =>
+  recipeCaption(workSettings(work), locale);
 
 /** What a work's picture shows and how it is drawn, for its image. */
-export function workAlt(work: Work) {
-  return `${WORK_GUIDES[work.slug].shows}. ${workCaption(work)}`;
+export function workAlt(work: Work, locale: Locale) {
+  return `${workShows(work.slug, locale)}. ${workCaption(work, locale)}`;
 }
 
 /** Whether the scene was built for this site, and not photographed or painted. */

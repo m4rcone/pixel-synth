@@ -1,6 +1,7 @@
 "use client";
 
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import { CENTERED, DECIMALS, WHOLE, type Readout } from "@/lib/editor/readouts";
 import {
   DEFAULT_FILTERS,
@@ -16,7 +17,6 @@ import { SliderField } from "./slider-field";
 
 type FilterField = {
   key: keyof Filters;
-  label: string;
   step?: number;
   /** How the stored value reads (brightness, centered on 0). */
   readout?: Readout;
@@ -31,8 +31,6 @@ type FilterField = {
    * put and it can always move away from the other point.
    */
   limit?: (value: number, filters: Filters) => number;
-  /** What the filter does, where its name doesn't say. */
-  info?: string;
 };
 
 // Gamma on a log scale, so 1 sits in the middle of 1/3 … 3.
@@ -51,54 +49,38 @@ const gammaScale = {
 
 /** Shown at all times: the three that change a dither the most often. */
 const MAIN_FIELDS: FilterField[] = [
-  { key: "contrast", label: "Contrast" },
-  {
-    key: "brightness",
-    label: "Brightness",
-    readout: CENTERED,
-  },
-  { key: "gamma", label: "Gamma", scale: gammaScale },
+  { key: "contrast" },
+  { key: "brightness", readout: CENTERED },
+  { key: "gamma", scale: gammaScale },
 ];
 
 /** Behind "More filters", after Invert: levels points, color and texture. */
 const MORE_FIELDS: FilterField[] = [
   {
     key: "blackPoint",
-    label: "Black point",
     step: 1,
     readout: WHOLE,
     limit: (v, f) => Math.min(v, f.whitePoint - 1),
   },
   {
     key: "whitePoint",
-    label: "White point",
     step: 1,
     readout: WHOLE,
     limit: (v, f) => Math.max(v, f.blackPoint + 1),
   },
-  {
-    key: "saturation",
-    label: "Saturation",
-    readout: CENTERED,
-  },
-  { key: "sharpen", label: "Sharpen" },
-  { key: "noise", label: "Noise" },
-  { key: "blur", label: "Blur" },
-  {
-    key: "edges",
-    label: "Edges",
-    info: "Draws the image’s contours over it in black, so shapes hold where the dither alone would lose them. Higher draws fainter ones too. They are the contours of the image as it came: wash it out with Brightness and the lines stay.",
-  },
+  { key: "saturation", readout: CENTERED },
+  { key: "sharpen" },
+  { key: "noise" },
+  { key: "blur" },
+  { key: "edges" },
 ];
-
-const INVERT_HINT =
-  "The negative of the image, taken after the filters: the dither sees its lights and darks, and its hues, swapped.";
 
 const identity = { toSlider: (v: number) => v, fromSlider: (v: number) => v };
 
 export function FilterControls() {
   const { status, settings } = useEditorState();
   const { update, commit } = useEditorActions();
+  const { adjust: t, panel } = useEditorTexts();
   const disabled = status === "empty";
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
@@ -112,17 +94,15 @@ export function FilterControls() {
 
   const field = ({
     key,
-    label,
     step = 0.01,
     readout = DECIMALS,
     scale = identity,
     limit,
-    info,
   }: FilterField) => (
     <SliderField
       key={key}
       id={`filter-${key}`}
-      label={label}
+      label={panel.filters[key]}
       value={scale.toSlider(settings.filters[key])}
       defaultValue={scale.toSlider(DEFAULT_FILTERS[key])}
       min={scale.toSlider(FILTER_LIMITS[key].min)}
@@ -139,7 +119,8 @@ export function FilterControls() {
       onCommit={(position) =>
         commit(setFilter(key, scale.fromSlider(position), limit))
       }
-      info={info}
+      // The one whose name doesn't say what it does.
+      info={key === "edges" ? t.edgesInfo : undefined}
     />
   );
   const changed =
@@ -150,7 +131,7 @@ export function FilterControls() {
   return (
     <div className="flex flex-col gap-3">
       {MAIN_FIELDS.map(field)}
-      <Fold title="More filters" changed={changed}>
+      <Fold title={t.more} changed={changed}>
         <div className="flex items-center gap-2">
           <Checkbox
             id="filter-invert"
@@ -160,11 +141,11 @@ export function FilterControls() {
             aria-describedby="filter-invert-hint"
           />
           <Label htmlFor="filter-invert" className="text-label">
-            Invert
+            {panel.invert}
           </Label>
-          <InfoTip label="Invert">{INVERT_HINT}</InfoTip>
+          <InfoTip label={panel.invert}>{t.invertInfo}</InfoTip>
           <p id="filter-invert-hint" className="sr-only">
-            {INVERT_HINT}
+            {t.invertInfo}
           </p>
         </div>
         {MORE_FIELDS.map(field)}

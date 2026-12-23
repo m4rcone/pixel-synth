@@ -2,9 +2,15 @@
  * A look, read back in the editor's own words: the sections of its panel,
  * the names of its controls and the values as they read there. Pages write
  * their captions and recipes from the settings themselves, so what they say
- * about a picture is what made it.
+ * about a picture is what made it. The names are the panel's, in the page's
+ * language (i18n/en/panel.ts), and the phrases around them its own
+ * (i18n/en/recipe.ts).
  */
 
+import type { PanelTexts } from "@/i18n/en/panel";
+import type { RecipeTexts } from "@/i18n/en/recipe";
+import type { Locale } from "@/i18n/locale";
+import { panelTexts, recipeTexts } from "@/i18n/pages";
 import { getAlgorithm } from "@/lib/algorithms";
 import {
   CENTERED,
@@ -20,14 +26,11 @@ import {
 import {
   DEFAULT_FILTERS,
   DEFAULT_SETTINGS,
-  type AsciiSet,
   type EditorSettings,
   type Filters,
-  type ScreenShape,
 } from "@/lib/editor/settings";
 import { inkList } from "@/lib/editor/inks";
-import { getPalettePreset, paletteName } from "@/lib/palettes";
-import { spellNumber } from "@/lib/spell-number";
+import { getPalettePreset } from "@/lib/palettes";
 
 export type RecipeRow = {
   /** The control, as the panel names it. */
@@ -39,115 +42,119 @@ export type RecipeRow = {
 
 export type RecipeSection = {
   /** A section of the editor's panel. */
-  name: "Dither" | "Adjust" | "Color" | "Size";
+  name: string;
   rows: RecipeRow[];
 };
 
-const SHAPES: Record<ScreenShape, string> = {
-  round: "Round",
-  ellipse: "Ellipse",
-  square: "Square",
-  diamond: "Diamond",
-  cross: "Cross",
-};
-
-const CHARACTERS: Record<AsciiSet, string> = {
-  standard: "Standard",
-  detailed: "Detailed",
-  blocks: "Blocks",
-  digits: "Digits",
-  custom: "Custom",
-  text: "Your text",
-};
-
 /** The filters in the panel's order, and how each reads. */
-const FILTERS: { key: keyof Filters; label: string; readout: Readout }[] = [
-  { key: "contrast", label: "Contrast", readout: DECIMALS },
-  { key: "brightness", label: "Brightness", readout: CENTERED },
-  { key: "gamma", label: "Gamma", readout: DECIMALS },
-  { key: "blackPoint", label: "Black point", readout: WHOLE },
-  { key: "whitePoint", label: "White point", readout: WHOLE },
-  { key: "saturation", label: "Saturation", readout: CENTERED },
-  { key: "sharpen", label: "Sharpen", readout: DECIMALS },
-  { key: "noise", label: "Noise", readout: DECIMALS },
-  { key: "blur", label: "Blur", readout: DECIMALS },
-  { key: "edges", label: "Edges", readout: DECIMALS },
+const FILTERS: { key: keyof Filters; readout: Readout }[] = [
+  { key: "contrast", readout: DECIMALS },
+  { key: "brightness", readout: CENTERED },
+  { key: "gamma", readout: DECIMALS },
+  { key: "blackPoint", readout: WHOLE },
+  { key: "whitePoint", readout: WHOLE },
+  { key: "saturation", readout: CENTERED },
+  { key: "sharpen", readout: DECIMALS },
+  { key: "noise", readout: DECIMALS },
+  { key: "blur", readout: DECIMALS },
+  { key: "edges", readout: DECIMALS },
 ];
+
+type Words = PanelTexts & RecipeTexts;
+
+const wordsIn = (locale: Locale): Words => ({
+  ...panelTexts(locale),
+  ...recipeTexts(locale),
+});
 
 const familyOf = ({ algorithm }: EditorSettings) =>
   algorithm === "none" ? null : getAlgorithm(algorithm)!.category;
 
-/** The algorithm's name, as the editor lists it. */
-export const algorithmName = ({ algorithm }: EditorSettings) =>
-  algorithm === "none"
-    ? "None (nearest color)"
-    : getAlgorithm(algorithm)!.shortName;
+/** A value as its control shows it. */
+const read = (t: Words, { show }: Readout, value: number) =>
+  t.readout(show(value));
 
-function ditherRows(settings: EditorSettings): RecipeRow[] {
+/** The algorithm's name, as the editor lists it. */
+const algorithmName = ({ algorithm }: EditorSettings, t: Words) =>
+  algorithm === "none" ? t.noAlgorithm : t.algorithms[algorithm];
+
+function ditherRows(settings: EditorSettings, t: Words): RecipeRow[] {
   const { algorithm, screen, ascii } = settings;
   const family = familyOf(settings);
   const rows: RecipeRow[] = [
-    { label: "Algorithm", value: algorithmName(settings) },
+    { label: t.algorithm, value: algorithmName(settings, t) },
   ];
   if (family === "error-diffusion" && settings.diffusion !== 1) {
     rows.push({
-      label: "Error diffusion",
-      value: PERCENT.show(settings.diffusion),
+      label: t.errorDiffusion,
+      value: read(t, PERCENT, settings.diffusion),
     });
   }
   if (
     settings.threshold !== DEFAULT_SETTINGS.threshold &&
     settings.color.mode !== "palette"
   ) {
-    rows.push({ label: "Threshold", value: WHOLE.show(settings.threshold) });
+    rows.push({
+      label: t.threshold,
+      value: read(t, WHOLE, settings.threshold),
+    });
   }
   if (family === "screen") {
-    rows.push({ label: "Screen size", value: PIXELS.show(screen.size) });
+    rows.push({ label: t.screenSize, value: read(t, PIXELS, screen.size) });
     // CMYK and RGB turn each ink's screen to an angle of its own.
     if (settings.color.mode !== "cmyk" && settings.color.mode !== "rgb") {
-      rows.push({ label: "Screen angle", value: DEGREES.show(screen.angle) });
+      rows.push({
+        label: t.screenAngle,
+        value: read(t, DEGREES, screen.angle),
+      });
     }
     if (algorithm === "halftone") {
-      rows.push({ label: "Dot shape", value: SHAPES[screen.shape] });
+      rows.push({ label: t.dotShape, value: t.shapes[screen.shape] });
     }
     if (algorithm === "line-screen" && screen.displace > 0) {
-      rows.push({ label: "Displacement", value: LINES.show(screen.displace) });
+      rows.push({
+        label: t.displacement,
+        value: read(t, LINES, screen.displace),
+      });
     }
     if (algorithm === "line-screen" && screen.wave > 0) {
       rows.push(
-        { label: "Wave", value: LINES.show(screen.wave) },
-        { label: "Wave length", value: LINES.show(screen.wavelength) },
+        { label: t.wave, value: read(t, LINES, screen.wave) },
+        { label: t.waveLength, value: read(t, LINES, screen.wavelength) },
       );
     }
   }
   if (family === "ascii") {
-    rows.push({ label: "Character set", value: CHARACTERS[ascii.set] });
+    rows.push({ label: t.characterSet, value: t.characterSets[ascii.set] });
     if (ascii.set === "text") {
-      rows.push({ label: "Your text", value: ascii.text.trim() });
+      rows.push({ label: t.yourText, value: ascii.text.trim() });
     }
     if (ascii.set === "custom") {
-      rows.push({ label: "Your characters", value: ascii.custom });
+      rows.push({ label: t.yourCharacters, value: ascii.custom });
     }
     rows.push({
-      label: "Character size",
-      value: multipleOf(8).show(ascii.size),
+      label: t.characterSize,
+      value: read(t, multipleOf(8), ascii.size),
     });
     if (algorithm === "edge-ascii") {
-      rows.push({ label: "Edges", value: WHOLE.show(ascii.edges) });
+      rows.push({ label: t.asciiEdges, value: read(t, WHOLE, ascii.edges) });
     }
   }
-  if (settings.linear) rows.push({ label: "Linear light", value: "On" });
+  if (settings.linear) rows.push({ label: t.linearLight, value: t.on });
   return rows;
 }
 
-function adjustRows({ filters, invert }: EditorSettings): RecipeRow[] {
+function adjustRows(
+  { filters, invert }: EditorSettings,
+  t: Words,
+): RecipeRow[] {
   const rows = FILTERS.filter(
     ({ key }) => filters[key] !== DEFAULT_FILTERS[key],
-  ).map(({ key, label, readout }) => ({
-    label,
-    value: readout.show(filters[key]),
+  ).map(({ key, readout }) => ({
+    label: t.filters[key],
+    value: read(t, readout, filters[key]),
   }));
-  return invert ? [...rows, { label: "Invert", value: "On" }] : rows;
+  return invert ? [...rows, { label: t.invert, value: t.on }] : rows;
 }
 
 /** The colors a 1-bit look prints with, lightest band first. */
@@ -158,22 +165,22 @@ function dotColors({ colorCount, tones }: EditorSettings) {
     .map(({ color }) => color.toUpperCase());
 }
 
-function colorRows(settings: EditorSettings): RecipeRow[] {
+function colorRows(settings: EditorSettings, t: Words): RecipeRow[] {
   const { color, background, misregister } = settings;
   const rows: RecipeRow[] = [];
   if (color.mode === "mono") {
     const dots = dotColors(settings);
     rows.push(
-      { label: "Color mode", value: "1-bit" },
+      { label: t.colorMode, value: t.oneBit },
       {
-        label: dots.length > 1 ? "Dot colors" : "Dots",
+        label: dots.length > 1 ? t.dotColors : t.dots,
         value: dots.join(" "),
         colors: dots,
       },
       background === null
-        ? { label: "Background", value: "Transparent" }
+        ? { label: t.background, value: t.transparent }
         : {
-            label: "Background",
+            label: t.background,
             value: background.toUpperCase(),
             colors: [background],
           },
@@ -183,25 +190,25 @@ function colorRows(settings: EditorSettings): RecipeRow[] {
     const colors = custom ?? getPalettePreset(color.palette)?.colors;
     rows.push(
       {
-        label: "Palette",
+        label: t.palette,
         value: custom
-          ? `Custom, ${spellNumber(custom.length)} colors`
-          : paletteName(color.palette),
+          ? t.customPalette(custom.length)
+          : t.palettes[color.palette],
         ...(colors && { colors: [...colors] }),
       },
-      {
-        label: "Match by",
-        value: color.match === "color" ? "Color" : "Brightness",
-      },
+      { label: t.matchBy, value: t.matches[color.match] },
     );
   } else {
-    rows.push({ label: "Color mode", value: color.mode.toUpperCase() });
+    rows.push({ label: t.colorMode, value: color.mode.toUpperCase() });
     if (color.mode === "cmyk") {
-      rows.push({ label: "Black ink", value: PERCENT.show(color.black) });
+      rows.push({ label: t.blackInk, value: read(t, PERCENT, color.black) });
     }
   }
   if (misregister > 0) {
-    rows.push({ label: "Misregistration", value: PIXELS.show(misregister) });
+    rows.push({
+      label: t.misregistration,
+      value: read(t, PIXELS, misregister),
+    });
   }
   return rows;
 }
@@ -210,18 +217,18 @@ function colorRows(settings: EditorSettings): RecipeRow[] {
 export function recipeSections(
   settings: EditorSettings,
   size: { width: number; height: number },
+  locale: Locale,
 ): RecipeSection[] {
+  const t = wordsIn(locale);
+  const { dither, adjust, color, size: sizing } = t.sections;
   const sections: RecipeSection[] = [
-    { name: "Dither", rows: ditherRows(settings) },
-    { name: "Adjust", rows: adjustRows(settings) },
-    { name: "Color", rows: colorRows(settings) },
+    { name: dither, rows: ditherRows(settings, t) },
+    { name: adjust, rows: adjustRows(settings, t) },
+    { name: color, rows: colorRows(settings, t) },
     {
-      name: "Size",
+      name: sizing,
       rows: [
-        {
-          label: "Output size",
-          value: `${size.width} × ${size.height} px`,
-        },
+        { label: t.outputSize, value: `${size.width} × ${size.height} px` },
       ],
     },
   ];
@@ -245,33 +252,31 @@ export function recipeColors(
   return paper === null ? colors : [...colors, paper];
 }
 
-/** What a look prints with: "1-bit", "the PICO-8 palette", "four inks". */
-function colorPhrase(settings: EditorSettings): string {
+/** What a look prints with: "in CMYK", "in the PICO-8 palette". */
+function colorPhrase(settings: EditorSettings, t: Words): string {
   const { color, background } = settings;
   switch (color.mode) {
     case "cmyk":
-      return "in CMYK";
+      return t.caption.cmyk;
     case "rgb":
-      return "in RGB";
+      return t.caption.rgb;
     case "palette":
       if (color.palette === "custom") {
-        return `in ${spellNumber(color.custom.length)} colors`;
+        return t.caption.custom(color.custom.length);
       }
-      if (color.palette === "extracted") return "in the image’s own colors";
-      return `in the ${paletteName(color.palette)} palette`;
+      if (color.palette === "extracted") return t.caption.extracted;
+      return t.caption.palette(t.palettes[color.palette]);
     default: {
       const dots = dotColors(settings);
-      if (dots.length > 1) return `in ${spellNumber(dots.length)} dot colors`;
+      if (dots.length > 1) return t.caption.dotColors(dots.length);
       const paper = background?.toUpperCase();
       if (dots[0] === "#FFFFFF" && paper === "#000000") {
-        return "in white on black";
+        return t.caption.whiteOnBlack;
       }
       if (dots[0] === "#000000" && paper === "#FFFFFF") {
-        return "in black on white";
+        return t.caption.blackOnWhite;
       }
-      return background === null
-        ? "in one ink, with no paper"
-        : "in one ink on colored paper";
+      return background === null ? t.caption.noPaper : t.caption.oneInk;
     }
   }
 }
@@ -280,25 +285,24 @@ function colorPhrase(settings: EditorSettings): string {
  * The recipe in one phrase, for captions and alternative texts: "Halftone,
  * 6 px dots at 45°, in one ink on colored paper".
  */
-export function recipeCaption(settings: EditorSettings): string {
+export function recipeCaption(
+  settings: EditorSettings,
+  locale: Locale,
+): string {
+  const t = wordsIn(locale);
   const { algorithm, screen, ascii, color } = settings;
-  const parts: string[] = [algorithmName(settings)];
+  const parts: string[] = [algorithmName(settings, t)];
   const family = familyOf(settings);
   if (family === "screen") {
-    const what = algorithm === "halftone" ? "dots" : "lines";
     const angled = color.mode !== "cmyk" && color.mode !== "rgb";
     parts.push(
-      `${PIXELS.show(screen.size)} ${what}${angled ? ` at ${DEGREES.show(screen.angle)}` : ""}`,
+      t.caption.screen(
+        algorithm === "halftone" ? "dots" : "lines",
+        read(t, PIXELS, screen.size),
+        angled ? read(t, DEGREES, screen.angle) : null,
+      ),
     );
   }
-  if (family === "ascii") {
-    parts.push(
-      ascii.set === "text"
-        ? "words"
-        : ascii.set === "digits"
-          ? "digits"
-          : `${CHARACTERS[ascii.set].toLowerCase()} characters`,
-    );
-  }
-  return `${parts.join(", ")}, ${colorPhrase(settings)}`;
+  if (family === "ascii") parts.push(t.caption.characters[ascii.set]);
+  return `${parts.join(", ")}, ${colorPhrase(settings, t)}`;
 }

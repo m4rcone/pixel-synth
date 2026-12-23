@@ -11,6 +11,7 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useStudioTexts } from "@/i18n/texts";
 
 export type ToastOptions = {
   message: string;
@@ -43,6 +44,7 @@ const ToastContext = createContext<ShowToast | null>(null);
  * playback bar, so it never covers their controls.
  */
 export function Toaster({ children }: { children: ReactNode }) {
+  const { dismiss } = useStudioTexts();
   const [toast, setToast] = useState<Toast | null>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -142,7 +144,7 @@ export function Toaster({ children }: { children: ReactNode }) {
             )}
             <button
               type="button"
-              aria-label="Dismiss"
+              aria-label={dismiss}
               onClick={close}
               className="text-fg-muted hover:text-fg-strong hover:bg-hover focus-visible:outline-focus grid size-8 shrink-0 place-items-center rounded-full transition-colors outline-none focus-visible:outline-2"
             >

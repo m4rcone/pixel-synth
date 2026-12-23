@@ -2,6 +2,7 @@
 
 import { Redo2, Undo2 } from "lucide-react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 
 /** The top bar's icon buttons. */
 export const iconButton =
@@ -19,6 +20,7 @@ export function HistoryButtons({
 }) {
   const { status, history } = useEditorState();
   const { undo, redo } = useEditorActions();
+  const { bar, says } = useEditorTexts();
   const canUndo = status === "ready" && history.past.length > 0;
   const canRedo = status === "ready" && history.future.length > 0;
 
@@ -26,14 +28,14 @@ export function HistoryButtons({
     <>
       <button
         type="button"
-        aria-label="Undo"
-        title="Undo"
+        aria-label={bar.undo}
+        title={bar.undo}
         aria-keyshortcuts="Meta+Z Control+Z"
         aria-disabled={!canUndo}
         onClick={() => {
           if (!canUndo) return;
           undo();
-          onStatusChange?.("Undone.");
+          onStatusChange?.(says.undone);
         }}
         className={iconButton}
       >
@@ -41,14 +43,14 @@ export function HistoryButtons({
       </button>
       <button
         type="button"
-        aria-label="Redo"
-        title="Redo"
+        aria-label={bar.redo}
+        title={bar.redo}
         aria-keyshortcuts="Shift+Meta+Z Shift+Control+Z Control+Y"
         aria-disabled={!canRedo}
         onClick={() => {
           if (!canRedo) return;
           redo();
-          onStatusChange?.("Redone.");
+          onStatusChange?.(says.redone);
         }}
         className={iconButton}
       >

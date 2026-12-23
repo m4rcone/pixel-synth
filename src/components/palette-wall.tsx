@@ -1,20 +1,24 @@
-import Link from "next/link";
 import { CrispPicture } from "@/components/crisp-picture";
+import { LocaleLink } from "@/components/locale-link";
 import { focusRing } from "@/components/ui/link-styles";
+import type { Locale } from "@/i18n/locale";
+import { panelTexts, recipeTexts, shellTexts } from "@/i18n/pages";
 import { PALETTE_FIGURES, type PresetId } from "@/lib/figures";
 import { paletteHref } from "@/lib/palette-guides";
 import { PALETTE_PRESETS, paletteStripes } from "@/lib/palettes";
 import { cn } from "@/lib/utils";
-import { getWorkGuide } from "@/lib/work-guides";
+import { workShows } from "@/lib/work-guides";
 
 /** What a palette's picture shows, and in what colors. */
-export function paletteAlt(id: PresetId, name: string) {
-  const { shows } = getWorkGuide(PALETTE_FIGURES[id].work);
-  return `${shows}, in the ${name} palette`;
+export function paletteAlt(id: PresetId, locale: Locale) {
+  const { palettes } = panelTexts(locale);
+  const shows = workShows(PALETTE_FIGURES[id].work, locale);
+  return `${shows}, ${recipeTexts(locale).caption.palette(palettes[id])}`;
 }
 
 /** A palette with a picture in it, its colors under it and its name. */
 export function PaletteCell({
+  locale,
   id,
   name,
   note,
@@ -25,6 +29,7 @@ export function PaletteCell({
   large = false,
   children,
 }: {
+  locale: Locale;
   /** Its anchor, where it is a public one. */
   id?: string;
   name: string;
@@ -65,15 +70,17 @@ export function PaletteCell({
             large ? "font-medium" : "text-label",
           )}
         >
-          <Link
+          <LocaleLink
+            locale={locale}
             href={href}
+            note="none"
             className={cn(
               "truncate group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0",
               focusRing,
             )}
           >
             {name}
-          </Link>
+          </LocaleLink>
           <span className="text-fg-muted shrink-0 font-normal max-sm:hidden">
             {note}
           </span>
@@ -89,16 +96,18 @@ export function PaletteCell({
 }
 
 /** Every palette, edge to edge. */
-export function PaletteWall() {
+export function PaletteWall({ locale }: { locale: Locale }) {
+  const { palettes } = panelTexts(locale);
   return (
     <ul className="grid grid-cols-2 md:grid-cols-4">
-      {PALETTE_PRESETS.map(({ id, name, colors }) => (
+      {PALETTE_PRESETS.map(({ id, colors }) => (
         <PaletteCell
           key={id}
-          name={name}
-          note={`${colors.length} colors`}
+          locale={locale}
+          name={palettes[id]}
+          note={shellTexts(locale).colors(colors.length)}
           href={paletteHref(id)}
-          picture={{ ...pictureOf(id), alt: paletteAlt(id, name) }}
+          picture={{ ...pictureOf(id), alt: paletteAlt(id, locale) }}
           colors={colors}
           heading="h3"
         />

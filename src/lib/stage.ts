@@ -1,8 +1,9 @@
 /**
  * The home page's stage: one picture, five ways to draw it, and a couple of
- * the editor's own controls for each. This file only names them, so the
+ * the editor's own controls for each. This file only lists them, so the
  * page's script stays small; the settings behind them are in
- * stage-engine.ts, which the page loads with the first touch of a control.
+ * stage-engine.ts, which the page loads with the first touch of a control,
+ * and their words come from the page, in its language (i18n/en/home.ts).
  * scripts/generate-previews.mjs renders each look as it starts
  * (`stageLook()`), through the same settings (`--stage` for these alone).
  */
@@ -31,10 +32,19 @@ export const STAGE_PHOTO = {
 /** The gallery's work with the same scene, which the editor can open. */
 export const STAGE_WORK = "night-swim";
 
+/** The editor's controls the stage has, each by a name of its own here. */
+export type StageControl =
+  | "misregister"
+  | "contrast"
+  | "size"
+  | "angle"
+  | "displace"
+  | "wave"
+  | "characters"
+  | "output";
+
 export type StageSlider = {
-  key: string;
-  /** The control's name in the editor. */
-  label: string;
+  key: StageControl;
   min: number;
   max: number;
   step: number;
@@ -65,23 +75,19 @@ const OUTPUT_SIZE: Readout = {
 
 export type StageLook = {
   id: "ink" | "dots" | "lines" | "letters" | "pixels";
-  /** What it does, under the headline. */
-  line: string;
   sliders: readonly StageSlider[];
   /** ASCII: the visitor's own words, in place of the character ramp. */
-  text?: { label: string; placeholder: string };
+  text?: boolean;
   /** Palettes to try, by the editor's ids: "custom" is the look's own. */
-  palettes?: readonly { id: PaletteId; name: string }[];
+  palettes?: readonly PaletteId[];
 };
 
 export const STAGE_LOOKS: readonly StageLook[] = [
   {
     id: "ink",
-    line: "Riso blue, pink and black, dithered with Floyd–Steinberg.",
     sliders: [
       {
         key: "misregister",
-        label: "Misregistration",
         min: 0,
         max: 8,
         step: 1,
@@ -90,7 +96,6 @@ export const STAGE_LOOKS: readonly StageLook[] = [
       },
       {
         key: "contrast",
-        label: "Contrast",
         min: -1,
         max: 1,
         step: 0.01,
@@ -101,11 +106,9 @@ export const STAGE_LOOKS: readonly StageLook[] = [
   },
   {
     id: "dots",
-    line: "A halftone screen of round dots, in navy and orange.",
     sliders: [
       {
         key: "size",
-        label: "Screen size",
         min: 4,
         max: 64,
         step: 1,
@@ -114,7 +117,6 @@ export const STAGE_LOOKS: readonly StageLook[] = [
       },
       {
         key: "angle",
-        label: "Screen angle",
         min: 0,
         max: 180,
         step: 7.5,
@@ -125,11 +127,9 @@ export const STAGE_LOOKS: readonly StageLook[] = [
   },
   {
     id: "lines",
-    line: "A line screen whose lines rise where the picture is brighter.",
     sliders: [
       {
         key: "displace",
-        label: "Displacement",
         min: 0,
         max: 4,
         step: 0.05,
@@ -138,7 +138,6 @@ export const STAGE_LOOKS: readonly StageLook[] = [
       },
       {
         key: "wave",
-        label: "Wave",
         min: 0,
         max: 2,
         step: 0.05,
@@ -149,11 +148,9 @@ export const STAGE_LOOKS: readonly StageLook[] = [
   },
   {
     id: "letters",
-    line: "ASCII characters picked by tone. Type your own words and it draws with those.",
     sliders: [
       {
         key: "characters",
-        label: "Character size",
         min: 1,
         max: 4,
         step: 1,
@@ -161,15 +158,13 @@ export const STAGE_LOOKS: readonly StageLook[] = [
         readout: multipleOf(8),
       },
     ],
-    text: { label: "Your text", placeholder: "Type your own words" },
+    text: true,
   },
   {
     id: "pixels",
-    line: "Four colors on a Bayer 4×4 grid, at a quarter of the size.",
     sliders: [
       {
         key: "output",
-        label: "Output size",
         min: 0,
         max: STAGE_SIZES.length - 1,
         step: 1,
@@ -177,12 +172,7 @@ export const STAGE_LOOKS: readonly StageLook[] = [
         readout: OUTPUT_SIZE,
       },
     ],
-    palettes: [
-      { id: "custom", name: "Custom" },
-      { id: "gameboy", name: "Game Boy" },
-      { id: "pico8", name: "PICO-8" },
-      { id: "cga-cyan-magenta", name: "CGA" },
-    ],
+    palettes: ["custom", "gameboy", "pico8", "cga-cyan-magenta"],
   },
 ];
 
@@ -204,7 +194,7 @@ export function stageStart(look: StageLook): StageValues {
       look.sliders.map(({ key, start }) => [key, start]),
     ),
     text: "",
-    palette: look.palettes?.[0].id ?? "custom",
+    palette: look.palettes?.[0] ?? "custom",
   };
 }
 

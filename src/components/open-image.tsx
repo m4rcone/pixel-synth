@@ -4,18 +4,20 @@ import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { VariantProps } from "class-variance-authority";
 import { buttonVariants } from "@/components/ui/button";
+import { localePath } from "@/i18n/paths";
+import { useSiteTexts } from "@/i18n/texts";
 import { SUPPORTED_IMAGE_TYPES } from "@/lib/editor/load-image";
 import { openInEditor } from "@/lib/open-in-editor";
 import { cn } from "@/lib/utils";
 
 /**
  * A button that takes an image of the visitor's own and opens it in the
- * editor, on the settings of `href` when it has some. The label is the
- * button; the input inside it takes the focus.
+ * editor, on the settings of `href` (its English address) when it has some.
+ * The label is the button; the input inside it takes the focus.
  */
 export function OpenImage({
   href = "/editor",
-  children = "Choose an image",
+  children,
   variant,
   size = "lg",
   className,
@@ -25,11 +27,13 @@ export function OpenImage({
   className?: string;
 } & VariantProps<typeof buttonVariants>) {
   const router = useRouter();
+  const t = useSiteTexts();
 
   function choose(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (file) void openInEditor(file, () => router.push(href));
+    if (!file) return;
+    void openInEditor(file, () => router.push(localePath(t.locale, href)));
   }
 
   return (
@@ -40,7 +44,7 @@ export function OpenImage({
         className,
       )}
     >
-      {children}
+      {children ?? t.chooseImage}
       <input
         type="file"
         accept={SUPPORTED_IMAGE_TYPES.join(",")}
@@ -58,6 +62,8 @@ const bringsFile = (event: DragEvent) =>
 /** Takes an image dropped anywhere on the page to the editor. */
 export function PageDrop({ href = "/editor" }: { href?: string }) {
   const router = useRouter();
+  const t = useSiteTexts();
+  const to = localePath(t.locale, href);
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
@@ -90,12 +96,12 @@ export function PageDrop({ href = "/editor" }: { href?: string }) {
         const file = event.dataTransfer?.files[0];
         if (!file) return;
         event.preventDefault();
-        void openInEditor(file, () => router.push(href));
+        void openInEditor(file, () => router.push(to));
       },
       options,
     );
     return () => controller.abort();
-  }, [href, router]);
+  }, [to, router]);
 
   if (!dragging) return null;
   return (
@@ -105,7 +111,7 @@ export function PageDrop({ href = "/editor" }: { href?: string }) {
         className="border-fg absolute inset-3 rounded-xl border border-dashed sm:inset-4"
       />
       <p className="font-display text-title text-center text-balance">
-        Drop it to open it in the editor
+        {t.dropImage}
       </p>
     </div>
   );

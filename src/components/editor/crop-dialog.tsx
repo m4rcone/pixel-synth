@@ -19,6 +19,7 @@ import { useCanvasContext } from "@/contexts/canvas-context";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useDevicePixelRatio } from "@/hooks/use-canvas-zoom";
 import { useLiveText } from "@/hooks/use-live-text";
+import { useEditorTexts } from "@/i18n/texts";
 import { turnedSize, type Crop } from "@/lib/editor/crop";
 import {
   fitRatio,
@@ -118,6 +119,7 @@ function CropTool({
 }) {
   const state = useEditorState();
   const { crop } = useEditorActions();
+  const { crop: t } = useEditorTexts();
   const canvas = useCanvasContext();
   // What it opened on, until it is gone: the crop applied must not show in
   // it on its way out.
@@ -145,10 +147,7 @@ function CropTool({
   }, [wasPlaying, setPlaying]);
 
   // Its size and its place, once it settles: not at each step of a drag.
-  const said = useLiveText(
-    `${draft.width} by ${draft.height} pixels, ${draft.x} from the left and ${draft.y} from the top`,
-    false,
-  );
+  const said = useLiveText(t.place(draft), false);
 
   const apply = () => {
     crop(image, changed ? draft : null);
@@ -163,12 +162,10 @@ function CropTool({
     <>
       <div className="border-line bg-surface flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
         <AlertDialogTitle className="text-section min-w-0 flex-1 truncate">
-          Crop and rotate
+          {t.title}
         </AlertDialogTitle>
         <AlertDialogDescription className="sr-only">
-          Drag the frame, its sides or its corners. With the keyboard, the arrow
-          keys move the frame, Shift and the arrow keys resize it, and Enter
-          applies the crop.
+          {t.keys}
         </AlertDialogDescription>
         <Button
           variant="ghost"
@@ -180,13 +177,13 @@ function CropTool({
             setRatio("free");
           }}
         >
-          Reset
+          {t.reset}
         </Button>
         <Button variant="quiet" size="sm" onClick={onClose}>
-          Cancel
+          {t.cancel}
         </Button>
         <Button size="sm" onClick={apply}>
-          Apply
+          {t.apply}
         </Button>
       </div>
 
@@ -212,25 +209,25 @@ function CropTool({
             aria-hidden="true"
             className="text-hint not-short:sm:group-has-[.crop-frame:focus-visible]/crop:inline hidden font-sans"
           >
-            Arrow keys move the frame, with Shift they resize it
+            {t.keysShort}
           </span>
         </div>
         <div className="bg-raised shadow-panel flex max-w-full items-center gap-0.5 rounded-full p-1">
-          <ToolButton label="Rotate left" onClick={() => turn(false)}>
+          <ToolButton label={t.rotateLeft} onClick={() => turn(false)}>
             <RotateCcwSquare />
           </ToolButton>
-          <ToolButton label="Rotate right" onClick={() => turn(true)}>
+          <ToolButton label={t.rotateRight} onClick={() => turn(true)}>
             <RotateCwSquare />
           </ToolButton>
           <Divider />
           <ToolButton
-            label="Flip horizontal"
+            label={t.flipHorizontal}
             onClick={() => setDraft((draft) => flipCrop(draft, size, true))}
           >
             <FlipHorizontal2 />
           </ToolButton>
           <ToolButton
-            label="Flip vertical"
+            label={t.flipVertical}
             onClick={() => setDraft((draft) => flipCrop(draft, size, false))}
           >
             <FlipVertical2 />
@@ -246,7 +243,7 @@ function CropTool({
           >
             <SelectTrigger
               size="sm"
-              aria-label="Proportions"
+              aria-label={t.proportions}
               className="rounded-full border-transparent"
             >
               <SelectValue />
@@ -254,11 +251,7 @@ function CropTool({
             <SelectContent align="end">
               {RATIOS.map((ratio) => (
                 <SelectItem key={ratio} value={ratio}>
-                  {ratio === "free"
-                    ? "Free"
-                    : ratio === "original"
-                      ? "Original"
-                      : ratio}
+                  {ratio === "free" || ratio === "original" ? t[ratio] : ratio}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -311,6 +304,7 @@ function CropStage({
   onChange: (crop: Crop) => void;
   onApply: () => void;
 }) {
+  const { crop: t } = useEditorTexts();
   const { turns, mirrored } = draft;
   const size = { width: bitmap.width, height: bitmap.height };
   const turned = turnedSize(size, turns);
@@ -451,8 +445,8 @@ function CropStage({
       <div
         ref={frame}
         role="application"
-        aria-roledescription="crop frame"
-        aria-label={`Frame, ${draft.width} by ${draft.height}`}
+        aria-roledescription={t.role}
+        aria-label={t.frame(draft)}
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
         data-dragging={dragging || undefined}

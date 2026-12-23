@@ -6,6 +6,8 @@
  * files. The swatches the editor lists are a gray ramp instead.
  */
 
+import type { Locale } from "@/i18n/locale";
+import { panelTexts, shellTexts } from "@/i18n/pages";
 import {
   getAlgorithm,
   type AlgorithmId,
@@ -71,10 +73,11 @@ export const specimenHref = (algorithm: AlgorithmId, width?: number) =>
   `/editor?work=${SPECIMEN_WORK}&${SHARE_PARAM}=${encodeSettings(specimenSettings(algorithm, width))}`;
 
 /** What a specimen shows, for people who can't see it. */
-export function specimenAlt(algorithm: AlgorithmId) {
-  const info: AlgorithmInfo = getAlgorithm(algorithm)!;
-  const look = info.previewPalette
-    ? `in the ${info.previewPalette.name} palette`
-    : "in white on black";
-  return `A marble bust, turned three quarters, through ${info.shortName} ${look}`;
+export function specimenAlt(algorithm: AlgorithmId, locale: Locale) {
+  const { previewPalette }: AlgorithmInfo = getAlgorithm(algorithm)!;
+  const { algorithms, palettes } = panelTexts(locale);
+  return shellTexts(locale).specimen(
+    algorithms[algorithm],
+    previewPalette ? palettes[previewPalette.id as PaletteId] : null,
+  );
 }

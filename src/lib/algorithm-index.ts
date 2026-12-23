@@ -1,6 +1,8 @@
 /** What the algorithm index shows of each algorithm, from the catalog. */
 
 import type { IndexFamily } from "@/components/algorithm-index";
+import type { Locale } from "@/i18n/locale";
+import { panelTexts, shellTexts } from "@/i18n/pages";
 import {
   ALGORITHM_CATEGORIES,
   ALGORITHMS,
@@ -9,33 +11,33 @@ import {
 import { specimen, specimenAlt, specimenHref } from "@/lib/specimens";
 
 /** Who made it and when, as far as the catalog knows. */
-export function originOf({ year, author }: AlgorithmInfo) {
-  const by = author?.replace(" & ", " and ");
-  if (year && by) return `${by}, ${year}`;
-  return by ?? year ?? "";
+export function originOf({ year, author }: AlgorithmInfo, locale: Locale) {
+  const by = author && shellTexts(locale).author(author);
+  const when = year && panelTexts(locale).year(year);
+  if (when && by) return `${by}, ${when}`;
+  return by ?? when ?? "";
 }
 
-export const ALGORITHM_INDEX: IndexFamily[] = ALGORITHM_CATEGORIES.map(
-  ({ id, name }) => ({
+export function algorithmIndex(locale: Locale): IndexFamily[] {
+  const { algorithms, families, year: when } = panelTexts(locale);
+  return ALGORITHM_CATEGORIES.map(({ id }) => ({
     id,
-    name,
-    entries: ALGORITHMS.flatMap((algorithm, swatch) =>
-      algorithm.category === id
+    name: families[id],
+    entries: ALGORITHMS.flatMap((algorithm, swatch) => {
+      const { slug, category, year }: (typeof ALGORITHMS)[number] = algorithm;
+      return category === id
         ? [
             {
-              slug: algorithm.slug,
-              name: algorithm.shortName,
-              origin: originOf(algorithm),
-              year: algorithm.year,
+              slug,
+              name: algorithms[slug],
+              origin: originOf(algorithm, locale),
+              year: year && when(year),
               swatch,
-              picture: {
-                src: specimen(algorithm.slug),
-                alt: specimenAlt(algorithm.slug),
-              },
-              tryHref: specimenHref(algorithm.slug),
+              picture: { src: specimen(slug), alt: specimenAlt(slug, locale) },
+              tryHref: specimenHref(slug),
             },
           ]
-        : [],
-    ),
-  }),
-);
+        : [];
+    }),
+  }));
+}

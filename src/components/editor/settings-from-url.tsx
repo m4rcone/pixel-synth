@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import type { NextLoadSettings } from "@/contexts/editor-reducer";
+import { useEditorTexts } from "@/i18n/texts";
 import { isAlgorithmId } from "@/lib/algorithms";
 import { pixelArtSettings } from "@/lib/editor/pixel-art";
 import { PRESETS, presetSettings } from "@/lib/editor/presets";
@@ -92,6 +93,8 @@ export function SettingsFromUrl() {
   const { update, commit, setError, setNextLoadSettings } = useEditorActions();
   const { loadSample } = useLoadSample();
   const { loadWork } = useLoadWork();
+  const { problems } = useEditorTexts();
+  const editor = usePathname();
   const router = useRouter();
   const sampleRequested = useRef(false);
 
@@ -135,7 +138,7 @@ export function SettingsFromUrl() {
     if (!workSlug) return;
     const work = getWork(workSlug);
     if (!work) {
-      setError("This work isn’t in the gallery. Check the link.");
+      setError(problems.noWork);
       return;
     }
     // The link's own settings win over the work's recipe.
@@ -144,7 +147,7 @@ export function SettingsFromUrl() {
     const rest = new URLSearchParams(params);
     rest.delete("work");
     const query = rest.toString();
-    router.replace(query ? `/editor?${query}` : "/editor", { scroll: false });
+    router.replace(query ? `${editor}?${query}` : editor, { scroll: false });
     // Only react to a new link, not to the images that follow it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workSlug]);
@@ -157,9 +160,7 @@ export function SettingsFromUrl() {
     if (!shared || link.current?.again) return;
     const decoded = decodeSettings(shared);
     if (!decoded) {
-      setError(
-        "This settings link can’t be read. Check that it was copied whole.",
-      );
+      setError(problems.settingsLink);
       return;
     }
     const apply = status === "ready" ? commit : update;

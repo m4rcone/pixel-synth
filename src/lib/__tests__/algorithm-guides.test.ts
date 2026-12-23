@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ALGORITHM_GUIDES, guideTitle } from "@/lib/algorithm-guides";
 import { ALGORITHMS } from "@/lib/algorithms";
 import { faqAnswerText, faqStructuredData } from "@/lib/faq";
-import { siteConfig } from "@/lib/site";
+import { siteConfig } from "@/lib/site-config";
 import { faqLinks, isKnownHref, linksIn } from "./known-href";
 
 describe.each(ALGORITHMS)("$slug guide", (algorithm) => {

@@ -62,6 +62,13 @@ test.describe("accessibility", () => {
     "/gallery/v8",
     "/gallery/horse-in-motion",
     "/privacy",
+    // The same pages with Portuguese's names, in its lengths.
+    "/pt-br",
+    "/pt-br/editor",
+    "/pt-br/efeitos",
+    "/pt-br/efeitos/reticula",
+    "/pt-br/efeitos/gif-com-dithering",
+    "/pt-br/privacidade",
   ]) {
     test(`has no axe violations on ${route}`, async ({ page }) => {
       await page.goto(route);
@@ -87,6 +94,11 @@ test.describe("accessibility", () => {
       "/gallery/v8",
       "/privacy",
       "/no-such-page",
+      "/pt-br",
+      "/pt-br/efeitos",
+      "/pt-br/efeitos/risografia",
+      "/pt-br/privacidade",
+      "/pt-br/nao-existe",
     ]) {
       await page.goto(route);
       await expect(page.getByRole("banner"), route).toHaveCount(1);
@@ -105,11 +117,7 @@ test.describe("accessibility", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "This page doesn’t exist" }),
     ).toBeVisible();
-    // Written by CSS, from what an inline script leaves there.
-    await expect(page.locator("#requested-path")).toHaveAttribute(
-      "data-path",
-      "/no-such-page",
-    );
+    await expect(page.locator("#requested-path")).toHaveText("/no-such-page");
     const main = page.getByRole("main");
     await expect(
       main.getByRole("link", { name: "Go to the home page" }),
@@ -425,6 +433,38 @@ test.describe("accessibility", () => {
     await expectNoAccessibilityViolations(page);
   });
 
+  test("the editor in Portuguese has no axe violations, its windows open", async ({
+    page,
+  }) => {
+    await page.goto("/pt-br/editor?sample=1&algorithm=halftone");
+    await expect(page.locator('[aria-live="polite"]')).toContainText(
+      "A imagem está pronta",
+    );
+    for (const title of [
+      "Mais opções do dithering",
+      "Mais filtros",
+      "Mais opções de cor",
+      "Repetição e impressão",
+    ]) {
+      await pressFold(page, title);
+    }
+    await page.getByRole("button", { name: "CMYK", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Tamanho de impressão" }).click();
+    await expect(page.getByRole("list", { name: "Tintas" })).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+
+    for (const name of [
+      "Ajuda do editor",
+      "Compartilhar ajustes",
+      "Exportar",
+    ]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await expect(page.getByRole("dialog", { name })).toBeVisible();
+      await expectNoAccessibilityViolations(page);
+      await page.keyboard.press("Escape");
+    }
+  });
+
   test("slider values can be reset from the keyboard", async ({ page }) => {
     await page.goto("/editor");
     await uploadTinyImage(page);
@@ -493,6 +533,9 @@ test.describe("accessibility on a phone", () => {
     "/palettes/cga",
     "/gallery",
     "/gallery/horse-in-motion",
+    "/pt-br",
+    "/pt-br/editor",
+    "/pt-br/efeitos/arte-ascii",
   ]) {
     test(`has no axe violations on ${route}`, async ({ page }) => {
       await page.goto(route);

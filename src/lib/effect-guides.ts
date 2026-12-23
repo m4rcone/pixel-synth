@@ -2,12 +2,16 @@
  * The words of the effects' pages, and which pictures go with them. Every
  * control is named as the editor's panel names it, and the numbers that are
  * the editor's come from its own limits, so a change there reaches the copy.
- * Unit tests check the works, the figures and the lengths.
+ * The words are here in English; i18n/pt-br/effect-guides.ts has them in
+ * Portuguese, over the same pictures and formats. Unit tests check the
+ * works, the figures, the lengths and that the two say the same things.
  */
 
 import type { AlgorithmId } from "@/lib/algorithms";
 import { ALGORITHMS } from "@/lib/algorithms";
 import type { Focus } from "@/components/crisp-picture";
+import type { Locale } from "@/i18n/locale";
+import { EFFECT_WORDS as WORDS_PT_BR } from "@/i18n/pt-br/effect-guides";
 import {
   MAX_ANIMATION_FRAMES,
   MAX_ANIMATION_PIXELS,
@@ -34,11 +38,13 @@ export type EffectRecipe = {
   text: string;
 };
 
+/** What the export window saves, by the names i18n gives them. */
+export type EffectFormat = "png" | "svg" | "gif" | "plates" | "text";
+
 export type EffectFile = {
   /** What it is for. */
   use: string;
-  /** The format, as the export window names it. */
-  save: "PNG" | "SVG" | "GIF" | "Plates" | "Text";
+  save: EffectFormat;
   text: string;
 };
 
@@ -69,6 +75,17 @@ export type EffectGuide = {
   faq: FaqEntry[];
   algorithms: AlgorithmId[];
   palettes: PresetId[];
+};
+
+/** What a language writes of a guide: all of it but the choices behind it. */
+export type EffectWords = Omit<
+  EffectGuide,
+  "cover" | "recipes" | "files" | "algorithms" | "palettes"
+> & {
+  /** In the guide's order, which has their figures. */
+  recipes: Omit<EffectRecipe, "figure">[];
+  /** In the guide's order, which has their formats. */
+  files: Omit<EffectFile, "save">[];
 };
 
 const { min: SCREEN_MIN, max: SCREEN_MAX } = SCREEN_LIMITS.size;
@@ -135,17 +152,17 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     files: [
       {
         use: "Posts, slides, web pages",
-        save: "PNG",
+        save: "png",
         text: "Enlarged ×2, ×4 or ×8 without smoothing, so every dot keeps its edge.",
       },
       {
         use: "Posters, stickers, cutting",
-        save: "SVG",
+        save: "svg",
         text: "The dots become smooth outlines, sharp at any size. That needs a look with one dot color, CMYK or RGB.",
       },
       {
         use: "Screen printing",
-        save: "Plates",
+        save: "plates",
         text: "Give it a Print size first, and the panel reads the screen in LPI. The plate comes out in black, for film.",
       },
     ],
@@ -235,17 +252,17 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     files: [
       {
         use: "A risograph",
-        save: "Plates",
+        save: "plates",
         text: "One file per ink, in black, with the lightest color left to the paper. They come out in register, because the press adds a slip of its own.",
       },
       {
         use: "Posts and mockups",
-        save: "PNG",
+        save: "png",
         text: "The picture as you see it, with the inks where you slipped them.",
       },
       {
         use: "Large prints",
-        save: "SVG",
+        save: "svg",
         text: "A layer per color, every pixel a sharp square, all in register.",
       },
     ],
@@ -329,17 +346,17 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     files: [
       {
         use: "Screen printing",
-        save: "Plates",
+        save: "plates",
         text: "Four files the same size and in register, in black for film or each in the color of its ink, plus the print they make together.",
       },
       {
         use: "Posters and shirts",
-        save: "SVG",
+        save: "svg",
         text: "A layer per ink, with the dots of a halftone as smooth outlines.",
       },
       {
         use: "Posts, slides, web pages",
-        save: "PNG",
+        save: "png",
         text: "Enlarged ×2, ×4 or ×8 without smoothing.",
       },
     ],
@@ -428,17 +445,17 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     files: [
       {
         use: "E-ink, receipts, LED panels",
-        save: "PNG",
+        save: "png",
         text: "Type the width of the display or the print head in Output size and export at ×1: one pixel, one dot.",
       },
       {
         use: "Laser engraving",
-        save: "PNG",
+        save: "png",
         text: "Set a Print size and export at ×1: laser software opens it at that width, one pixel per dot.",
       },
       {
         use: "Stickers and shirts",
-        save: "SVG",
+        save: "svg",
         text: "With Transparent checked, only the ink is saved, ready to print on any color.",
       },
     ],
@@ -531,17 +548,17 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     files: [
       {
         use: "Avatars and posts",
-        save: "PNG",
+        save: "png",
         text: "At ×8 each pixel becomes a square of 8, so a small picture fills a post and stays sharp.",
       },
       {
         use: "Games and sprites",
-        save: "PNG",
+        save: "png",
         text: "At ×1 it is saved at its real size, with a palette of the colors it uses.",
       },
       {
         use: "Animations",
-        save: "GIF",
+        save: "gif",
         text: "Open a GIF and every frame comes out in the same colors.",
       },
     ],
@@ -632,17 +649,17 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     files: [
       {
         use: "Code, chats, a README",
-        save: "Text",
+        save: "text",
         text: "Copy it, or save a .txt with a line for each row. It needs a monospaced font.",
       },
       {
         use: "Posts and prints",
-        save: "PNG",
+        save: "png",
         text: "The characters as you see them, in their colors, enlarged without smoothing.",
       },
       {
         use: "Animations",
-        save: "GIF",
+        save: "gif",
         text: "Every frame of a GIF, written again in characters.",
       },
     ],
@@ -728,17 +745,17 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     files: [
       {
         use: "Posters, cutting, engraving",
-        save: "SVG",
+        save: "svg",
         text: "Every line is a closed shape with smooth edges, sharp at any size. That needs one dot color, CMYK or RGB.",
       },
       {
         use: "Posts, slides, web pages",
-        save: "PNG",
+        save: "png",
         text: "Enlarged ×2, ×4 or ×8 without smoothing.",
       },
       {
         use: "Screen printing",
-        save: "Plates",
+        save: "plates",
         text: "A file per ink, in black for film, with the print size you set.",
       },
     ],
@@ -806,17 +823,17 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
     files: [
       {
         use: "The animation",
-        save: "GIF",
+        save: "gif",
         text: "Every frame, with the same colors and the timing it came with.",
       },
       {
         use: "A frame of it",
-        save: "PNG",
+        save: "png",
         text: "Stop at the frame you want and export it like a still image.",
       },
       {
         use: "A frame for the press",
-        save: "Plates",
+        save: "plates",
         text: "The frame on screen, with a file per ink.",
       },
     ],
@@ -856,4 +873,18 @@ export const EFFECT_GUIDES: Record<EffectId, EffectGuide> = {
   },
 };
 
-export const getEffectGuide = (id: EffectId) => EFFECT_GUIDES[id];
+/** An effect's guide in a language, over the English one's choices. */
+export function getEffectGuide(id: EffectId, locale: Locale): EffectGuide {
+  const guide = EFFECT_GUIDES[id];
+  if (locale === "en") return guide;
+  const words = WORDS_PT_BR[id];
+  return {
+    ...guide,
+    ...words,
+    recipes: guide.recipes.map((recipe, n) => ({
+      ...recipe,
+      ...words.recipes[n],
+    })),
+    files: guide.files.map((file, n) => ({ ...file, ...words.files[n] })),
+  };
+}

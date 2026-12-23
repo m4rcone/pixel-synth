@@ -162,13 +162,18 @@ export const PRESETS: Preset[] = [
   },
 ];
 
+const PANEL = ["pixel-art", "game-boy", "newsprint"] as const;
+
+export type PanelPresetId = (typeof PANEL)[number];
+
 /**
  * The looks the panel offers: the three that change an image the most, each
  * its own way (color pixels, four greens, ink dots on paper).
  */
-export const PANEL_PRESETS = ["pixel-art", "game-boy", "newsprint"].map(
-  (id) => PRESETS.find((preset) => preset.id === id)!,
-);
+export const PANEL_PRESETS = PANEL.map((id) => ({
+  ...PRESETS.find((preset) => preset.id === id)!,
+  id,
+}));
 
 /** The settings a preset gives, from the current ones, at its resolution. */
 export function presetSettings(

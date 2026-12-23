@@ -1,7 +1,7 @@
 import type { EditorStatus } from "@/contexts/editor-context";
 import { sameValue } from "@/lib/editor/history";
 import { DEFAULT_SETTINGS, type EditorSettings } from "@/lib/editor/settings";
-import { siteConfig } from "@/lib/site";
+import { siteConfig } from "@/lib/site-config";
 
 const repository = siteConfig.links.repository;
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import { WHOLE } from "@/lib/editor/readouts";
 import {
   DEFAULT_SETTINGS,
@@ -18,31 +19,13 @@ import { Segmented } from "@/components/ui/segmented";
 import { InfoTip } from "./info-tip";
 import { SliderField } from "./slider-field";
 
-const COLOR_COUNTS = [
-  { value: "1", label: <Count of="color">1</Count> },
-  { value: "2", label: <Count of="colors">2</Count> },
-  { value: "3", label: <Count of="colors">3</Count> },
-] as const;
-
-/** A number that is read with what it counts. */
-function Count({ of, children }: { of: string; children: string }) {
-  return (
-    <span>
-      {children}
-      <span className="sr-only"> {of}</span>
-    </span>
-  );
-}
+const COLOR_COUNTS = ["1", "2", "3"] as const;
 
 /**
  * The bands of two or three colors, the lightest first. The first one has
  * no bound to move: it goes up to white.
  */
-const BANDS: { slot: ToneSlot; label: string }[] = [
-  { slot: "highlights", label: "Highlights" },
-  { slot: "midtones", label: "Midtones" },
-  { slot: "shadows", label: "Shadows" },
-];
+const BANDS: ToneSlot[] = ["highlights", "midtones", "shadows"];
 
 function setTone(
   slot: ToneSlot,
@@ -74,6 +57,7 @@ function setRange(slot: ToneSlot, range: number) {
 export function ToneControls() {
   const { status, settings } = useEditorState();
   const { update, commit } = useEditorActions();
+  const { color: t, panel } = useEditorTexts();
   const disabled = status === "empty";
   const { colorCount, tones, background } = settings;
 
@@ -103,7 +87,7 @@ export function ToneControls() {
   );
   const backgroundLabel = (
     <Label htmlFor="tone-background" className="text-label text-fg-muted">
-      Background
+      {panel.background}
     </Label>
   );
   const backgroundColor = (
@@ -122,22 +106,26 @@ export function ToneControls() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-1.5">
-        <span className="text-label text-fg-muted">Dot colors</span>
-        <InfoTip label="Dot colors">
+        <span className="text-label text-fg-muted">{panel.dotColors}</span>
+        <InfoTip label={panel.dotColors}>
           <span className="flex flex-col gap-2">
-            <span>
-              Dots lighter than the background mark the light areas; darker ones
-              mark the shadows, like ink on paper.
-            </span>
-            <span>
-              With two or three colors, each dot takes the color of its
-              brightness band, and neighboring bands blend where they meet.
-            </span>
+            {t.dotColorsInfo.map((sentence) => (
+              <span key={sentence}>{sentence}</span>
+            ))}
           </span>
         </InfoTip>
         <Segmented
-          label="Dot colors"
-          options={COLOR_COUNTS}
+          label={panel.dotColors}
+          options={COLOR_COUNTS.map((value) => ({
+            value,
+            // The number, read with what it counts.
+            label: (
+              <span>
+                {value}
+                <span className="sr-only">{t.count(Number(value))}</span>
+              </span>
+            ),
+          }))}
           value={String(colorCount) as "1" | "2" | "3"}
           onChange={(value) =>
             commit(({ tones }) => {
@@ -154,7 +142,8 @@ export function ToneControls() {
       </div>
 
       {colorCount > 1 &&
-        BANDS.slice(0, colorCount).map(({ slot, label }) => {
+        BANDS.slice(0, colorCount).map((slot) => {
+          const label = t.bands[slot];
           const colorId = `tone-${slot}-color`;
           if (slot === "highlights") {
             return (
@@ -163,7 +152,7 @@ export function ToneControls() {
                 <Label htmlFor={colorId} className="text-label text-fg-muted">
                   <span>
                     {label}
-                    <span className="sr-only"> color</span>
+                    <span className="sr-only">{t.ofBand}</span>
                   </span>
                 </Label>
               </div>
@@ -186,7 +175,7 @@ export function ToneControls() {
               leading={
                 <>
                   <label htmlFor={colorId} className="sr-only">
-                    {label} color
+                    {label + t.ofBand}
                   </label>
                   {dotColor(slot, colorId)}
                 </>
@@ -204,7 +193,7 @@ export function ToneControls() {
               htmlFor="tone-dots-color"
               className="text-label text-fg-muted"
             >
-              Dots
+              {panel.dots}
             </Label>
             {dotColor("highlights", "tone-dots-color")}
             {backgroundLabel}
@@ -226,12 +215,10 @@ export function ToneControls() {
             }}
             disabled={disabled}
           />
-          <Label htmlFor="tone-transparent">Transparent</Label>
+          <Label htmlFor="tone-transparent">{panel.transparent}</Label>
         </div>
         <p id="tone-background-hint" className="sr-only">
-          {dotsAreInk(settings)
-            ? "Dots darker than the background mark the shadows, like ink."
-            : "Dots lighter than the background mark the light areas."}
+          {dotsAreInk(settings) ? t.darkDots : t.lightDots}
         </p>
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useEditorActions } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import { loadErrorMessage } from "@/lib/editor/load-image";
 import { track } from "@/lib/track";
 import { workOriginal, workSettings, type Work } from "@/lib/works";
@@ -16,6 +17,7 @@ const TYPES = { jpg: "image/jpeg", png: "image/png", gif: "image/gif" };
  */
 export function useLoadWork() {
   const { openImage, setError } = useEditorActions();
+  const { problems } = useEditorTexts();
   const [loading, setLoading] = useState<string | null>(null);
 
   const loadWork = useCallback(
@@ -58,17 +60,12 @@ export function useLoadWork() {
           });
         }
       } catch (error) {
-        setError(
-          loadErrorMessage(
-            error,
-            `Couldn’t open ${work.title}. Check your connection and try again.`,
-          ),
-        );
+        setError(loadErrorMessage(error, problems, problems.work(work.title)));
       } finally {
         setLoading(null);
       }
     },
-    [openImage, setError],
+    [openImage, setError, problems],
   );
 
   return { loadWork, loading };

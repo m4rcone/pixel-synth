@@ -245,10 +245,6 @@ export function updatedSettings(
   return { ...settings, ...changes };
 }
 
-/** The error a failed render shows (its alert offers to render again). */
-export const RENDER_FAILED =
-  "Rendering failed. Try a smaller image or another setting.";
-
 /**
  * Commits `settings`: with an image, the committed settings they replace
  * become a step to undo (none when nothing changed, so one drag that ends

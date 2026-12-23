@@ -6,6 +6,7 @@ import {
   parsePalette,
   type PaletteImport as Imported,
 } from "@/lib/palette-import";
+import { useEditorTexts } from "@/i18n/texts";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,10 +35,11 @@ export function PaletteImport({
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const { paletteImport: t } = useEditorTexts();
 
   function apply(source: string) {
     const result = parsePalette(source);
-    if (!result.ok) return setError(result.error);
+    if (!result.ok) return setError(result.found ? t.oneColor : t.noColors);
     onImport(result);
     setText("");
     setOpen(false);
@@ -46,12 +48,12 @@ export function PaletteImport({
   async function openFile(file: File | undefined) {
     if (!file) return;
     if (file.size > MAX_FILE_BYTES) {
-      return setError("That file is too large to be a palette.");
+      return setError(t.tooLarge);
     }
     try {
       apply(await file.text());
     } catch {
-      setError("Couldn’t read that file.");
+      setError(t.unreadable);
     }
   }
 
@@ -65,7 +67,7 @@ export function PaletteImport({
     >
       <PopoverTrigger asChild>
         <Button variant="quiet" size="sm" disabled={disabled}>
-          Import
+          {t.open}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -86,16 +88,14 @@ export function PaletteImport({
               id="palette-import-title"
               className="text-heading font-semibold"
             >
-              Import a palette
+              {t.title}
             </h2>
             <p id="palette-import-hint" className="text-fg-muted text-hint">
-              Paste hex codes, or open a palette file. Lospec’s HEX, GPL, PAL
-              and Paint.NET TXT downloads all work. The colors replace your
-              custom palette.
+              {t.text}
             </p>
           </div>
           <label htmlFor="palette-import-text" className="sr-only">
-            Colors
+            {t.field}
           </label>
           <textarea
             id="palette-import-text"
@@ -142,10 +142,10 @@ export function PaletteImport({
               variant="outline"
               onClick={() => fileInput.current?.click()}
             >
-              Open file
+              {t.file}
             </Button>
             <Button type="submit" disabled={!text.trim()}>
-              Import colors
+              {t.submit}
             </Button>
           </div>
         </form>

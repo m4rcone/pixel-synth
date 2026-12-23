@@ -1,3 +1,4 @@
+import type { Locale } from "@/i18n/locale";
 import { recipeSections } from "@/lib/recipe";
 import type { EditorSettings } from "@/lib/editor/settings";
 import { cn } from "@/lib/utils";
@@ -12,26 +13,28 @@ const FEW_SWATCHES = 6;
  * its sections, its controls and the values as they read there.
  */
 export function RecipePanel({
+  locale,
   settings,
   size,
 }: {
+  locale: Locale;
   settings: EditorSettings;
   /** The size it is dithered at. */
   size: { width: number; height: number };
 }) {
   return (
     <div className="divide-line border-line divide-y border-y">
-      {recipeSections(settings, size).map(({ name, rows }) => (
+      {recipeSections(settings, size, locale).map(({ name, rows }) => (
         <div
           key={name}
-          className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 py-3"
+          className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-4 py-3"
         >
           <p className="text-section leading-6">{name}</p>
           <dl className="flex flex-col gap-1">
             {rows.map(({ label, value, colors }) => (
               <div
                 key={label}
-                className="flex items-start justify-between gap-4 leading-6"
+                className="flex items-start justify-between gap-3 leading-6"
               >
                 <dt className="text-label text-fg-muted shrink-0 leading-6">
                   {label}

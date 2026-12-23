@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Dices } from "lucide-react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import { typedValue, WHOLE } from "@/lib/editor/readouts";
 import { MAX_SEED } from "@/lib/editor/settings";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { TypedValue, type Draft } from "./typed-value";
 export function SeedField({ id }: { id: string }) {
   const { status, settings } = useEditorState();
   const { update, commit } = useEditorActions();
+  const { controls } = useEditorTexts();
   const disabled = status === "empty";
   const apply = status === "ready" ? commit : update;
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -24,7 +26,7 @@ export function SeedField({ id }: { id: string }) {
   return (
     <div className="flex h-8 items-center justify-between gap-2">
       <span id={`${id}-label`} className="text-label text-fg-muted">
-        Seed
+        {controls.seed}
       </span>
       <div className="flex items-center gap-2">
         <output
@@ -62,7 +64,7 @@ export function SeedField({ id }: { id: string }) {
           }}
         >
           <Dices className="size-3.5" aria-hidden="true" />
-          Reroll
+          {controls.reroll}
         </Button>
       </div>
     </div>

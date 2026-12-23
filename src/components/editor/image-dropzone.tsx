@@ -1,10 +1,10 @@
 "use client";
 
 import type { ChangeEvent } from "react";
-import Link from "next/link";
 import { LoaderCircle, Lock, Upload } from "lucide-react";
 import { resetSettings, useEditorState } from "@/contexts/editor-context";
-import { getAlgorithm } from "@/lib/algorithms";
+import type { EditorTexts } from "@/i18n/en/editor";
+import { useEditorTexts, useLocale } from "@/i18n/texts";
 import { sameValue } from "@/lib/editor/history";
 import {
   MAX_IMAGE_SIZE,
@@ -12,45 +12,37 @@ import {
   SUPPORTED_IMAGE_TYPES,
 } from "@/lib/editor/load-image";
 import type { EditorSettings } from "@/lib/editor/settings";
-import { getPalettePreset } from "@/lib/palettes";
+import { STARTERS } from "@/lib/starters";
 import { cn } from "@/lib/utils";
 import { getWork, workCard, WORKS, type Work } from "@/lib/works";
 import { useCommandKey } from "@/hooks/use-command-key";
 import { useOpenOwnImage } from "@/hooks/use-image-drop";
 import { useLoadSample } from "@/hooks/use-load-sample";
 import { useLoadWork } from "@/hooks/use-load-work";
+import { LocaleLink } from "@/components/locale-link";
 import { buttonVariants } from "@/components/ui/button";
 import { focusRing, textLink } from "@/components/ui/link-styles";
 
-/**
- * The works to start from, one in each of three color modes (RGB, a palette,
- * 1-bit), and where each thumbnail's crop centers.
- */
-const STARTERS = [
-  { slug: "jellyfish", focus: "40% 42%" },
-  { slug: "whiskers", focus: "33% 54%" },
-  { slug: "small-wave", focus: "52% 45%" },
-].map(({ slug, focus }) => ({ work: getWork(slug)!, focus }));
-
 /** What a look is called: its algorithm, then its colors. */
-function lookName({ algorithm, color }: EditorSettings): string {
+function lookName(
+  { algorithm, color }: EditorSettings,
+  { start, panel }: EditorTexts,
+): string {
   const { mode, palette } = color;
   const colors =
     mode === "mono"
-      ? "1-bit"
+      ? panel.oneBit
       : mode === "cmyk"
         ? "CMYK"
         : mode === "rgb"
           ? "RGB"
           : palette === "custom"
-            ? "Custom palette"
+            ? start.customPalette
             : palette === "extracted"
-              ? "Colors from the image"
-              : (getPalettePreset(palette)?.name ?? palette);
+              ? start.extracted
+              : panel.palettes[palette];
   const name =
-    algorithm === "none"
-      ? "No dither"
-      : (getAlgorithm(algorithm)?.shortName ?? algorithm);
+    algorithm === "none" ? start.noDither : panel.algorithms[algorithm];
   return `${name} · ${colors}`;
 }
 
@@ -64,6 +56,9 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
   const { loadSample, loading: loadingSample } = useLoadSample();
   const { loadWork, loading: loadingWork } = useLoadWork();
   const command = useCommandKey();
+  const locale = useLocale();
+  const texts = useEditorTexts();
+  const { start } = texts;
   // Settings of their own (from a link, or tried before an image): a work
   // brings only its picture, so they see those settings on it.
   const ownSettings = !sameValue(settings, resetSettings(settings));
@@ -106,11 +101,9 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
           id="dropzone-title"
           className="font-display text-title mt-7 text-balance"
         >
-          Drop an image
+          {start.title}
         </p>
-        <p className="text-fg-muted mt-3 text-balance">
-          or paste one from the clipboard. It never leaves this browser.
-        </p>
+        <p className="text-fg-muted mt-3 text-balance">{start.text}</p>
 
         <div className="mt-7 flex items-center gap-4">
           {/* The label is the visible button; the input inside it takes
@@ -127,9 +120,9 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
             ) : (
               <Upload aria-hidden="true" />
             )}
-            {openingOwn && <span aria-hidden="true">Opening image…</span>}
+            {openingOwn && <span aria-hidden="true">{start.opening}</span>}
             <span id="dropzone-choose" className={cn(openingOwn && "sr-only")}>
-              Choose image
+              {start.choose}
             </span>
             <input
               id="image-upload"
@@ -155,42 +148,51 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
           )}
         </div>
 
-        <p id="dropzone-works" className="text-eyebrow text-fg-muted mt-12">
+        <p
+          id="dropzone-works"
+          className="text-eyebrow text-fg-muted mt-12 text-balance"
+        >
           {ownSettings
-            ? `No image handy? Try ${lookName(settings)} on a work`
-            : "No image handy? Start from a work"}
+            ? start.worksWith(lookName(settings, texts))
+            : start.works}
         </p>
         <ul
           aria-labelledby="dropzone-works"
           // One column or one row: two of the three never leave the last alone.
           className="mt-5 grid w-full gap-3 text-left @lg:grid-cols-3"
         >
-          {STARTERS.map(({ work, focus }) => (
-            <li key={work.slug} className="min-w-0">
-              <WorkButton
-                work={work}
-                focus={focus}
-                loading={loadingWork === work.slug}
-                busy={sampleBusy}
-                onClick={() => loadWork(work, { recipe: !ownSettings })}
-              />
-            </li>
-          ))}
+          {STARTERS.map(({ slug, focus }) => {
+            const work = getWork(slug)!;
+            return (
+              <li key={slug} className="min-w-0">
+                <WorkButton
+                  work={work}
+                  recipe={start.starters[slug]}
+                  focus={focus}
+                  loading={loadingWork === slug}
+                  busy={sampleBusy}
+                  onClick={() => loadWork(work, { recipe: !ownSettings })}
+                />
+              </li>
+            );
+          })}
         </ul>
         <p className="text-fg-muted mt-5 text-sm">
-          <Link href="/gallery" className={textLink}>
-            All {WORKS.length} works in the gallery
-          </Link>{" "}
-          · or try the{" "}
+          <LocaleLink locale={locale} href="/gallery" className={textLink}>
+            {start.gallery(WORKS.length)}
+          </LocaleLink>{" "}
+          {start.sample.before}{" "}
           <button
             type="button"
             onClick={() => !sampleBusy && loadSample("animated")}
             aria-disabled={sampleBusy}
             className={cn(textLink, "aria-disabled:cursor-default")}
           >
-            {loadingSample === "animated" ? "loading…" : "animated sample"}
+            {loadingSample === "animated"
+              ? start.sample.loading
+              : start.sample.name}
           </button>{" "}
-          (GIF)
+          {start.sample.after}
         </p>
       </div>
 
@@ -200,13 +202,14 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
         <span id="image-upload-description">{SUPPORTED_FORMATS_SHORT}</span>
         <span className="flex gap-x-5">
           <span id="image-upload-limit">
-            Max {MAX_IMAGE_SIZE} px
-            <span className="sr-only">: larger images are scaled down</span>
+            {start.limit(MAX_IMAGE_SIZE)}
+            <span className="sr-only">{start.limitNote}</span>
           </span>
           <span id="image-upload-privacy" className="flex items-center gap-1.5">
             <Lock aria-hidden="true" className="size-3" />
             <span>
-              Local<span className="sr-only">: nothing is uploaded</span>
+              {start.local}
+              <span className="sr-only">{start.localNote}</span>
             </span>
           </span>
         </span>
@@ -222,18 +225,22 @@ export function ImageDropzone({ isDragging }: { isDragging: boolean }) {
  */
 function WorkButton({
   work,
+  recipe,
   focus,
   loading,
   busy,
   onClick,
 }: {
   work: Work;
+  /** Its recipe in a few words. */
+  recipe: string;
   /** The crop's center, as an object-position. */
   focus: string;
   loading: boolean;
   busy: boolean;
   onClick: () => void;
 }) {
+  const { start } = useEditorTexts();
   return (
     <button
       type="button"
@@ -262,11 +269,11 @@ function WorkButton({
               aria-hidden="true"
             />
           )}
-          {loading ? "Loading…" : work.title}
+          {loading ? start.loading : work.title}
         </span>
         {/* Wraps between its parts, never inside a size like "160 × 144". */}
         <span className="text-readout text-fg-muted">
-          {work.short
+          {recipe
             .split(" · ")
             .map((part) => part.replaceAll(" ", "\u00a0"))
             .join("\u00a0· ")}

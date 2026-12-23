@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { pageUpdated, siteConfig } from "@/lib/site";
+import { LOCALES } from "@/i18n/locale";
+import { shellTexts } from "@/i18n/pages";
+import { pageUpdated, siteConfig } from "@/lib/site-config";
 
 // Search engines truncate longer snippets.
 describe("site metadata", () => {
-  it("keeps the home title and description within snippet limits", () => {
-    expect(siteConfig.title.length).toBeLessThanOrEqual(60);
-    expect(siteConfig.description.length).toBeLessThanOrEqual(160);
-  });
+  it.each(LOCALES)(
+    "fits the home and the editor in a snippet (%s)",
+    (locale) => {
+      const { title, description, editorPage } = shellTexts(locale);
+      expect(title.length).toBeLessThanOrEqual(60);
+      expect(description.length).toBeLessThanOrEqual(160);
+      expect(
+        `${editorPage.title} | ${siteConfig.name}`.length,
+      ).toBeLessThanOrEqual(60);
+      expect(editorPage.description.length).toBeLessThanOrEqual(160);
+    },
+  );
 });
 
 describe("page update dates", () => {

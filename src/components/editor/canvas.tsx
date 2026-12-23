@@ -12,11 +12,11 @@ import { flushSync } from "react-dom";
 import { useCanvasContext, type Point } from "@/contexts/canvas-context";
 import { shownResult, useEditorState } from "@/contexts/editor-context";
 import {
-  frameLabel,
   useAnimationControls,
   useAnimationPlayback,
 } from "@/hooks/use-animation-playback";
 import { useCanvasZoom } from "@/hooks/use-canvas-zoom";
+import { useEditorTexts } from "@/i18n/texts";
 import { drawPart } from "@/lib/editor/draw-part";
 import {
   canvasSide,
@@ -164,6 +164,8 @@ export function Canvas({ onStatusChange }: CanvasProps) {
   } | null>(null);
   const state = useEditorState();
   const { source, result } = state;
+  const texts = useEditorTexts();
+  const { canvas: t, playback } = texts;
   useAnimationPlayback();
   const {
     animation,
@@ -484,22 +486,17 @@ export function Canvas({ onStatusChange }: CanvasProps) {
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (isShortcut(event)) return;
     const step = event.shiftKey ? LARGE_PAN_STEP : PAN_STEP;
-    const pan = (dx: number, dy: number, direction: string) => {
+    const pan = (dx: number, dy: number, way: keyof typeof t.panned) => {
       const from = live.current.position;
       const to = panBy(dx, dy);
       const moved = to.x !== from.x || to.y !== from.y;
-      onStatusChange?.(
-        moved
-          ? `Canvas panned ${direction}.`
-          : "The image is at the edge of the view.",
-      );
+      onStatusChange?.(moved ? t.panned[way] : t.edge);
     };
-    const zoomed = (next: number | "fit") =>
-      onStatusChange?.(
-        next === "fit"
-          ? `Zoom to fit, ${formatZoom(fit)}.`
-          : `Zoom ${formatZoom(next)}.`,
-      );
+    const zoomed = (next: number | "fit") => {
+      const read = texts.panel.readout(formatZoom(next === "fit" ? fit : next));
+      const { fitted, at } = texts.zoom;
+      onStatusChange?.(next === "fit" ? fitted(read) : at(read));
+    };
 
     switch (event.key) {
       case "ArrowUp":
@@ -535,14 +532,14 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       case ".": {
         if (!animation) return;
         const next = stepFrame(event.key === "." ? 1 : -1);
-        onStatusChange?.(`${frameLabel(next, count)}.`);
+        onStatusChange?.(`${playback.frame(next + 1, count)}.`);
         break;
       }
       case "k":
       case "K":
         if (!animation) return;
         togglePlaying();
-        onStatusChange?.(playing ? "Animation paused." : "Animation playing.");
+        onStatusChange?.(playing ? playback.paused : playback.playing);
         break;
       case "[":
       case "]": {
@@ -552,7 +549,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
           Math.max(0, split + (event.key === "]" ? SPLIT_STEP : -SPLIT_STEP)),
         );
         setSplit(next);
-        onStatusChange?.(`Divider at ${Math.round(next * 100)}%.`);
+        onStatusChange?.(t.divider(Math.round(next * 100)));
         break;
       }
       default:
@@ -568,17 +565,17 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       ref={containerRef}
       id={CANVAS_ID}
       role="application"
-      aria-roledescription="interactive image canvas"
+      aria-roledescription={t.role}
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
       aria-label={
         splitting
-          ? "Split comparison canvas, original on the left"
+          ? t.split
           : repeats
-            ? "Processed image canvas, repeated as a tile"
+            ? t.tiled
             : showsResult
-              ? "Processed image canvas"
-              : "Original image canvas"
+              ? t.result
+              : t.original
       }
       aria-describedby="canvas-keyboard-instructions"
       onKeyDown={handleKeyDown}
@@ -589,14 +586,7 @@ export function Canvas({ onStatusChange }: CanvasProps) {
       className="focus-visible:ring-focus h-canvas relative min-w-0 cursor-grab touch-none overflow-hidden select-none focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset active:cursor-grabbing"
     >
       <p id="canvas-keyboard-instructions" className="sr-only">
-        Interactive image preview. Use arrow keys to pan, Shift plus arrow keys
-        to pan farther, plus or equals to zoom in and minus to zoom out. 0 fits
-        the image in the view; 1 shows it 1:1, one processed pixel per screen
-        pixel, and 2, 4 and 8 enlarge it that many times. Hold Space to see the
-        original. In split view, the left and right square brackets move the
-        divider.
-        {animation &&
-          " In an animation, comma and period step one frame back or forward, and K plays or pauses."}
+        {animation ? `${t.keys} ${t.animationKeys}` : t.keys}
       </p>
       <canvas
         ref={canvasRef}
@@ -609,8 +599,8 @@ export function Canvas({ onStatusChange }: CanvasProps) {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-3 bottom-3 flex justify-between"
         >
-          <span className={chip}>Original</span>
-          {splitting && <span className={chip}>Result</span>}
+          <span className={chip}>{texts.compare.original}</span>
+          {splitting && <span className={chip}>{texts.compare.result}</span>}
         </div>
       )}
     </div>

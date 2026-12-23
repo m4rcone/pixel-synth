@@ -2,6 +2,7 @@
 
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import { cn } from "@/lib/utils";
 import { CONTROL_PANEL_ID } from "./control-panel";
 import { HelpPopover } from "./help-popover";
@@ -30,6 +31,7 @@ export function EditorBar({
   onTogglePanel: () => void;
 }) {
   const { status } = useEditorState();
+  const { bar } = useEditorTexts();
   const PanelIcon = panelHidden ? PanelRightOpen : PanelRightClose;
   return (
     <>
@@ -52,7 +54,7 @@ export function EditorBar({
       <button
         id={PANEL_TOGGLE_ID}
         type="button"
-        aria-label="Control panel"
+        aria-label={bar.panel}
         aria-expanded={!panelHidden}
         aria-controls={CONTROL_PANEL_ID}
         aria-keyshortcuts={"Meta+\\ Control+\\"}

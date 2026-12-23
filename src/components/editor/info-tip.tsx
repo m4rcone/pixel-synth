@@ -7,6 +7,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { focusRing } from "@/components/ui/link-styles";
+import { useEditorTexts } from "@/i18n/texts";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,12 +23,13 @@ export function InfoTip({
   label: string;
   children: React.ReactNode;
 }) {
+  const { controls } = useEditorTexts();
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`About ${label.toLowerCase()}`}
+          aria-label={controls.about(label)}
           className={cn(
             // Above a slider's target, which reaches over the row before it.
             "text-fg-muted hover:text-fg-strong relative z-1 grid size-5 shrink-0 place-items-center rounded-full transition-colors",

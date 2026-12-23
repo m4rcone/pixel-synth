@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import { getAlgorithm } from "@/lib/algorithms";
 import { inkAngle, INKS, LIGHTS } from "@/lib/editor/inks";
 import { PERCENT } from "@/lib/editor/readouts";
@@ -27,13 +28,14 @@ function InkSwatches({
 }: {
   id: string;
   label: string;
-  inks: readonly { id: string; name: string; color: string; offset: number }[];
+  inks: readonly { id: string; color: string; offset: number }[];
   /** As many columns as inks. */
   columns: string;
   /** What the inks do, behind the info button. */
   children: ReactNode;
 }) {
   const { settings } = useEditorState();
+  const { color: t, inks: names, panel } = useEditorTexts();
   const screens = hasScreen(settings);
   return (
     <div className="flex flex-col gap-2">
@@ -52,11 +54,13 @@ function InkSwatches({
               style={{ background: ink.color }}
             />
             <span className="text-readout text-fg-muted flex flex-col">
-              {ink.name}
+              {names[ink.id]}
               {screens && (
                 <span>
-                  <span className="sr-only">screen at </span>
-                  {inkAngle(settings.screen.angle, ink.offset)}°
+                  <span className="sr-only">{t.screenAt}</span>
+                  {panel.readout(
+                    `${inkAngle(settings.screen.angle, ink.offset)}°`,
+                  )}
                 </span>
               )}
             </span>
@@ -74,6 +78,7 @@ function InkSwatches({
 export function CmykControls() {
   const { status, settings } = useEditorState();
   const { update, commit } = useEditorActions();
+  const { color: t, panel } = useEditorTexts();
   const disabled = status === "empty";
   const apply = status === "ready" ? commit : update;
   const setBlack = (set: typeof update, black: number) =>
@@ -83,17 +88,15 @@ export function CmykControls() {
     <div className="flex flex-col gap-4">
       <InkSwatches
         id="cmyk-inks"
-        label="Inks"
+        label={t.inks}
         inks={INKS}
         columns="grid-cols-4"
       >
-        Each ink is dithered on its own, then overprinted on white paper.
-        {hasScreen(settings) &&
-          " The screen angle sets black; the other inks keep the classic 30° and 45° offsets, so the screens form rosettes instead of moiré."}
+        {hasScreen(settings) ? `${t.inksInfo} ${t.inksAngles}` : t.inksInfo}
       </InkSwatches>
       <SliderField
         id="cmyk-black"
-        label="Black ink"
+        label={panel.blackInk}
         value={settings.color.black}
         defaultValue={DEFAULT_SETTINGS.color.black}
         min={0}
@@ -103,7 +106,7 @@ export function CmykControls() {
         readout={PERCENT}
         onChange={(black) => setBlack(update, black)}
         onCommit={(black) => setBlack(apply, black)}
-        info="How much of the gray that cyan, magenta and yellow share prints in black instead. 0% prints no black."
+        info={t.blackInfo}
       />
     </div>
   );
@@ -115,17 +118,15 @@ export function CmykControls() {
  */
 export function RgbControls() {
   const { settings } = useEditorState();
+  const { color: t } = useEditorTexts();
   return (
     <InkSwatches
       id="rgb-lights"
-      label="Lights"
+      label={t.lights}
       inks={LIGHTS}
       columns="grid-cols-3"
     >
-      Red, green and blue are dithered each on its own, then added up on black,
-      the way a screen makes its colors: eight in all.
-      {hasScreen(settings) &&
-        " The screen angle sets green; red and blue sit 30° to either side, so the screens form rosettes instead of moiré."}
+      {hasScreen(settings) ? `${t.lightsInfo} ${t.lightsAngles}` : t.lightsInfo}
     </InkSwatches>
   );
 }

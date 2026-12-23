@@ -3,6 +3,7 @@
 
 import { usePathname } from "next/navigation";
 import { ViewTransition } from "react";
+import { englishPath } from "@/i18n/paths";
 
 /**
  * Dissolves the next page in through a 4×4 Bayer mask on navigation (the
@@ -25,7 +26,11 @@ export function PageTransition({
 }) {
   const pathname = usePathname();
   const key =
-    by === "page" ? pathname : pathname === "/" ? "landing" : "studio";
+    by === "page"
+      ? pathname
+      : englishPath(pathname) === "/"
+        ? "landing"
+        : "studio";
 
   return (
     <ViewTransition

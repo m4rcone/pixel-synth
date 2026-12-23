@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
+import type { Locale } from "@/i18n/locale";
 
 /**
  * The top of a page about one thing: what it is and how to try it on the
@@ -7,6 +8,7 @@ import { PageBreadcrumb } from "@/components/page-breadcrumb";
  * page's edge. On a phone the picture comes first.
  */
 export function Cover({
+  locale,
   trail,
   page,
   heading,
@@ -15,6 +17,7 @@ export function Cover({
   note,
   children,
 }: {
+  locale: Locale;
   trail: { label: string; href: string }[];
   /** The page's name at the end of its trail. */
   page: string;
@@ -31,7 +34,7 @@ export function Cover({
     <header className="lg:pl-page lg:grid lg:grid-cols-12 lg:gap-x-6">
       <div className="lg:order-last lg:col-span-7">{children}</div>
       <div className="max-lg:px-page flex flex-col gap-8 pt-5 lg:col-span-5 lg:justify-between lg:pt-8 lg:pr-10 lg:pb-14">
-        <PageBreadcrumb trail={trail} page={page} />
+        <PageBreadcrumb locale={locale} trail={trail} page={page} />
         <div className="flex flex-col gap-6">
           <h1
             tabIndex={-1}

@@ -1,13 +1,16 @@
-import Link from "next/link";
-import type { FaqEntry, FaqPart } from "@/lib/faq";
-
+import { LocaleLink } from "@/components/locale-link";
 import { focusRing, textLink } from "@/components/ui/link-styles";
+import type { Locale } from "@/i18n/locale";
+import { shellTexts } from "@/i18n/pages";
+import type { FaqEntry, FaqPart } from "@/lib/faq";
 
 /** Collapsible questions; build the FAQPage data from the same entries. */
 export function FaqList({
+  locale,
   faq,
   className = "max-w-3xl",
 }: {
+  locale: Locale;
   faq: FaqEntry[];
   className?: string;
 }) {
@@ -26,7 +29,7 @@ export function FaqList({
             </span>
           </summary>
           <p className="text-fg-muted mb-6 max-w-2xl pr-10 leading-relaxed">
-            <RichText parts={entry.answer} />
+            <RichText locale={locale} parts={entry.answer} />
           </p>
         </details>
       ))}
@@ -34,8 +37,17 @@ export function FaqList({
   );
 }
 
-/** Text with inline links; absolute URLs open in a new tab. */
-export function RichText({ parts }: { parts: FaqPart[] }) {
+/**
+ * Text with inline links, to the site's pages by their English addresses;
+ * absolute URLs open in a new tab.
+ */
+export function RichText({
+  locale,
+  parts,
+}: {
+  locale: Locale;
+  parts: FaqPart[];
+}) {
   return parts.map((part, index) =>
     typeof part === "string" ? (
       part
@@ -48,12 +60,17 @@ export function RichText({ parts }: { parts: FaqPart[] }) {
         className={textLink}
       >
         {part.text}
-        <span className="sr-only"> (opens in a new tab)</span>
+        <span className="sr-only"> {shellTexts(locale).newTab}</span>
       </a>
     ) : (
-      <Link key={index} href={part.href} className={textLink}>
+      <LocaleLink
+        key={index}
+        locale={locale}
+        href={part.href}
+        className={textLink}
+      >
         {part.text}
-      </Link>
+      </LocaleLink>
     ),
   );
 }

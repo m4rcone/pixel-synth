@@ -5,6 +5,7 @@ import { RotateCcw } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import {
   DECIMALS,
   numberIn,
@@ -63,9 +64,10 @@ export function SliderField({
 }: SliderFieldProps) {
   const { committed } = useEditorState();
   const { joinSteps } = useEditorActions();
+  const { controls, panel } = useEditorTexts();
   const isDefault = value === defaultValue;
   const labelId = `${id}-label`;
-  const shown = readout.show(value);
+  const shown = panel.readout(readout.show(value));
   // A value typed over the readout.
   const [draft, setDraft] = useState<Draft | null>(null);
   // What was set before each of the last two presses: the first click of a
@@ -79,7 +81,7 @@ export function SliderField({
   /** On the knob, Enter opens the readout as a field, and so does a digit. */
   function openField(event: KeyboardEvent) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === "Enter") setDraft(draftOf(shown));
+    if (event.key === "Enter") setDraft(draftOf(shown, panel.readout));
     else if (/^[\d.,-]$/.test(event.key)) {
       setDraft({ text: event.key, selected: false });
     } else return;
@@ -109,7 +111,7 @@ export function SliderField({
               // The button goes with the change: the knob takes its focus.
               focusKnob();
             }}
-            aria-label={`Reset ${label.toLowerCase()} to default`}
+            aria-label={controls.reset(label)}
             // Above the slider's target, which reaches over this row.
             className="text-fg-muted hover:text-fg-strong hover:bg-hover focus-visible:outline-focus relative z-1 grid size-6 place-items-center rounded-md transition-colors focus-visible:outline-2"
           >

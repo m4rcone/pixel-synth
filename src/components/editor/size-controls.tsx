@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import {
   clampPrintWidth,
   convertPrint,
@@ -37,11 +38,7 @@ function startingPrint(): PrintSize {
   return imperial ? { width: 8, unit: "in" } : { width: 200, unit: "mm" };
 }
 
-const TILES: { value: TileMode; label: string }[] = [
-  { value: "off", label: "Off" },
-  { value: "repeat", label: "Repeat" },
-  { value: "mirror", label: "Mirror" },
-];
+const TILES: TileMode[] = ["off", "repeat", "mirror"];
 
 /**
  * The Size section: the pixels the image is dithered at, typed or slid, then
@@ -50,6 +47,7 @@ const TILES: { value: TileMode; label: string }[] = [
 export function SizeControls() {
   const { status, source, settings, print } = useEditorState();
   const { update, commit } = useEditorActions();
+  const { panel, size: t } = useEditorTexts();
   const disabled = status === "empty";
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
@@ -78,7 +76,7 @@ export function SizeControls() {
     <div className="flex flex-col gap-4">
       <SliderField
         id="output-scale"
-        label="Output size"
+        label={panel.outputSize}
         value={resolveScale(settings.scale, image)}
         defaultValue={resolveScale(null, image)}
         min={MIN_SCALE}
@@ -92,7 +90,7 @@ export function SizeControls() {
           size
             ? {
                 id: "output-width",
-                sliderName: "Scale",
+                sliderName: t.scale,
                 input: (
                   <WidthField
                     width={size.width}
@@ -110,7 +108,7 @@ export function SizeControls() {
       />
 
       <Fold
-        title="Tile and print size"
+        title={t.more}
         changed={Number(settings.tile !== "off") + Number(print !== null)}
       >
         <TileControls
@@ -142,33 +140,24 @@ function TileControls({
     asked &&
     (size.width !== asked.width || size.height !== asked.height);
   const period = tilePeriod(settings);
+  const { size: t } = useEditorTexts();
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex h-6 items-center gap-1.5">
-        <span className="text-label text-fg-muted">Seamless tile</span>
-        <InfoTip label="Seamless tile">
-          Makes the result a tile that repeats side by side without a seam, for
-          fabric, wrapping paper or a background. Repeat is for an image whose
-          edges already meet; Mirror lays out four mirrored copies, so any image
-          does. Patterns close on the tile, screens turn a little to fit, and
-          the canvas shows it repeated.
-        </InfoTip>
+        <span className="text-label text-fg-muted">{t.tile}</span>
+        <InfoTip label={t.tile}>{t.tileInfo}</InfoTip>
       </div>
       <Segmented
-        label="Seamless tile"
-        options={TILES}
+        label={t.tile}
+        options={TILES.map((value) => ({ value, label: t.tiles[value] }))}
         value={settings.tile}
         onChange={onChange}
         disabled={disabled}
       />
       {fitted && (
         <p id="tile-readout" className="text-hint text-fg-muted">
-          {size.width} × {size.height} px: whole{" "}
-          {drawsCharacters(settings.algorithm)
-            ? "characters"
-            : `${period.width} × ${period.height} px patterns`}
-          , so they meet at the edges.
+          {t.fitted(size, drawsCharacters(settings.algorithm) ? null : period)}
         </p>
       )}
     </div>
@@ -185,6 +174,7 @@ function PrintControls() {
   const disabled = status === "empty";
   const size = source ? renderSize(source.pixels, settings) : null;
   const dot = size && print ? pixelMm(size.width, print) : null;
+  const { panel, size: t } = useEditorTexts();
 
   return (
     <div className="flex flex-col gap-3">
@@ -198,13 +188,9 @@ function PrintControls() {
           }
         />
         <Label htmlFor="print-size" className="text-label text-fg-muted">
-          Print size
+          {t.print}
         </Label>
-        <InfoTip label="Print size">
-          The width the image prints at. PNG, plates and SVG exports carry it,
-          so layout, RIP and laser software open them at that size. The pixels
-          stay the same: a larger print makes each one larger.
-        </InfoTip>
+        <InfoTip label={t.print}>{t.printInfo}</InfoTip>
       </div>
 
       {print && (
@@ -214,7 +200,7 @@ function PrintControls() {
               htmlFor="print-width"
               className="text-label text-fg-muted mr-auto"
             >
-              Width
+              {t.width}
             </Label>
             <PrintWidthField
               print={print}
@@ -222,12 +208,12 @@ function PrintControls() {
               onCommit={(width) => setPrint({ ...print, width })}
             />
             <Segmented
-              label="Unit"
+              label={t.unit}
               className="w-auto"
               value={print.unit}
               options={PRINT_UNITS.map((unit) => ({
                 value: unit,
-                label: unit,
+                label: t.units[unit],
               }))}
               onChange={(unit: PrintUnit) =>
                 setPrint(convertPrint(print, unit))
@@ -237,15 +223,16 @@ function PrintControls() {
           </div>
           {size && dot !== null && (
             <p id="print-readout" className="text-readout text-fg-muted">
-              {print.width} × {printHeight(size, print)} {print.unit} · one
-              pixel is {formatMm(dot)}
+              {panel.readout(
+                `${print.width} × ${printHeight(size, print)} ${t.units[print.unit]}`,
+              )}
+              {" · "}
+              {t.onePixel(panel.readout(formatMm(dot)))}
             </p>
           )}
           {dot !== null && dot < MIN_DOT_MM && (
             <p className="text-hint text-fg-muted">
-              Fine on paper. On film, mesh or a transfer, marks under{" "}
-              {formatMm(MIN_DOT_MM)} may not hold: lower the output size or
-              print larger.
+              {t.tooFine(panel.readout(formatMm(MIN_DOT_MM)))}
             </p>
           )}
         </>

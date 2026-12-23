@@ -1,12 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { EDITOR } from "@/i18n/en/editor";
+import { EDITOR as EDITOR_PT_BR } from "@/i18n/pt-br/editor";
 import {
   decodeSize,
+  ImageLoadError,
+  loadErrorMessage,
   MAX_IMAGE_SIZE,
   sameShape,
   SUPPORTED_FORMAT_NAMES,
   SUPPORTED_FORMATS_SHORT,
   SUPPORTED_IMAGE_TYPES,
-  tooLargeMessage,
 } from "../load-image";
 
 describe("supported formats", () => {
@@ -59,8 +62,44 @@ describe("decoding large images", () => {
   });
 
   it("says what to do when the device can't hold one", () => {
-    expect(tooLargeMessage("pano.jpg", { width: 30000, height: 8000 })).toBe(
+    const size = { width: 30000, height: 8000 };
+    expect(EDITOR.problems.tooLarge("pano.jpg", size, 4000)).toBe(
       "“pano.jpg” is too large to open on this device (30,000 × 8,000 pixels). Reduce it to 4,000 pixels on its longest side and try again.",
     );
+    expect(EDITOR_PT_BR.problems.tooLarge("pano.jpg", size, 4000)).toBe(
+      "“pano.jpg” é grande demais para abrir neste dispositivo (30.000 × 8.000 pixels). Reduza para 4.000 pixels no lado maior e tente de novo.",
+    );
+  });
+});
+
+describe("an image that can't be opened", () => {
+  it("says why in the page's language", () => {
+    const error = new ImageLoadError((t) => t.svg("logo.svg"));
+    expect(
+      [EDITOR, EDITOR_PT_BR].map(({ problems }) =>
+        loadErrorMessage(error, problems, problems.other),
+      ),
+    ).toEqual([
+      "SVG files aren’t supported. Export “logo.svg” as PNG and try again.",
+      "Arquivos SVG não são aceitos. Exporte “logo.svg” como PNG e tente de novo.",
+    ]);
+  });
+
+  it("names every format the editor opens", () => {
+    const { notAnImage } = EDITOR.problems;
+    expect(notAnImage("notes.txt", SUPPORTED_FORMAT_NAMES)).toBe(
+      "“notes.txt” is not an image. Choose a PNG, JPEG, WebP, GIF, AVIF or BMP file.",
+    );
+  });
+
+  it("falls back to what was being done, and logs an error it didn't expect", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = new TypeError("Failed to fetch");
+    const { problems } = EDITOR;
+    expect(loadErrorMessage(error, problems, problems.sample)).toBe(
+      "Couldn’t load the sample image. Check your connection and try again.",
+    );
+    expect(log).toHaveBeenCalledWith(error);
+    log.mockRestore();
   });
 });

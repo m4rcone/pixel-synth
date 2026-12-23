@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
+import { useSiteTexts } from "@/i18n/texts";
 
 /**
  * A titled row of works wider than the page: swiped or scrolled sideways,
@@ -23,6 +24,7 @@ export function Strip({
   const list = useRef<HTMLUListElement>(null);
   const [more, setMore] = useState({ before: false, after: false });
   const reducedMotion = usePrefersReducedMotion();
+  const t = useSiteTexts().strip;
 
   useEffect(() => {
     const row = list.current;
@@ -61,7 +63,7 @@ export function Strip({
             <Button
               variant="outline"
               size="icon-lg"
-              aria-label="Previous works"
+              aria-label={t.back}
               aria-disabled={!more.before}
               className="aria-disabled:opacity-40"
               onClick={() => go(-1)}
@@ -71,7 +73,7 @@ export function Strip({
             <Button
               variant="outline"
               size="icon-lg"
-              aria-label="More works"
+              aria-label={t.on}
               aria-disabled={!more.after}
               className="aria-disabled:opacity-40"
               onClick={() => go(1)}

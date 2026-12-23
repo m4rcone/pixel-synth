@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { CrispPicture } from "@/components/crisp-picture";
+import { LocaleLink } from "@/components/locale-link";
 import { focusRing, textLink } from "@/components/ui/link-styles";
+import { useLocale } from "@/i18n/texts";
 import { pictureLoaded } from "@/lib/picture-url";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +36,7 @@ export function AlgorithmIndex({
   families,
   size,
   swatches,
+  open,
   children,
 }: {
   families: IndexFamily[];
@@ -42,9 +44,12 @@ export function AlgorithmIndex({
   size: { width: number; height: number };
   /** The sprite of gray ramps, one per algorithm. */
   swatches: { src: string; width: number; height: number };
+  /** What the link to the editor says. */
+  open: string;
   /** The title, above the portrait. */
   children?: ReactNode;
 }) {
+  const locale = useLocale();
   const entries = families.flatMap((family) => family.entries);
   const [active, setActive] = useState(entries[0].slug);
   // The portrait follows once its picture is here, so none flashes empty.
@@ -105,9 +110,13 @@ export function AlgorithmIndex({
                 {shown.origin}
               </span>
             </span>
-            <Link href={shown.tryHref} className={cn(textLink, "text-sm")}>
-              Open in the editor
-            </Link>
+            <LocaleLink
+              locale={locale}
+              href={shown.tryHref}
+              className={cn(textLink, "text-sm")}
+            >
+              {open}
+            </LocaleLink>
           </figcaption>
         </figure>
       </div>
@@ -128,36 +137,44 @@ export function AlgorithmIndex({
                   data-algorithm={entry.slug}
                   className="border-line border-t"
                 >
-                  <Link
+                  <LocaleLink
+                    locale={locale}
                     href={`/algorithms/${entry.slug}`}
+                    note="none"
                     onPointerEnter={(event) =>
                       event.pointerType === "mouse" && look(entry)
                     }
                     onFocus={() => look(entry)}
                     className={cn(
-                      "group flex h-12 items-center gap-4 transition-colors",
+                      // One line tall: on a narrow phone, a year with no room
+                      // beside a long name falls to a second one, unseen.
+                      "group flex h-12 flex-wrap justify-between gap-x-4 overflow-hidden transition-colors",
                       active === entry.slug ? "text-fg" : "text-fg-muted",
                       focusRing,
                     )}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "pixelated h-6 w-12 shrink-0 transition-opacity",
-                        active !== entry.slug && "opacity-60",
-                      )}
-                      style={{
-                        backgroundImage: `url(${swatches.src})`,
-                        backgroundPositionY: -entry.swatch * swatches.height,
-                      }}
-                    />
-                    <span className="font-display text-heading truncate">
-                      {entry.name}
+                    <span className="flex h-12 max-w-full items-center gap-4">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "pixelated h-6 w-12 shrink-0 transition-opacity",
+                          active !== entry.slug && "opacity-60",
+                        )}
+                        style={{
+                          backgroundImage: `url(${swatches.src})`,
+                          backgroundPositionY: -entry.swatch * swatches.height,
+                        }}
+                      />
+                      <span className="font-display text-heading truncate">
+                        {entry.name}
+                      </span>
                     </span>
                     {entry.year && (
-                      <span className="text-readout ml-auto">{entry.year}</span>
+                      <span className="text-readout flex h-12 items-center whitespace-nowrap">
+                        {entry.year}
+                      </span>
                     )}
-                  </Link>
+                  </LocaleLink>
                 </li>
               ))}
             </ul>

@@ -462,7 +462,7 @@ export const PRINT: Figure = {
   patch: getWork("hot-air-balloon")!.patch,
 };
 
-/** One of the print's plates, in its ink on white, by the ink's name. */
+/** One of the print's plates, in its ink on white, by its ink. */
 export const printPlate = (ink: string) =>
   `/figures/print-${ink.toLowerCase()}.png`;
 
@@ -497,6 +497,7 @@ export function printFiles() {
     zip,
     composite: `${prefix}-composite.png`,
     plates: list.map((plate, n) => ({
+      id: plate.id,
       name: plate.name,
       color: plate.color,
       file: `${prefix}-${String(n + 1).padStart(digits, "0")}-${inkFileId(plate)}.png`,

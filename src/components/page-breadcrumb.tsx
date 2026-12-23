@@ -1,23 +1,28 @@
 import { Fragment } from "react";
-import Link from "next/link";
+import { LocaleLink } from "@/components/locale-link";
 import { focusRing } from "@/components/ui/link-styles";
+import type { Locale } from "@/i18n/locale";
+import { shellTexts } from "@/i18n/pages";
 import { cn } from "@/lib/utils";
 
 /** Where a detail page sits: its catalog (and section), then the page. */
 export function PageBreadcrumb({
+  locale,
   trail,
   page,
 }: {
+  locale: Locale;
   trail: { label: string; href: string }[];
   page: string;
 }) {
   return (
-    <nav aria-label="Breadcrumb">
+    <nav aria-label={shellTexts(locale).breadcrumb}>
       <ol className="text-ui text-fg-muted flex flex-wrap items-center gap-x-2 gap-y-1">
         {trail.map(({ label, href }) => (
           <Fragment key={href}>
             <li>
-              <Link
+              <LocaleLink
+                locale={locale}
                 href={href}
                 className={cn(
                   "hover:text-fg-strong rounded-sm transition-colors",
@@ -25,7 +30,7 @@ export function PageBreadcrumb({
                 )}
               >
                 {label}
-              </Link>
+              </LocaleLink>
             </li>
             <li aria-hidden="true">/</li>
           </Fragment>

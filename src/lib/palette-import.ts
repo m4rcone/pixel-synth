@@ -21,7 +21,8 @@ export type PaletteImport =
       /** Distinct colors found, before the MAX_PALETTE_COLORS cut. */
       found: number;
     }
-  | { ok: false; error: string };
+  /** Too few colors for a palette: none, or one. */
+  | { ok: false; found: number };
 
 /** File types the import accepts, for a file input's `accept`. */
 export const PALETTE_FILE_TYPES = ".hex,.gpl,.pal,.txt,text/plain";
@@ -51,13 +52,7 @@ export function parsePalette(text: string): PaletteImport {
 
   const colors = [...new Set(found)];
   if (colors.length < MIN_PALETTE_COLORS) {
-    return {
-      ok: false,
-      error:
-        colors.length === 0
-          ? "No colors found. Paste hex codes, or open a HEX, GPL, PAL or Paint.NET TXT palette file."
-          : `Only 1 color found. A palette needs at least ${MIN_PALETTE_COLORS}.`,
-    };
+    return { ok: false, found: colors.length };
   }
   return {
     ok: true,

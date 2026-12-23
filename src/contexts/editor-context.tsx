@@ -19,7 +19,6 @@ import {
   editorReducer,
   initialEditorState,
   loadedSettings,
-  RENDER_FAILED,
   updatedSettings,
   type EditorState,
   type NextLoadSettings,
@@ -27,6 +26,7 @@ import {
   type SettingsUpdate,
   type Step,
 } from "@/contexts/editor-reducer";
+import { useStudioTexts } from "@/i18n/texts";
 import { canvasSize } from "@/lib/canvas-size";
 import type { Crop } from "@/lib/editor/crop";
 import { sameValue } from "@/lib/editor/history";
@@ -50,7 +50,6 @@ export {
   currentFrames,
   frameResult,
   isFrameCurrent,
-  RENDER_FAILED,
   resetSettings,
   shownResult,
   type EditorStatus,
@@ -68,8 +67,8 @@ type EditorActions = {
    * fetches it, so a sample counts as requested from the click. `recipe`:
    * settings the image comes with (a gallery work's), unless a preset is
    * waiting for the next image; `whole`: it opens at its own size, not at
-   * one made for the screen. Throws an ImageLoadError with a user-facing
-   * message.
+   * one made for the screen. Throws an ImageLoadError, which says
+   * why, for an image that can't be opened.
    */
   openImage: (
     file: File | (() => Promise<File>),
@@ -208,6 +207,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   const nextLoad = useRef<NextLoadSettings | null>(null);
   const { frame, setFrame, setPlaying, resetView } = useCanvasContext();
   const toast = useToast();
+  const t = useStudioTexts();
   // The image a replacement took the place of, kept open while a toast
   // offers it back: undo covers settings, and a pasted image may have been
   // the only copy.
@@ -330,11 +330,9 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       replaced.current = {
         ...held,
         dismiss: toast({
-          message: brought
-            ? "Image and settings replaced."
-            : "Image replaced. The settings stay.",
+          message: brought ? t.imageAndSettingsReplaced : t.imageReplaced,
           action: {
-            label: "Undo",
+            label: t.undo,
             onClick: () => {
               if (replaced.current?.image !== held.image) return;
               if (!sameImage(sourceRef.current, held.by)) return;
@@ -439,7 +437,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         return getRenderer().exportGif(settings, animation, factor, onProgress);
       },
     };
-  }, [getRenderer, closeSource, setFrame, setPlaying, resetView, toast]);
+  }, [getRenderer, closeSource, setFrame, setPlaying, resetView, toast, t]);
 
   const {
     renderRequest,
@@ -608,7 +606,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         latestPreview.current += 1;
         dispatch({
           type: "renderFailed",
-          error: RENDER_FAILED,
+          error: t.renderFailed,
         });
       }
     };

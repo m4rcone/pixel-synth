@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEditorState } from "@/contexts/editor-context";
-import { inStudio } from "@/lib/nav";
+import { useStudioTexts } from "@/i18n/texts";
+import { keepsWork } from "@/lib/nav";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,15 +47,18 @@ const holdableNavigation = () =>
  * Pages of the studio share the editor's state (its providers live in their
  * layout), so moving between them asks nothing. Three ways out drop it:
  *
- * - a link to another page of the site (the logo, Privacy);
+ * - a link to another page of the site (the logo, Privacy), or to the same
+ *   one in another language, which is a document of its own;
  * - the browser's Back and Forward to one, where a page can hold them (see
  *   {@link holdableNavigation}; elsewhere they leave unasked);
  * - reload, tab close and other sites, where only the browser can ask, in
  *   its own words (`returnValue` is still needed for it to ask everywhere).
  */
 export function UnsavedChangesGuard() {
+  const t = useStudioTexts().leave;
   const { unsaved } = useEditorState();
   const router = useRouter();
+  const here = usePathname();
   // The way out on hold while the question is open.
   const [open, setOpen] = useState(false);
   const leave = useRef<(() => void) | null>(null);
@@ -85,8 +89,11 @@ export function UnsavedChangesGuard() {
       const link = followedLink(event);
       if (!link) return;
       const { origin, pathname, search, hash } = new URL(link.href);
-      if (origin !== window.location.origin || inStudio(pathname)) return;
+      if (origin !== window.location.origin || keepsWork(here, pathname)) {
+        return;
+      }
       event.preventDefault();
+      // To a page in another language, the router loads the document.
       ask(link, () => router.push(`${pathname}${search}${hash}`));
     };
 
@@ -96,7 +103,7 @@ export function UnsavedChangesGuard() {
       const { key, url, sameDocument } = event.destination;
       // Out of this document, the browser asks.
       if (!event.cancelable || !sameDocument) return;
-      if (inStudio(new URL(url).pathname)) return;
+      if (keepsWork(here, new URL(url).pathname)) return;
       event.preventDefault();
       ask(document.activeElement, () => navigation?.traverseTo(key));
     };
@@ -109,7 +116,7 @@ export function UnsavedChangesGuard() {
       document.removeEventListener("click", onClick, true);
       navigation?.removeEventListener("navigate", onNavigate);
     };
-  }, [unsaved, router]);
+  }, [unsaved, router, here]);
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
@@ -122,14 +129,11 @@ export function UnsavedChangesGuard() {
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Leaving discards the image and all its adjustments. Export the image
-            first to keep the result.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t.title}</AlertDialogTitle>
+          <AlertDialogDescription>{t.text}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Stay</AlertDialogCancel>
+          <AlertDialogCancel>{t.stay}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={() => {
@@ -137,7 +141,7 @@ export function UnsavedChangesGuard() {
               leave.current?.();
             }}
           >
-            Leave
+            {t.leave}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import Script from "next/script";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { LocaleLink } from "@/components/locale-link";
 import { LogoMark } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { textLink } from "@/components/ui/link-styles";
+import { useSiteTexts } from "@/i18n/texts";
 import { cn } from "@/lib/utils";
 import { GA_MEASUREMENT_ID } from "@/lib/analytics";
 
@@ -150,6 +151,7 @@ gtag('config', '${GA_MEASUREMENT_ID}');`}
 }
 
 function ConsentBanner({ reopened }: { reopened: boolean }) {
+  const { consent: t, locale } = useSiteTexts();
   const firstButton = useRef<HTMLButtonElement>(null);
 
   // Opened on request (not on page load): take focus to the choice.
@@ -164,25 +166,22 @@ function ConsentBanner({ reopened }: { reopened: boolean }) {
     >
       <h2 id="consent-title" className="text-label flex items-center gap-2.5">
         <LogoMark className="size-4" />
-        Analytics cookies
+        {t.title}
       </h2>
-      <p className="text-fg-muted text-sm leading-relaxed">
-        PixelSynth uses Google Analytics cookies to count visits and see which
-        pages and tools are used. Your images never leave your device either
-        way.
-      </p>
+      <p className="text-fg-muted text-sm leading-relaxed">{t.text}</p>
       {/* Two equal choices: neither is the filled one. The privacy link sits
           left of them, and under them on phones. */}
       <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
-        <Link
+        <LocaleLink
+          locale={locale}
           href="/privacy"
           className={cn(
             textLink,
             "text-sm max-sm:order-last max-sm:self-center",
           )}
         >
-          Privacy
-        </Link>
+          {t.privacy}
+        </LocaleLink>
         <div className="flex gap-2">
           <Button
             ref={firstButton}
@@ -191,7 +190,7 @@ function ConsentBanner({ reopened }: { reopened: boolean }) {
             className="max-sm:flex-1"
             onClick={() => choose("denied")}
           >
-            Decline
+            {t.decline}
           </Button>
           <Button
             size="sm"
@@ -199,7 +198,7 @@ function ConsentBanner({ reopened }: { reopened: boolean }) {
             className="max-sm:flex-1"
             onClick={() => choose("granted")}
           >
-            Accept
+            {t.accept}
           </Button>
         </div>
       </div>
@@ -209,13 +208,14 @@ function ConsentBanner({ reopened }: { reopened: boolean }) {
 
 /** Footer control that reopens the banner. */
 export function CookieSettingsButton({ className }: { className?: string }) {
+  const { settings } = useSiteTexts().consent;
   return (
     <button
       type="button"
       className={className}
       onClick={(event) => openConsentSettings(event.currentTarget)}
     >
-      Cookie settings
+      {settings}
     </button>
   );
 }

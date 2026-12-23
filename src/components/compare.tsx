@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import Image from "next/image";
 import { crispFill, type Focus } from "@/components/crisp-picture";
+import { useSiteTexts } from "@/i18n/texts";
 import { pictureUrl } from "@/lib/picture-url";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +49,7 @@ export function Compare({
   /** The box's size. */
   className?: string;
 }) {
+  const t = useSiteTexts().compare;
   const box = useRef<HTMLDivElement>(null);
   const [split, setSplit] = useState(start);
   const [dragging, setDragging] = useState(false);
@@ -93,7 +95,7 @@ export function Compare({
         style={style}
       />
       <span aria-hidden="true" className={cn(chip, "right-3 lg:right-4")}>
-        Result
+        {t.result}
       </span>
       <div
         className="absolute inset-0"
@@ -111,7 +113,7 @@ export function Compare({
           style={style}
         />
         <span aria-hidden="true" className={cn(chip, "left-3 lg:left-4")}>
-          Original
+          {t.original}
         </span>
       </div>
       <Divider split={split} onChange={setSplit} />
@@ -128,6 +130,8 @@ export function Divider({
   split: number;
   onChange: (split: number) => void;
 }) {
+  const t = useSiteTexts().compare;
+
   function press(event: KeyboardEvent) {
     const to: Record<string, number> = {
       ArrowLeft: split - STEP,
@@ -150,11 +154,11 @@ export function Divider({
       <button
         type="button"
         role="slider"
-        aria-label="Compare with the original"
+        aria-label={t.label}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(split)}
-        aria-valuetext={`${Math.round(split)}% original`}
+        aria-valuetext={t.value(Math.round(split))}
         onKeyDown={press}
         className="focus-visible:outline-focus pointer-events-auto absolute top-1/2 left-1/2 grid size-9 -translate-1/2 cursor-ew-resize place-items-center rounded-full outline-none focus-visible:outline-2"
       >

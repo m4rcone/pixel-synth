@@ -22,8 +22,9 @@ import {
   type Figure,
   type PresetId,
 } from "@/lib/figures";
+import { LOCALES } from "@/i18n/locale";
 import { hungPicture } from "@/lib/gallery-wall";
-import { NOT_FOUND } from "@/lib/not-found";
+import { NOT_FOUND, notFoundPicture } from "@/lib/not-found";
 import { PALETTE_GUIDES } from "@/lib/palette-guides";
 import { getPalettePreset } from "@/lib/palettes";
 import { ANIMATED_SAMPLE, SAMPLE_IMAGE } from "@/lib/samples";
@@ -185,9 +186,12 @@ describe("the pages' pictures", () => {
     }
   });
 
-  it("has the 404's picture, and the scenes it is drawn from", () => {
+  it("has the 404's picture in each language, and the scenes it is drawn from", () => {
     for (const cut of NOT_FOUND) {
-      expect(imageSize(cut.src), cut.id).toEqual(size(cut));
+      for (const locale of LOCALES) {
+        const src = notFoundPicture(cut.id, locale);
+        expect(imageSize(src), src).toEqual(size(cut));
+      }
       const scene = join(
         process.cwd(),
         "src/assets/not-found",
@@ -197,17 +201,20 @@ describe("the pages' pictures", () => {
     }
   });
 
-  it("has the photographs of the editor at their sizes", () => {
-    const { desktop, phone } = EDITOR_SHOTS;
+  it("has the photographs of the editor at their sizes, in each language", () => {
     const twice = ({ width, height }: { width: number; height: number }) => ({
       width: width * 2,
       height: height * 2,
     });
-    expect(imageSize(desktop.src)).toEqual(size(desktop));
-    expect(imageSize(desktop.src2x)).toEqual(twice(desktop));
-    expect(imageSize(phone.src)).toEqual(twice(phone));
-    expect(filesIn("/editor").sort()).toEqual(
-      [desktop.src, desktop.src2x, phone.src].sort(),
+    const files = LOCALES.flatMap((locale) => {
+      const { desktop, phone } = EDITOR_SHOTS[locale];
+      expect(imageSize(desktop.src)).toEqual(size(desktop));
+      expect(imageSize(desktop.src2x)).toEqual(twice(desktop));
+      expect(imageSize(phone.src)).toEqual(twice(phone));
+      return [desktop.src, desktop.src2x, phone.src];
+    });
+    expect([...filesIn("/editor"), ...filesIn("/editor/pt-br")].sort()).toEqual(
+      files.sort(),
     );
   });
 });

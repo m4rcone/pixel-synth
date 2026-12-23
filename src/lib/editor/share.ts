@@ -331,9 +331,13 @@ export function decodeSettings(code: string): SharedSettings | null {
   return { settings, custom };
 }
 
-/** Full link to the editor with these settings. */
-export function settingsUrl(origin: string, settings: EditorSettings) {
-  const url = new URL("/editor", origin);
+/** Full link to the editor, at its address, with these settings. */
+export function settingsUrl(
+  origin: string,
+  settings: EditorSettings,
+  editor = "/editor",
+) {
+  const url = new URL(editor, origin);
   url.searchParams.set(SHARE_PARAM, encodeSettings(settings));
   return url.toString();
 }

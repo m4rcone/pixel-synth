@@ -1,86 +1,123 @@
-import type { Metadata } from "next";
-import { ALGORITHMS } from "@/lib/algorithms";
+/**
+ * What the pages tell browsers, search engines and other sites, in their
+ * language. It reads every language's texts, so nothing that runs in the
+ * browser imports it: what that needs is in site-config.ts.
+ */
 
-export const siteConfig = {
-  name: "PixelSynth",
-  /** Home title, used as is (the root layout applies no template to it). */
-  title: "Online Dithering, Halftone & Pixel Art Tool | PixelSynth",
-  url: "https://pixelsynth.art",
-  description: `Turn a photo or a GIF into halftone dots, riso inks, pixel art or ASCII. A free dithering editor with ${ALGORITHMS.length} algorithms that runs in your browser.`,
-  creator: "m4rcone",
-  previewImage: "/editor/desktop@2x.webp",
-  /**
-   * Last meaningful content update (YYYY-MM-DD) of the pages without a date
-   * of their own in `pageUpdates`; used by the sitemap, the structured data
-   * and the privacy page.
-   */
-  updated: "2026-12-22",
-  /** Pages updated since, by path. */
-  pageUpdates: {} as Record<string, string>,
-  links: {
-    /** Author profile (structured data). */
-    github: "https://github.com/m4rcone",
-    /** Source code (site navigation). */
-    repository: "https://github.com/m4rcone/pixel-synth",
-  },
-};
+import type { Metadata, Viewport } from "next";
+import type { Locale } from "@/i18n/locale";
+import { shellTexts } from "@/i18n/pages";
+import { languageAlternates, localePath } from "@/i18n/paths";
+import { BRAND_COLORS } from "@/lib/brand";
+import { absoluteUrl, siteConfig } from "@/lib/site-config";
 
-/** Last meaningful content update of a page: its own date or the site's. */
-export function pageUpdated(path: string) {
-  return siteConfig.pageUpdates[path] ?? siteConfig.updated;
-}
+/** The languages as Open Graph names them. */
+const OG_LOCALE: Record<Locale, string> = { en: "en_US", "pt-br": "pt_BR" };
 
-export function absoluteUrl(path = "/") {
-  return new URL(path, siteConfig.url).toString();
+/** What a page's title, description and address give its metadata. */
+function shared(
+  locale: Locale,
+  title: string,
+  description: string,
+  path: string,
+): Pick<Metadata, "alternates" | "openGraph" | "twitter"> {
+  const languages = languageAlternates(path);
+  return {
+    alternates: {
+      canonical: localePath(locale, path),
+      ...(languages && { languages }),
+    },
+    openGraph: {
+      title,
+      description,
+      url: localePath(locale, path),
+      siteName: siteConfig.name,
+      locale: OG_LOCALE[locale],
+      type: "website",
+    },
+    twitter: { card: "summary_large_image", title, description },
+  };
 }
 
 /**
- * Per-page metadata with a canonical URL and matching Open Graph / Twitter
- * fields. Social images come from the route's `opengraph-image` file.
+ * Per-page metadata with a canonical URL, the page's address in the other
+ * languages and matching Open Graph / Twitter fields. `path` is its English
+ * address. Social images come from the route's `opengraph-image` file.
  */
 export function pageMetadata({
+  locale,
   title,
   description,
   path,
 }: {
+  locale: Locale;
   title: string;
   description: string;
   path: string;
 }): Metadata {
-  const fullTitle = `${title} | ${siteConfig.name}`;
   return {
     title,
     description,
-    alternates: { canonical: path },
-    openGraph: {
-      title: fullTitle,
-      description,
-      url: path,
-      siteName: siteConfig.name,
-      locale: "en_US",
-      type: "website",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: fullTitle,
-      description,
-    },
+    ...shared(locale, `${title} | ${siteConfig.name}`, description, path),
   };
 }
 
+/** The metadata of a language's root layout: the site's, and its home's. */
+export function siteMetadata(locale: Locale): Metadata {
+  const { title, description } = shellTexts(locale);
+  return {
+    metadataBase: new URL(siteConfig.url),
+    applicationName: siteConfig.name,
+    title: { default: title, template: `%s | ${siteConfig.name}` },
+    description,
+    authors: [{ name: siteConfig.creator, url: siteConfig.links.github }],
+    creator: siteConfig.creator,
+    publisher: siteConfig.name,
+    category: "image editing",
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
+    },
+    ...shared(locale, title, description, "/"),
+  };
+}
+
+export const siteViewport: Viewport = {
+  // The browser chrome matches the paper every view sits on.
+  themeColor: BRAND_COLORS.surface,
+  colorScheme: "dark",
+};
+
+/** The site in a language, as structured data points to it from its pages. */
+export const websiteData = (locale: Locale) => ({
+  "@type": "WebSite",
+  name: siteConfig.name,
+  url: locale === "en" ? siteConfig.url : absoluteUrl(localePath(locale, "/")),
+});
+
+/** The trail to a page, by English paths. */
 export function breadcrumbStructuredData(
+  locale: Locale,
   items: { name: string; path: string }[],
 ) {
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
-    itemListElement: [{ name: "Home", path: "/" }, ...items].map(
-      (item, index) => ({
-        "@type": "ListItem",
-        position: index + 1,
-        name: item.name,
-        item: absoluteUrl(item.path),
-      }),
-    ),
+    itemListElement: [
+      { name: shellTexts(locale).home, path: "/" },
+      ...items,
+    ].map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: absoluteUrl(localePath(locale, item.path)),
+    })),
   };
 }

@@ -4,6 +4,7 @@ import { useId, useMemo, useRef, useState, type RefObject } from "react";
 import { Plus, X } from "lucide-react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useSavedPresets } from "@/hooks/use-saved-presets";
+import { useEditorTexts } from "@/i18n/texts";
 import { sameValue } from "@/lib/editor/history";
 import {
   MAX_PRESET_NAME,
@@ -53,6 +54,7 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
   const { commit } = useEditorActions();
   const { presets: saved } = useSavedPresets();
   const toast = useToast();
+  const { looks: t } = useEditorTexts();
   const descriptionId = useId();
 
   const looks = useMemo<Look[]>(() => {
@@ -60,8 +62,7 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
     return [
       ...PANEL_PRESETS.map((preset) => ({
         id: preset.id,
-        name: preset.name,
-        description: preset.description,
+        ...t.panel[preset.id],
         apply: (current: EditorSettings) =>
           presetSettings(preset, current, size),
         kind: preset.id,
@@ -69,13 +70,13 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
       ...saved.map((preset) => ({
         id: preset.id,
         name: preset.name,
-        description: "Saved in this browser",
+        description: t.here,
         apply: (current: EditorSettings) =>
           savedPresetSettings(preset, current, size),
         kind: "saved",
       })),
     ];
-  }, [saved, source]);
+  }, [saved, source, t]);
 
   return (
     <ul className="flex flex-wrap gap-2">
@@ -90,12 +91,12 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
               aria-describedby={`${descriptionId}-${index}`}
               onClick={() => {
                 if (!look.apply(committed)) {
-                  toast({ message: `${look.name} can’t be read any more.` });
+                  toast({ message: t.unreadable(look.name) });
                   return;
                 }
                 commit((settings) => look.apply(settings) ?? settings);
                 track("preset_applied", { preset: look.kind });
-                onStatusChange?.(`${look.name} applied.`);
+                onStatusChange?.(t.applied(look.name));
               }}
               // Two of the longest names still share a row of the panel.
               className={cn(
@@ -122,6 +123,7 @@ export function LooksStrip({ onStatusChange }: StatusProps) {
  */
 export function PresetsMenu() {
   const { status } = useEditorState();
+  const { looks: t } = useEditorTexts();
   // Kept while the menu is closed: the toast outlives it.
   const closeUndoRef = useRef<() => void>(undefined);
 
@@ -135,12 +137,12 @@ export function PresetsMenu() {
           className="-mr-2 px-2"
         >
           <Plus aria-hidden="true" />
-          Save look
+          {t.save}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        aria-label="Save look"
+        aria-label={t.save}
         collisionPadding={16}
         className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col gap-3 overflow-y-auto"
       >
@@ -160,6 +162,7 @@ function SaveLookForm({
   const { settings, source } = useEditorState();
   const { presets: saved, save, remove, restore } = useSavedPresets();
   const toast = useToast();
+  const { bar, looks: t } = useEditorTexts();
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const nameId = useId();
@@ -169,8 +172,8 @@ function SaveLookForm({
   const deleteLook = (preset: SavedPreset, position: number) => {
     remove(preset.id);
     closeUndoRef.current = toast({
-      message: `${preset.name} deleted.`,
-      action: { label: "Undo", onClick: () => restore(preset, position) },
+      message: t.deleted(preset.name),
+      action: { label: bar.undo, onClick: () => restore(preset, position) },
     });
     // The toast says so.
     setMessage("");
@@ -202,19 +205,15 @@ function SaveLookForm({
               if (saved.length + 1 >= MAX_SAVED_PRESETS)
                 closeUndoRef.current?.();
               setName("");
-              setMessage(`${trimmed} saved.`);
+              setMessage(t.saved(trimmed));
             } else {
-              setMessage(
-                outcome === "full"
-                  ? `You can keep ${MAX_SAVED_PRESETS} looks of your own. Delete one to save another.`
-                  : "This browser won’t store looks right now.",
-              );
+              setMessage(outcome === "full" ? t.full : t.refused);
             }
           }}
         >
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <label htmlFor={nameId} className="text-label text-fg-muted">
-              Look name
+              {t.name}
             </label>
             <input
               ref={nameField}
@@ -227,7 +226,7 @@ function SaveLookForm({
             />
           </div>
           <Button type="submit" variant="quiet" disabled={!name.trim()}>
-            Save
+            {t.saveName}
           </Button>
         </form>
         {/* Always rendered, so screen readers track it before a message. */}
@@ -238,9 +237,9 @@ function SaveLookForm({
 
       <div className="border-line flex flex-col gap-1 border-t pt-3">
         <div className="flex items-baseline justify-between gap-2">
-          <p className="text-section text-fg">Saved in this browser</p>
+          <p className="text-section text-fg">{t.allHere}</p>
           <span className="text-readout text-fg-muted">
-            {saved.length} of {MAX_SAVED_PRESETS}
+            {t.of(saved.length)}
           </span>
         </div>
         {saved.length > 0 ? (
@@ -253,7 +252,7 @@ function SaveLookForm({
                 <span className="min-w-0 truncate">{preset.name}</span>
                 <button
                   type="button"
-                  aria-label={`Delete ${preset.name}`}
+                  aria-label={t.delete(preset.name)}
                   onClick={() => deleteLook(preset, index)}
                   className={cn(
                     "text-fg-muted hover:text-fg-strong hover:bg-hover grid size-8 shrink-0 place-items-center rounded-full transition-colors",
@@ -266,10 +265,7 @@ function SaveLookForm({
             ))}
           </ul>
         ) : (
-          <p className="text-hint text-fg-muted">
-            Looks you save join the others, ready for any image. They stay in
-            this browser.
-          </p>
+          <p className="text-hint text-fg-muted">{t.none}</p>
         )}
       </div>
     </>

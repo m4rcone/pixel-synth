@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { localePath, TRANSLATED_PATHS } from "../src/i18n/paths";
 import { ALGORITHMS } from "../src/lib/algorithms";
 import { EFFECTS } from "../src/lib/effects";
 import { PALETTE_GUIDES } from "../src/lib/palette-guides";
@@ -22,6 +23,9 @@ const SITE = {
     ...PALETTE_GUIDES.map(({ slug }) => `/palettes/${slug}`),
   ],
   gallery: ["/gallery", ...WORKS.map(({ slug }) => `/gallery/${slug}`)],
+  "the pages in Portuguese": TRANSLATED_PATHS.filter(
+    (path) => path !== "/editor",
+  ).map((path) => localePath("pt-br", path)),
 };
 
 const live = (page: Page) => page.locator('[aria-live="polite"]');
@@ -87,20 +91,22 @@ for (const [kind, paths] of Object.entries(SITE)) {
 test("an effect's name keeps to its column, beside the pictures", async ({
   page,
 }) => {
-  await page.goto("/effects");
-  for (const width of [640, 768, 1024, 1180, 1280, 1440]) {
-    await page.setViewportSize({ width, height: 800 });
-    const over = await page.locator("main li h2").evaluateAll((names) =>
-      names
-        .filter((name) => {
-          const text = document.createRange();
-          text.selectNodeContents(name);
-          const column = name.parentElement!.getBoundingClientRect();
-          return text.getBoundingClientRect().right > column.right;
-        })
-        .map((name) => name.textContent),
-    );
-    expect(over, `${width} px`).toEqual([]);
+  for (const path of ["/effects", localePath("pt-br", "/effects")]) {
+    await page.goto(path);
+    for (const width of [640, 768, 1024, 1180, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const over = await page.locator("main li h2").evaluateAll((names) =>
+        names
+          .filter((name) => {
+            const text = document.createRange();
+            text.selectNodeContents(name);
+            const column = name.parentElement!.getBoundingClientRect();
+            return text.getBoundingClientRect().right > column.right;
+          })
+          .map((name) => name.textContent),
+      );
+      expect(over, `${path} at ${width} px`).toEqual([]);
+    }
   }
 });
 
@@ -108,10 +114,48 @@ test("the home's list of algorithms keeps to a small phone's margins", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto("/");
-  const row = await page.locator("[data-algorithm]").first().boundingBox();
-  expect(row!.x).toBeGreaterThanOrEqual(16);
-  expect(row!.x + row!.width).toBeLessThanOrEqual(320 - 16);
+  for (const path of ["/", localePath("pt-br", "/")]) {
+    await page.goto(path);
+    const rows = page.locator("[data-algorithm]");
+    const row = await rows.first().boundingBox();
+    expect(row!.x, path).toBeGreaterThanOrEqual(16);
+    expect(row!.x + row!.width, path).toBeLessThanOrEqual(320 - 16);
+    // With the names whole: a year gives way to a long one.
+    const cut = await rows.evaluateAll((all) =>
+      all
+        .filter((one) =>
+          [...one.querySelectorAll("a span")].some(
+            (part) => part.scrollWidth > part.clientWidth,
+          ),
+        )
+        .map((one) => one.textContent),
+    );
+    expect(cut, path).toEqual([]);
+  }
+});
+
+test("a recipe's sizes stay on one line where its columns are narrowest", async ({
+  page,
+}) => {
+  for (const path of ["/effects/risograph", "/effects/ascii-art"]) {
+    for (const address of [path, localePath("pt-br", path)]) {
+      await page.goto(address);
+      for (const width of [320, 1024]) {
+        await page.setViewportSize({ width, height: 800 });
+        const broken = await page.locator("main dd span").evaluateAll((all) =>
+          all
+            .filter((value) => {
+              const text = document.createRange();
+              text.selectNodeContents(value);
+              const lines = [...text.getClientRects()].map(({ top }) => top);
+              return / px$/.test(value.textContent!) && new Set(lines).size > 1;
+            })
+            .map((value) => value.textContent),
+        );
+        expect(broken, `${address} at ${width} px`).toEqual([]);
+      }
+    }
+  }
 });
 
 test("an effect's settings go to the editor with the visitor's image", async ({

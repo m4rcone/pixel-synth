@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { englishPath } from "@/i18n/paths";
 import { hashTarget } from "@/lib/hash-target";
 
 /**
@@ -50,7 +51,7 @@ export function RouteFocusManager() {
       ];
       for (const target of targets) {
         if (!target) continue;
-        target.focus({ preventScroll: pathname !== "/editor" });
+        target.focus({ preventScroll: englishPath(pathname) !== "/editor" });
         // One that isn't shown (in a closed answer, say) doesn't take it.
         if (document.activeElement === target) return;
       }

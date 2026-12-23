@@ -10,14 +10,13 @@ import {
   Pause,
   Play,
   Plus,
+  type LucideIcon,
 } from "lucide-react";
 import { useCanvasContext, type Compare } from "@/contexts/canvas-context";
 import { useEditorState } from "@/contexts/editor-context";
-import {
-  frameLabel,
-  useAnimationControls,
-} from "@/hooks/use-animation-playback";
+import { useAnimationControls } from "@/hooks/use-animation-playback";
 import { useCanvasZoom } from "@/hooks/use-canvas-zoom";
+import { useEditorTexts } from "@/i18n/texts";
 import {
   formatZoom,
   ZOOM_PRESETS,
@@ -38,15 +37,17 @@ type CanvasToolbarProps = {
   onStatusChange?: (message: string) => void;
 };
 
-const COMPARE_MESSAGES: Record<Compare, string> = {
-  original: "Showing original image.",
-  split: "Split view on. Original on the left, result on the right.",
-  result: "Showing processed image.",
-};
+/** The views, in the order they are offered. */
+const VIEWS: { value: Compare; icon: LucideIcon }[] = [
+  { value: "original", icon: ImageIcon },
+  { value: "split", icon: Columns2 },
+  { value: "result", icon: Grid3x3 },
+];
 
 export function CanvasToolbar({ onStatusChange }: CanvasToolbarProps) {
   const { status, result } = useEditorState();
   const { compare, setCompare } = useCanvasContext();
+  const { compare: t } = useEditorTexts();
 
   return (
     // Sheets under the image, on its well: the view's controls (and an
@@ -61,27 +62,23 @@ export function CanvasToolbar({ onStatusChange }: CanvasToolbarProps) {
         />
         <span aria-hidden="true" className="bg-line h-5 w-px" />
         <Segmented
-          label="Compare"
+          label={t.label}
           value={compare}
           disabled={!result}
           className="w-auto"
-          options={[
-            { value: "original", label: "Original", icon: ImageIcon },
-            { value: "split", label: "Split", icon: Columns2 },
-            { value: "result", label: "Result", icon: Grid3x3 },
-          ].map(({ value, label, icon: Icon }) => ({
-            value: value as Compare,
+          options={VIEWS.map(({ value, icon: Icon }) => ({
+            value,
             // Icons on phones, where the toolbar is tight; words from sm.
             label: (
               <>
                 <Icon aria-hidden="true" className="size-4 sm:hidden" />
-                <span className="max-sm:sr-only">{label}</span>
+                <span className="max-sm:sr-only">{t[value]}</span>
               </>
             ),
           }))}
           onChange={(next) => {
             setCompare(next);
-            onStatusChange?.(COMPARE_MESSAGES[next]);
+            onStatusChange?.(t.says[next]);
           }}
         />
       </div>
@@ -89,13 +86,10 @@ export function CanvasToolbar({ onStatusChange }: CanvasToolbarProps) {
   );
 }
 
-const ZOOM_CHOICES: { value: Zoom; label: string; key: string }[] = [
-  { value: "fit", label: "Fit", key: "0" },
-  ...ZOOM_PRESETS.map((zoom) => ({
-    value: zoom,
-    label: formatZoom(zoom),
-    key: String(zoom),
-  })),
+/** Each with the key that sets it on the canvas. */
+const ZOOM_CHOICES: { value: Zoom; key: string }[] = [
+  { value: "fit", key: "0" },
+  ...ZOOM_PRESETS.map((zoom) => ({ value: zoom, key: String(zoom) })),
 ];
 
 /**
@@ -107,20 +101,18 @@ function ZoomControls({
   onStatusChange,
 }: CanvasToolbarProps & { disabled: boolean }) {
   const { zoom, current, fit, zoomTo, zoomBy } = useCanvasZoom();
+  const { panel, zoom: t } = useEditorTexts();
   const [open, setOpen] = useState(false);
+  const read = (zoom: number) => panel.readout(formatZoom(zoom));
   const announce = (next: Zoom) =>
-    onStatusChange?.(
-      next === "fit"
-        ? `Zoom to fit, ${formatZoom(fit)}.`
-        : `Zoom ${formatZoom(next)}.`,
-    );
+    onStatusChange?.(next === "fit" ? t.fitted(read(fit)) : t.at(read(next)));
 
   return (
     <div className="flex items-center gap-0.5">
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label="Zoom out"
+        aria-label={t.out}
         disabled={disabled}
         className="max-sm:hidden"
         onClick={() => announce(zoomBy(1 / ZOOM_STEP))}
@@ -134,13 +126,13 @@ function ZoomControls({
             disabled={disabled}
             className="text-readout text-fg hover:bg-hover focus-visible:outline-focus h-8 min-w-16 rounded-full px-2 tabular-nums transition-colors outline-none focus-visible:outline-2 disabled:opacity-40"
           >
-            <span className="sr-only">Zoom: </span>
+            <span className="sr-only">{t.label}: </span>
             {/* From md the Fit button beside it says the rest. */}
-            {zoom === "fit" && <span className="md:hidden">Fit </span>}
-            {formatZoom(current)}
+            {zoom === "fit" && <span className="md:hidden">{t.fit} </span>}
+            {read(current)}
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" aria-label="Zoom" className="w-44 p-1">
+        <PopoverContent align="start" aria-label={t.label} className="w-44 p-1">
           <ul className="flex flex-col">
             {ZOOM_CHOICES.map((choice) => (
               <li
@@ -164,7 +156,7 @@ function ZoomControls({
                       : "text-fg hover:bg-hover",
                   )}
                 >
-                  {choice.label}
+                  {choice.value === "fit" ? t.fit : read(choice.value)}
                   {/* The canvas's keys (its description lists them). */}
                   <kbd aria-hidden="true" className="text-readout">
                     {choice.key}
@@ -178,7 +170,7 @@ function ZoomControls({
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label="Zoom in"
+        aria-label={t.in}
         disabled={disabled}
         className="max-sm:hidden"
         onClick={() => announce(zoomBy(ZOOM_STEP))}
@@ -199,7 +191,7 @@ function ZoomControls({
           className="aria-pressed:bg-hover px-2.5 max-md:hidden"
           onClick={() => announce(zoomTo(target))}
         >
-          {target === "fit" ? "Fit" : "1:1"}
+          {target === "fit" ? t.fit : read(target)}
         </Button>
       ))}
     </div>
@@ -217,26 +209,26 @@ function PlaybackBar({ onStatusChange }: CanvasToolbarProps) {
     setFrame,
     setPlaying,
   } = useAnimationControls();
+  const { playback: t } = useEditorTexts();
   if (!animation) return null;
+  const label = t.frame(frame + 1, count);
 
   return (
     <div className="bg-raised shadow-panel flex w-full max-w-md items-center gap-3 rounded-full p-1 pr-3">
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={playing ? "Pause animation" : "Play animation"}
+        aria-label={playing ? t.pause : t.play}
         onClick={() => {
           togglePlaying();
-          onStatusChange?.(
-            playing ? "Animation paused." : "Animation playing.",
-          );
+          onStatusChange?.(playing ? t.paused : t.playing);
         }}
       >
         {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
       </Button>
       <Slider
-        aria-label="Frame"
-        aria-valuetext={frameLabel(frame, count)}
+        aria-label={t.slider}
+        aria-valuetext={label}
         min={0}
         max={count - 1}
         step={1}
@@ -248,7 +240,7 @@ function PlaybackBar({ onStatusChange }: CanvasToolbarProps) {
         className="min-w-0 flex-1"
       />
       <span className="text-readout text-fg-muted shrink-0 tabular-nums">
-        {frameLabel(frame, count)}
+        {label}
       </span>
     </div>
   );
@@ -260,6 +252,7 @@ function PlaybackBar({ onStatusChange }: CanvasToolbarProps) {
  */
 export function BusyChip() {
   const { isRendering, opening, renderProgress } = useEditorState();
+  const { busy } = useEditorTexts();
   // An animation's progress bar says it already.
   if (!(isRendering || opening) || renderProgress) return null;
   return (
@@ -268,7 +261,7 @@ export function BusyChip() {
       className="bg-raised shadow-panel text-label text-fg pointer-events-none absolute top-3 right-3 flex items-center gap-1.5 rounded-full py-1 pr-2.5 pl-2"
     >
       <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
-      {opening ? "Opening" : "Processing"}
+      {opening ? busy.opening : busy.rendering}
     </span>
   );
 }

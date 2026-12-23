@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { decodeSettings, SHARE_PARAM } from "../src/lib/editor/share";
 import { getPalettePreset } from "../src/lib/palettes";
 import { pictureUrl } from "../src/lib/picture-url";
-import { siteConfig } from "../src/lib/site";
+import { siteConfig } from "../src/lib/site-config";
 import { canvasColors, dropFile, imageFile, pressFold } from "./helpers";
 
 const live = (page: Page) => page.locator('[aria-live="polite"]');

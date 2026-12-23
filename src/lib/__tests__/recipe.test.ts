@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { LOCALES } from "@/i18n/locale";
+import { panelTexts } from "@/i18n/pages";
 import { DEFAULT_SETTINGS, type EditorSettings } from "@/lib/editor/settings";
 import {
   ascii,
@@ -24,7 +26,7 @@ const settings = (patch: Partial<EditorSettings>): EditorSettings => ({
 
 /** A recipe as the panel would list it: "Section / Control: value". */
 const lines = (patch: Partial<EditorSettings>) =>
-  recipeSections(settings(patch), size).flatMap(({ name, rows }) =>
+  recipeSections(settings(patch), size, "en").flatMap(({ name, rows }) =>
     rows.map(({ label, value }) => `${name} / ${label}: ${value}`),
   );
 
@@ -75,26 +77,27 @@ describe("a recipe", () => {
     );
   });
 
-  it("names every control as the editor's panel does", () => {
+  it.each(LOCALES)("names every control as the panel does (%s)", (locale) => {
+    // What the panel's components show, of its texts.
     const folder = join(process.cwd(), "src/components/editor");
-    const panel = readdirSync(folder)
+    const code = readdirSync(folder)
       .filter((name) => name.endsWith(".tsx"))
       .map((name) => readFileSync(join(folder, name), "utf8"))
       .join("\n");
+    const shown = Object.entries(panelTexts(locale))
+      .filter(([key]) => new RegExp(`\\bpanel\\.${key}\\b`).test(code))
+      .flatMap(([, text]) =>
+        typeof text === "object" ? Object.values(text) : text,
+      );
     const labels = new Set(
       WORKS.flatMap((work) =>
-        recipeSections(workSettings(work), size).flatMap(({ name, rows }) => [
-          name,
-          ...rows.map(({ label }) => label),
-        ]),
+        recipeSections(workSettings(work), size, locale).flatMap(
+          ({ name, rows }) => [name, ...rows.map(({ label }) => label)],
+        ),
       ),
     );
-    const missing = [...labels].filter(
-      (label) =>
-        !panel.includes(`"${label}"`) &&
-        !new RegExp(`>\\s*${label}\\s*<`).test(panel),
-    );
-    expect(missing).toEqual([]);
+    expect(labels.size).toBeGreaterThan(20);
+    expect([...labels].filter((label) => !shown.includes(label))).toEqual([]);
   });
 });
 
@@ -153,6 +156,6 @@ describe("a caption", () => {
       "Bayer 4×4, in the Game Boy palette",
     ],
   ] as [Partial<EditorSettings>, string][])("reads %#", (patch, caption) => {
-    expect(recipeCaption(settings(patch))).toBe(caption);
+    expect(recipeCaption(settings(patch), "en")).toBe(caption);
   });
 });

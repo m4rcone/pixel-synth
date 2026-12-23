@@ -5,6 +5,7 @@ import {
   isAlgorithmId,
 } from "@/lib/algorithms";
 import { useOptionPreview } from "@/hooks/use-option-preview";
+import { useEditorTexts } from "@/i18n/texts";
 import type { DitherChoice } from "@/lib/editor/settings";
 import {
   Select,
@@ -63,6 +64,7 @@ export function AlgorithmPicker({
   describedBy?: string;
 }) {
   const { list, content, option } = useOptionPreview();
+  const { dither, panel } = useEditorTexts();
   return (
     <Select
       {...list}
@@ -77,36 +79,36 @@ export function AlgorithmPicker({
         aria-describedby={describedBy}
         className="h-11 w-full pl-1.5"
       >
-        <SelectValue placeholder="Select an algorithm" />
+        <SelectValue placeholder={dither.choose} />
       </SelectTrigger>
       <SelectContent {...content}>
         {CATEGORIES.map((category) => (
           <SelectGroup key={category.id}>
             <SelectLabel className={groupLabel}>
-              {category.name}
+              {panel.families[category.id]}
               <span aria-hidden="true">{category.algorithms.length}</span>
             </SelectLabel>
             {category.algorithms.map((algorithm) => (
               <SelectItem
                 key={algorithm.slug}
                 value={algorithm.slug}
-                aside={algorithm.year}
+                aside={algorithm.year && panel.year(algorithm.year)}
                 {...option({ algorithm: algorithm.slug })}
               >
                 <span className="flex items-center gap-3">
                   <Swatch choice={algorithm.slug} />
-                  {algorithm.shortName}
+                  {panel.algorithms[algorithm.slug]}
                 </span>
               </SelectItem>
             ))}
           </SelectGroup>
         ))}
         <SelectGroup>
-          <SelectLabel className={groupLabel}>No dithering</SelectLabel>
+          <SelectLabel className={groupLabel}>{dither.none}</SelectLabel>
           <SelectItem value="none" {...option({ algorithm: "none" })}>
             <span className="flex items-center gap-3">
               <Swatch choice="none" />
-              None (nearest color)
+              {panel.noAlgorithm}
             </span>
           </SelectItem>
         </SelectGroup>

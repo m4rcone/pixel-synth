@@ -11,6 +11,11 @@
     "/palettes": 74,
     "/palettes/[slug]": 76,
     "/privacy": 53,
+    "/pt-br": 64,
+    "/pt-br/editor": 137,
+    "/pt-br/efeitos": 74,
+    "/pt-br/efeitos/[slug]": 80,
+    "/pt-br/privacidade": 53,
     "worker": 32
   }
 }

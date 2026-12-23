@@ -14,7 +14,7 @@ import {
 import { parsePalette } from "@/lib/palette-import";
 import { paletteDescription } from "@/lib/palette-descriptions";
 import { getPalettePreset, PALETTE_PRESETS } from "@/lib/palettes";
-import { siteConfig } from "@/lib/site";
+import { siteConfig } from "@/lib/site-config";
 import { faqLinks, isKnownHref, linksIn } from "./known-href";
 
 describe.each(PALETTE_GUIDES)("$slug palette guide", (guide) => {

@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEditorTexts } from "@/i18n/texts";
+import type { PanelTexts } from "@/i18n/en/panel";
 import { cn } from "@/lib/utils";
 import { ColorControls } from "./color-controls";
 import { DitherControls } from "./dither-controls";
@@ -13,31 +15,25 @@ type StatusProps = {
   onStatusChange?: (message: string) => void;
 };
 
+/** Named in the panel's texts, each short enough for a phone's tab. */
+type SectionId = keyof PanelTexts["sections"];
+
 /**
  * In the order a look is made: the pattern, then the contrast and brightness
  * that shape it the most, then its colors and its size.
  */
 const SECTIONS: {
-  id: "looks" | "dither" | "adjust" | "color" | "size";
-  /** Its name, short enough for a phone's tab. */
-  title: string;
+  id: SectionId;
   Controls: (props: StatusProps) => ReactNode;
   /** Beside the section's title. */
   Aside?: (props: StatusProps) => ReactNode;
 }[] = [
-  {
-    id: "looks",
-    title: "Looks",
-    Controls: LooksStrip,
-    Aside: PresetsMenu,
-  },
-  { id: "dither", title: "Dither", Controls: DitherControls },
-  { id: "adjust", title: "Adjust", Controls: FilterControls },
-  { id: "color", title: "Color", Controls: ColorControls },
-  { id: "size", title: "Size", Controls: SizeControls },
+  { id: "looks", Controls: LooksStrip, Aside: PresetsMenu },
+  { id: "dither", Controls: DitherControls },
+  { id: "adjust", Controls: FilterControls },
+  { id: "color", Controls: ColorControls },
+  { id: "size", Controls: SizeControls },
 ];
-
-type SectionId = (typeof SECTIONS)[number]["id"];
 
 /** The control panel, which the bar's toggle hides from lg. */
 export const CONTROL_PANEL_ID = "control-panel";
@@ -52,6 +48,7 @@ export function ControlPanel({
   onStatusChange,
 }: StatusProps & { className?: string }) {
   const [shown, setShown] = useState<SectionId>("dither");
+  const { controls, panel } = useEditorTexts();
 
   return (
     <section
@@ -60,7 +57,7 @@ export function ControlPanel({
       className={cn("bg-surface flex flex-col lg:overflow-hidden", className)}
     >
       <h2 id="control-panel-heading" className="sr-only">
-        Control panel
+        {controls.title}
       </h2>
 
       <SectionTabs shown={shown} onShow={setShown} />
@@ -71,7 +68,7 @@ export function ControlPanel({
         tabIndex={0}
         className="focus-visible:outline-focus relative flex flex-1 flex-col outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 lg:overflow-y-auto"
       >
-        {SECTIONS.map(({ id, title, Controls, Aside }) => (
+        {SECTIONS.map(({ id, Controls, Aside }) => (
           <section
             key={id}
             id={`panel-${id}`}
@@ -94,7 +91,7 @@ export function ControlPanel({
                 id={`panel-${id}-heading`}
                 className="text-section text-fg max-lg:sr-only"
               >
-                {title}
+                {panel.sections[id]}
               </h3>
               {Aside && (
                 <div className="ml-auto">
@@ -122,6 +119,7 @@ function SectionTabs({
   onShow: (id: SectionId) => void;
 }) {
   const tabs = useRef(new Map<SectionId, HTMLButtonElement>());
+  const { controls, panel } = useEditorTexts();
 
   function onKeyDown(event: KeyboardEvent, index: number) {
     const last = SECTIONS.length - 1;
@@ -149,10 +147,10 @@ function SectionTabs({
   return (
     <div
       role="tablist"
-      aria-label="Control panel sections"
+      aria-label={controls.tabs}
       className="border-line grid grid-cols-5 border-b lg:hidden"
     >
-      {SECTIONS.map(({ id, title }, index) => {
+      {SECTIONS.map(({ id }, index) => {
         const selected = id === shown;
         return (
           <button
@@ -176,7 +174,7 @@ function SectionTabs({
                 : "text-fg-muted hover:text-fg border-transparent",
             )}
           >
-            {title}
+            {panel.sections[id]}
           </button>
         );
       })}

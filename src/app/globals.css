@@ -119,6 +119,9 @@
   /* Most phones held upright are at least this wide (390px). Under it, the
      editor's bar drops Export's label. */
   --breakpoint-xs: 24.375rem;
+  /* From here the editor's bar in Portuguese holds all it does in English:
+     its links are longer (BAR_ROOM in nav.ts). */
+  --breakpoint-wide: 87.5rem;
 
   /* The gallery's wall, as wide as its rows are composed for (1360 px). */
   --container-wall: 85rem;
@@ -351,18 +354,6 @@
   image-rendering: auto;
 }
 
-/* The missing address on the 404 page, which an inline script writes into
-   data-path (an attribute, which hydration leaves alone, where text
-   would not match). Hidden until then. */
-@utility requested-path {
-  &:not([data-path]) {
-    display: none;
-  }
-  &::after {
-    content: attr(data-path);
-  }
-}
-
 /* A background at the smallest whole scale (1×, 2×, …) that covers its
    container's width, at most --crisp-max: every pixel stays the same size,
    centered and cropped. Set background-image, --crisp-width and --crisp-max
@@ -587,9 +578,13 @@
 }
 
 /* The words of its headline, each a pill when picked; the text of the first
-   stays on the column's edge. */
+   stays on the column's edge. Portuguese's are longer: a size smaller, they
+   break into the same rows. */
 @utility stage-words {
   margin-inline: -0.28em;
+  &:lang(pt) {
+    font-size: min(9.2vw, clamp(2.15rem, 6.2vw - 0.33rem, 4.9rem));
+  }
 }
 @utility stage-word {
   padding-inline: 0.28em;

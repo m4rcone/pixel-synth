@@ -1,6 +1,7 @@
 "use client";
 
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import { inkList } from "@/lib/editor/inks";
 import { PIXELS } from "@/lib/editor/readouts";
 import { DEFAULT_SETTINGS, MISREGISTER_LIMITS } from "@/lib/editor/settings";
@@ -16,6 +17,7 @@ import { SliderField } from "./slider-field";
 export function MisregisterControls() {
   const { status, settings, resultPalette } = useEditorState();
   const { update, commit } = useEditorActions();
+  const { color: t, panel } = useEditorTexts();
   const disabled = status === "empty";
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
@@ -36,7 +38,7 @@ export function MisregisterControls() {
     <div className="flex flex-col gap-4">
       <SliderField
         id="misregister"
-        label="Misregistration"
+        label={panel.misregistration}
         value={settings.misregister}
         defaultValue={DEFAULT_SETTINGS.misregister}
         min={MISREGISTER_LIMITS.min}
@@ -46,7 +48,7 @@ export function MisregisterControls() {
         readout={PIXELS}
         onChange={(misregister) => update({ misregister })}
         onCommit={(misregister) => apply({ misregister })}
-        info="Prints each ink this far off its place, each in a direction of its own, the way plates land on a risograph or a screen press. Plates and SVG exports stay in register."
+        info={t.misregistrationInfo}
       />
       {settings.misregister > 0 && <SeedField id="misregister-seed" />}
     </div>

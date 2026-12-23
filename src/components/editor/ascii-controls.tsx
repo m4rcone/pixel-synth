@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
 import { useOptionPreview } from "@/hooks/use-option-preview";
+import { useEditorTexts } from "@/i18n/texts";
 import { multipleOf, WHOLE } from "@/lib/editor/readouts";
 import {
   ASCII_CELL,
@@ -25,24 +26,20 @@ import {
 } from "@/components/ui/select";
 import { SliderField } from "./slider-field";
 
-/** Each set, with a taste of its characters beside the name. */
-const SETS: { value: AsciiSet; label: string; sample: string }[] = [
-  { value: "standard", label: "Standard", sample: ".-:+=*%@#" },
-  { value: "detailed", label: "Detailed", sample: "95 characters" },
-  { value: "blocks", label: "Blocks", sample: "░▒▓█" },
-  { value: "digits", label: "Digits", sample: "0–9" },
-  { value: "custom", label: "Custom", sample: "yours" },
-  { value: "text", label: "Your text", sample: "in order" },
+const SETS: AsciiSet[] = [
+  "standard",
+  "detailed",
+  "blocks",
+  "digits",
+  "custom",
+  "text",
 ];
 /** A character size reads as the height of its cells. */
 const HEIGHT = multipleOf(ASCII_CELL.height);
 const isSet = (value: string): value is AsciiSet =>
-  SETS.some((set) => set.value === value);
+  SETS.some((set) => set === value);
 
-const TONES = [
-  { value: "light" as const, label: "Light on dark" },
-  { value: "dark" as const, label: "Dark on light" },
-];
+const TONES = ["light", "dark"] as const;
 
 const field =
   "border-input bg-raised text-fg placeholder:text-fg-muted focus-visible:outline-focus text-ui h-9 w-full rounded-lg border px-3 font-mono outline-none focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50";
@@ -54,6 +51,7 @@ const field =
 export function AsciiControls({ outline }: { outline: boolean }) {
   const { status, source, settings } = useEditorState();
   const { update, commit } = useEditorActions();
+  const { ascii: t, panel } = useEditorTexts();
   const disabled = status === "empty";
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
@@ -68,7 +66,7 @@ export function AsciiControls({ outline }: { outline: boolean }) {
     <>
       <div className="flex flex-col gap-2">
         <Label htmlFor="ascii-set" className="text-label text-fg-muted">
-          Character set
+          {panel.characterSet}
         </Label>
         <Select
           {...list}
@@ -82,16 +80,15 @@ export function AsciiControls({ outline }: { outline: boolean }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent {...content}>
-            {SETS.map(({ value, label, sample }) => (
+            {SETS.map((set) => (
+              // A taste of its characters beside the name.
               <SelectItem
-                key={value}
-                value={value}
-                aside={sample}
-                {...option(({ ascii }) => ({
-                  ascii: { ...ascii, set: value },
-                }))}
+                key={set}
+                value={set}
+                aside={t.tastes[set]}
+                {...option(({ ascii }) => ({ ascii: { ...ascii, set } }))}
               >
-                {label}
+                {panel.characterSets[set]}
               </SelectItem>
             ))}
           </SelectContent>
@@ -101,12 +98,8 @@ export function AsciiControls({ outline }: { outline: boolean }) {
       {ascii.set === "custom" && (
         <TypedField
           id="ascii-custom"
-          label="Your characters"
-          hint={
-            outline
-              ? "Sorted from lightest to heaviest. Leave it empty for the edges alone."
-              : "Sorted from lightest to heaviest."
-          }
+          label={panel.yourCharacters}
+          hint={outline ? t.customEdgesHint : t.customHint}
           value={ascii.custom}
           max={ASCII_LIMITS.custom}
           spaces={false}
@@ -118,8 +111,8 @@ export function AsciiControls({ outline }: { outline: boolean }) {
       {ascii.set === "text" && (
         <TypedField
           id="ascii-text"
-          label="Your text"
-          hint="Repeats across the image, bolder where the tone is fuller."
+          label={panel.yourText}
+          hint={t.textHint}
           value={ascii.text}
           max={ASCII_LIMITS.text}
           spaces
@@ -131,7 +124,7 @@ export function AsciiControls({ outline }: { outline: boolean }) {
 
       <SliderField
         id="ascii-size"
-        label="Character size"
+        label={panel.characterSize}
         value={ascii.size}
         defaultValue={DEFAULT_SETTINGS.ascii.size}
         min={ASCII_LIMITS.size.min}
@@ -141,13 +134,13 @@ export function AsciiControls({ outline }: { outline: boolean }) {
         readout={HEIGHT}
         onChange={(size) => set(update, { size })}
         onCommit={(size) => set(apply, { size })}
-        hint={grid ? `${grid.columns} × ${grid.rows} characters` : undefined}
+        hint={grid ? t.grid(grid.columns, grid.rows) : undefined}
       />
 
       {outline && (
         <SliderField
           id="ascii-edges"
-          label="Edges"
+          label={panel.asciiEdges}
           value={ascii.edges}
           defaultValue={DEFAULT_SETTINGS.ascii.edges}
           min={ASCII_LIMITS.edges.min}
@@ -157,16 +150,16 @@ export function AsciiControls({ outline }: { outline: boolean }) {
           readout={WHOLE}
           onChange={(edges) => set(update, { edges })}
           onCommit={(edges) => set(apply, { edges })}
-          info="How faint an edge can be and still get a line character. Low traces only the hardest contours."
+          info={t.edgesInfo}
         />
       )}
 
       {settings.color.mode === "palette" && (
         <div className="flex flex-col gap-2">
-          <span className="text-label text-fg-muted">Characters</span>
+          <span className="text-label text-fg-muted">{t.tones}</span>
           <Segmented
-            label="Characters"
-            options={TONES}
+            label={t.tones}
+            options={TONES.map((value) => ({ value, label: t[value] }))}
             value={ascii.dark ? "dark" : "light"}
             onChange={(tone) => set(apply, { dark: tone === "dark" })}
             disabled={disabled}

@@ -64,6 +64,12 @@ function measure(chunks) {
   );
 }
 
+/**
+ * What a route's manifest lists and its page doesn't load: the 404, which is
+ * a page of its own, and the routes that draw the share images.
+ */
+const NOT_ITS_OWN = /\/(global-not-found|opengraph-image--metadata)$/;
+
 const manifestFiles = walk(appServerDir).filter((file) =>
   file.endsWith("page_client-reference-manifest.js"),
 );
@@ -74,7 +80,9 @@ const routes = manifestFiles
 
     return Object.entries(manifestByRoute).map(([key, manifest]) => {
       const chunks = new Set(
-        Object.values(manifest.entryJSFiles ?? {}).flatMap((files) => files),
+        Object.entries(manifest.entryJSFiles ?? {}).flatMap(([entry, files]) =>
+          NOT_ITS_OWN.test(entry) ? [] : files,
+        ),
       );
       return {
         route: routeFromManifestKey(key),

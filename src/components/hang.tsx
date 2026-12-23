@@ -1,18 +1,17 @@
 import type { CSSProperties } from "react";
-import Link from "next/link";
 import { CrispPicture } from "@/components/crisp-picture";
+import { LocaleLink } from "@/components/locale-link";
 import { Loop } from "@/components/loop";
 import { Unveil } from "@/components/unveil";
 import { focusRing } from "@/components/ui/link-styles";
+import type { Locale } from "@/i18n/locale";
 import { hungPicture } from "@/lib/gallery-wall";
-import { recipeCaption } from "@/lib/recipe";
 import { cn } from "@/lib/utils";
-import { workAlt } from "@/lib/work-guides";
+import { workAlt, workCaption } from "@/lib/work-guides";
 import {
   isAnimated,
   isTransparent,
   workOriginal,
-  workSettings,
   type Work,
 } from "@/lib/works";
 
@@ -36,11 +35,13 @@ const RENDERING = {
  * with the pointer over it the original comes back.
  */
 export function HungWork({
+  locale,
   work,
   on,
   heading: Heading = "h3",
   eager = false,
 }: {
+  locale: Locale;
   work: Work;
   on: keyof typeof RENDERING;
   heading?: "h2" | "h3";
@@ -51,7 +52,7 @@ export function HungWork({
   const picture = {
     width,
     height,
-    alt: workAlt(work),
+    alt: workAlt(work, locale),
     whole: 1,
     rendering: RENDERING[on],
   };
@@ -79,18 +80,20 @@ export function HungWork({
       </div>
       <div className="mt-3.5 self-start">
         <Heading className="text-cta font-medium">
-          <Link
+          <LocaleLink
+            locale={locale}
             href={`/gallery/${work.slug}`}
+            note="tag"
             className={cn(
               "group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0",
               focusRing,
             )}
           >
             {work.title}
-          </Link>
+          </LocaleLink>
         </Heading>
         <p className="text-fg-muted mt-1 text-sm leading-relaxed">
-          {recipeCaption(workSettings(work))}
+          {workCaption(work, locale)}
         </p>
       </div>
     </>
@@ -98,13 +101,13 @@ export function HungWork({
 }
 
 /** A work in a strip, at its own size or as wide as most of a phone. */
-export function StripWork({ work }: { work: Work }) {
+export function StripWork({ locale, work }: { locale: Locale; work: Work }) {
   return (
     <li
       className="group w-strip relative row-span-2 grid snap-start grid-rows-subgrid"
       style={hungWidth(work)}
     >
-      <HungWork work={work} on="strip" />
+      <HungWork locale={locale} work={work} on="strip" />
     </li>
   );
 }

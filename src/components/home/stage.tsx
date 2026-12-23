@@ -10,9 +10,11 @@ import {
   type ReactNode,
 } from "react";
 import { RotateCcw } from "lucide-react";
-import Link from "next/link";
+import { LocaleLink } from "@/components/locale-link";
 import { OpenImage, PageDrop } from "@/components/open-image";
 import { focusRing, textLink } from "@/components/ui/link-styles";
+import type { HomeTexts } from "@/i18n/en/home";
+import { useLocale, useSiteTexts } from "@/i18n/texts";
 import { paletteStripes } from "@/lib/palettes";
 import { pictureLoaded, pictureUrl } from "@/lib/picture-url";
 import {
@@ -21,6 +23,7 @@ import {
   STAGE_PHOTO,
   stageLook,
   stageStart,
+  type StageControl,
   type StageLook,
   type StageLookId,
   type StageSlider,
@@ -29,14 +32,12 @@ import {
 import type { Stage as Engine, StageLinks } from "@/lib/stage-engine";
 import { cn } from "@/lib/utils";
 
-const SCENE = "A whale crossing in front of a full moon, over the sea";
-
-const NAMES: Record<StageLookId, string> = {
-  ink: "Ink",
-  dots: "Dots",
-  lines: "Lines",
-  letters: "Letters",
-  pixels: "Pixels",
+/** What the stage says: the page writes it, in its language. */
+export type StageTexts = HomeTexts["stage"] & {
+  /** The controls, by their names in the editor, and their way back. */
+  controls: Record<StageControl, { label: string; reset: string }>;
+  yourText: string;
+  palette: string;
 };
 
 /** A look on the stage: as it starts, or as the engine drew it. */
@@ -62,16 +63,19 @@ type Tools = {
  * as it starts.
  */
 export function Stage({
+  texts: t,
   links,
   colors,
   children,
 }: {
+  texts: StageTexts;
   links: Record<StageLookId, StageLinks>;
   /** The colors of the palettes on offer, by id. */
   colors: Record<string, readonly string[]>;
   /** What this is, under the way in. */
   children: ReactNode;
 }) {
+  const locale = useLocale();
   const [id, setId] = useState<StageLookId>(STAGE_LOOKS[0].id);
   const [values, setValues] = useState(
     () =>
@@ -195,6 +199,7 @@ export function Stage({
           <StageLayer
             key={layer.key}
             layer={layer}
+            texts={t}
             // Under the one coming in, until it has.
             hidden={index < layers.length - 1}
             onIn={() =>
@@ -210,13 +215,11 @@ export function Stage({
           tabIndex={-1}
           className="text-heading focus:outline-hidden"
         >
-          <span className="sr-only">
-            Turn any image into ink, dots, lines, letters or pixels
-          </span>
-          <span aria-hidden="true">Turn any image into</span>
+          <span className="sr-only">{t.headline}</span>
+          <span aria-hidden="true">{t.opening}</span>
         </h1>
         <fieldset className="mt-2 md:mt-3">
-          <legend className="sr-only">Look</legend>
+          <legend className="sr-only">{t.look}</legend>
           <div className="font-display text-stage stage-words flex flex-wrap gap-y-1">
             {STAGE_LOOKS.map((option) => (
               <label key={option.id} className="cursor-pointer">
@@ -229,7 +232,7 @@ export function Stage({
                   className="peer sr-only"
                 />
                 <span className="stage-word text-fg-subtle peer-not-checked:hover:text-fg peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-focus block rounded-full transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
-                  {NAMES[option.id]}
+                  {t.names[option.id]}
                 </span>
               </label>
             ))}
@@ -242,16 +245,17 @@ export function Stage({
             onPointerEnter={warm}
           >
             <p className="text-fg-muted text-sm">
-              {failed ? "That couldn’t be drawn on this page." : look.line}{" "}
-              <Link href={scene} className={textLink}>
-                Open this look in the editor
-              </Link>
+              {failed ? t.failed : t.lines[id]}{" "}
+              <LocaleLink locale={locale} href={scene} className={textLink}>
+                {t.openLook}
+              </LocaleLink>
             </p>
             <div className="grid max-w-xl gap-x-8 gap-y-4 sm:grid-cols-2">
               {look.sliders.map((slider) => (
                 <StageRange
                   key={`${id} ${slider.key}`}
                   slider={slider}
+                  texts={t.controls[slider.key]}
                   value={current.sliders[slider.key]}
                   onReach={warm}
                   onChange={(value) =>
@@ -263,7 +267,8 @@ export function Stage({
               ))}
               {look.text && (
                 <StageText
-                  {...look.text}
+                  label={t.yourText}
+                  placeholder={t.placeholder}
                   value={current.text}
                   onReach={warm}
                   onChange={(text) => change({ text })}
@@ -271,6 +276,7 @@ export function Stage({
               )}
               {look.palettes && (
                 <StagePalettes
+                  texts={t}
                   palettes={look.palettes}
                   colors={colors}
                   value={current.palette}
@@ -283,11 +289,8 @@ export function Stage({
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
               <OpenImage href={own} />
               <p className="text-fg-muted max-w-60 text-sm">
-                It opens in this look
-                <span className="pointer-coarse:hidden">
-                  , and so does one dropped anywhere on the page
-                </span>
-                .
+                {t.opens}
+                <span className="pointer-coarse:hidden">{t.dropped}</span>.
               </p>
             </div>
             {children}
@@ -301,10 +304,12 @@ export function Stage({
 /** A look, whole, over the one before it: it dissolves in as it arrives. */
 function StageLayer({
   layer,
+  texts,
   hidden,
   onIn,
 }: {
   layer: Layer;
+  texts: StageTexts;
   hidden: boolean;
   onIn: () => void;
 }) {
@@ -319,7 +324,6 @@ function StageLayer({
     canvas.current.getContext("2d")?.drawImage(drawn, 0, 0);
   }, [drawn]);
 
-  const line = STAGE_LOOKS.find((look) => look.id === id)!.line;
   const picture = {
     className: cn(
       "stage-picture pixelated",
@@ -332,7 +336,7 @@ function StageLayer({
       onIn();
     },
   };
-  const label = hidden ? undefined : `${SCENE}. ${line}`;
+  const label = hidden ? undefined : `${texts.scene}. ${texts.lines[id]}`;
 
   if (drawn) {
     return (
@@ -361,17 +365,21 @@ function StageLayer({
 /** One of the editor's sliders, by its name there. */
 function StageRange({
   slider,
+  texts: { label, reset },
   value,
   onReach,
   onChange,
 }: {
   slider: StageSlider;
+  texts: { label: string; reset: string };
   value: number;
   onReach: () => void;
   onChange: (value: number) => void;
 }) {
   const id = useId();
-  const { label, min, max, step, start, readout } = slider;
+  const { readout: read } = useSiteTexts();
+  const { min, max, step, start, readout } = slider;
+  const shown = read(readout.show(value));
   return (
     <div>
       <div className="flex min-h-6 items-center justify-between gap-2">
@@ -382,7 +390,7 @@ function StageRange({
           {value !== start && (
             <button
               type="button"
-              aria-label={`Reset ${label.toLowerCase()}`}
+              aria-label={reset}
               onClick={() => {
                 onChange(start);
                 // The button goes with the change: the slider takes its focus.
@@ -397,7 +405,7 @@ function StageRange({
             </button>
           )}
           <output htmlFor={id} className="text-readout text-fg-muted">
-            {readout.show(value)}
+            {shown}
           </output>
         </span>
       </div>
@@ -408,7 +416,7 @@ function StageRange({
         max={max}
         step={step}
         value={value}
-        aria-valuetext={readout.show(value)}
+        aria-valuetext={shown}
         onFocus={onReach}
         onPointerDown={onReach}
         onChange={(event) => onChange(Number(event.target.value))}
@@ -464,11 +472,13 @@ function StageText({
 
 /** The palettes the pixels can be drawn with. */
 function StagePalettes({
+  texts,
   palettes,
   colors,
   value,
   onChange,
 }: {
+  texts: StageTexts;
   palettes: NonNullable<StageLook["palettes"]>;
   colors: Record<string, readonly string[]>;
   value: StageValues["palette"];
@@ -477,26 +487,26 @@ function StagePalettes({
   return (
     <fieldset>
       <legend className="text-label text-fg-muted flex min-h-6 items-center">
-        Palette
+        {texts.palette}
       </legend>
       <div className="mt-1 flex flex-wrap gap-1.5">
-        {palettes.map((palette) => (
-          <label key={palette.id} className="cursor-pointer">
+        {palettes.map((id) => (
+          <label key={id} className="cursor-pointer">
             <input
               type="radio"
               name="stage-palette"
-              value={palette.id}
-              checked={palette.id === value}
-              onChange={() => onChange(palette.id)}
+              value={id}
+              checked={id === value}
+              onChange={() => onChange(id)}
               className="peer sr-only"
             />
             <span className="text-label border-line hover:border-line-strong peer-checked:border-fg peer-focus-visible:outline-focus flex h-9 items-center gap-2 rounded-full border pr-3.5 pl-2.5 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
               <span
                 aria-hidden="true"
                 className="h-3.5 w-7 rounded-full"
-                style={{ background: paletteStripes(colors[palette.id]) }}
+                style={{ background: paletteStripes(colors[id]) }}
               />
-              {palette.name}
+              {texts.palettes[id]}
             </span>
           </label>
         ))}

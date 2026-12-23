@@ -2,6 +2,7 @@
 
 import { useDebouncedCallback } from "use-debounce";
 import { useEditorActions, useEditorState } from "@/contexts/editor-context";
+import { useEditorTexts } from "@/i18n/texts";
 import { WHOLE_PERCENT } from "@/lib/editor/readouts";
 import {
   DEFAULT_SETTINGS,
@@ -15,9 +16,6 @@ import { Label } from "@/components/ui/label";
 import { InfoTip } from "./info-tip";
 import { SliderField } from "./slider-field";
 
-const HINT =
-  "Leaves out what would print in one color, for a print on something of that color: a black shirt needs no black. Where the color fades into the others, the cut thins out into dots, as film for DTF needs.";
-
 const set =
   (patch: Partial<Knockout>) =>
   ({ knockout }: EditorSettings) => ({ knockout: { ...knockout, ...patch } });
@@ -29,6 +27,7 @@ const set =
 export function KnockoutControls() {
   const { status, settings } = useEditorState();
   const { update, commit } = useEditorActions();
+  const { knockout: t } = useEditorTexts();
   const disabled = status === "empty";
   // Before an image loads, settings are stored and rendered on arrival.
   const apply = status === "ready" ? commit : update;
@@ -52,16 +51,16 @@ export function KnockoutControls() {
           aria-describedby="knockout-hint"
         />
         <Label htmlFor="knockout" className="text-label">
-          Knock out a color
+          {t.label}
         </Label>
-        <InfoTip label="Knock out a color">{HINT}</InfoTip>
+        <InfoTip label={t.label}>{t.info}</InfoTip>
         <p id="knockout-hint" className="sr-only">
-          {HINT}
+          {t.info}
         </p>
         {knockout.enabled && (
           <>
             <label htmlFor="knockout-color" className="sr-only">
-              Color to knock out
+              {t.color}
             </label>
             <ColorInput
               id="knockout-color"
@@ -80,7 +79,7 @@ export function KnockoutControls() {
         <>
           <SliderField
             id="knockout-tolerance"
-            label="Tolerance"
+            label={t.tolerance}
             value={knockout.tolerance}
             defaultValue={DEFAULT_SETTINGS.knockout.tolerance}
             min={KNOCKOUT_LIMITS.tolerance.min}
@@ -90,11 +89,11 @@ export function KnockoutControls() {
             readout={WHOLE_PERCENT}
             onChange={(tolerance) => update(set({ tolerance }))}
             onCommit={(tolerance) => apply(set({ tolerance }))}
-            info="How close to the color a pixel has to be to go altogether. 0% takes only the color itself."
+            info={t.toleranceInfo}
           />
           <SliderField
             id="knockout-feather"
-            label="Feather"
+            label={t.feather}
             value={knockout.feather}
             defaultValue={DEFAULT_SETTINGS.knockout.feather}
             min={KNOCKOUT_LIMITS.feather.min}
@@ -104,7 +103,7 @@ export function KnockoutControls() {
             readout={WHOLE_PERCENT}
             onChange={(feather) => update(set({ feather }))}
             onCommit={(feather) => apply(set({ feather }))}
-            info="How much further the cut fades out. Pixels there thin out into dots, brighter the fewer they are, so over the color they still add up to the image. 0% cuts a hard edge."
+            info={t.featherInfo}
           />
         </>
       )}

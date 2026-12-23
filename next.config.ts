@@ -27,6 +27,7 @@ const optimized = (pathname: string, version: string) =>
   live ? { pathname, search: `?v=${version}` } : { pathname };
 
 const nextConfig: NextConfig = {
+  experimental: { globalNotFound: true },
   // Playwright reaches a running `npm run dev` at 127.0.0.1; without this,
   // Next blocks its dev resources there and the page never hydrates.
   allowedDevOrigins: ["127.0.0.1"],
