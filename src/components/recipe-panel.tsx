@@ -8,6 +8,9 @@ const MAX_SWATCHES = 16;
 /** More of them than this get smaller ones, to stay on the value's line. */
 const FEW_SWATCHES = 6;
 
+/** A size stays on one line: where there is no room, its label wraps. */
+const isSize = (value: string) => value.endsWith(" px");
+
 /**
  * The settings of a picture, laid out as the editor's panel lays them out:
  * its sections, its controls and the values as they read there.
@@ -36,10 +39,20 @@ export function RecipePanel({
                 key={label}
                 className="flex items-start justify-between gap-3 leading-6"
               >
-                <dt className="text-label text-fg-muted shrink-0 leading-6">
+                <dt
+                  className={cn(
+                    "text-label text-fg-muted leading-6",
+                    !isSize(value) && "shrink-0",
+                  )}
+                >
                   {label}
                 </dt>
-                <dd className="text-label flex flex-wrap items-center justify-end gap-x-2.5 text-right leading-6">
+                <dd
+                  className={cn(
+                    "text-label flex flex-wrap items-center justify-end gap-x-2.5 text-right leading-6",
+                    isSize(value) && "shrink-0 whitespace-nowrap",
+                  )}
+                >
                   {colors && (
                     <span aria-hidden="true" className="flex">
                       {colors.slice(0, MAX_SWATCHES).map((color, n) => (

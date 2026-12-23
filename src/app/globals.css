@@ -195,8 +195,8 @@
   --text-cta--line-height: 1.25rem;
 }
 
-/* The same two sizes for a title in a column beside a picture, no larger than
-   its widest word allows: `fitTitle()` measures it. */
+/* The same three sizes for a title in a narrow column, no larger than its
+   widest word allows: `fitTitle()` measures it. */
 @utility text-display-fit {
   font-size: min(var(--text-display), var(--title-fit));
   line-height: var(--text-display--line-height);
@@ -208,6 +208,13 @@
   line-height: var(--text-title--line-height);
   letter-spacing: var(--text-title--letter-spacing);
   font-weight: var(--text-title--font-weight);
+}
+
+@utility text-heading-fit {
+  font-size: min(var(--text-heading), var(--title-fit));
+  line-height: var(--text-heading--line-height);
+  letter-spacing: var(--text-heading--letter-spacing);
+  font-weight: var(--text-heading--font-weight);
 }
 
 /* Control names and captions. Sentence case. */

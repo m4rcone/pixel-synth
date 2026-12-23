@@ -145,7 +145,7 @@ export function PalettesPage({ locale }: { locale: Locale }) {
                   <h2
                     id={`group-${id}-heading`}
                     style={fitTitle(names)}
-                    className="font-display text-heading lg:text-title-fit text-balance"
+                    className="font-display text-heading-fit lg:text-title-fit text-balance"
                   >
                     {name}
                   </h2>

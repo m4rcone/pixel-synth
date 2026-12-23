@@ -19,8 +19,8 @@ export function widestWord(titles: readonly string[]): number {
 }
 
 /**
- * The style of a title in a column beside a picture, for `text-display-fit`
- * and `text-title-fit`: they go no larger than its widest word allows, or
+ * The style of a title in a column beside a picture, for the `-fit` sizes
+ * (`text-display-fit`): they go no larger than its widest word allows, or
  * "Ostromoukhov" would run over the picture. Titles given together take one
  * size. The `column` is the nearest container, or its width in CSS.
  */

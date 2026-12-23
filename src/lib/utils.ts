@@ -18,6 +18,7 @@ const twMerge = extendTailwindMerge({
         "text-title",
         "text-title-fit",
         "text-heading",
+        "text-heading-fit",
         "text-body",
         "text-cta",
         "text-wordmark-fill",
